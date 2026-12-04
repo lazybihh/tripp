@@ -1,0 +1,338 @@
+/* AdminAdministrators styles. Tokens come from AdminLayout.css. */
+.admins-page {
+  min-height: 100vh;
+  padding: 28px 24px 48px;
+  max-width: 1100px;
+  color: var(--admin-text);
+  font-family: var(--admin-font);
+}
+
+.admins-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.admins-header h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.admins-header p {
+  margin: 6px 0 0;
+  max-width: 620px;
+  color: var(--admin-text-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.admins-count {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-card);
+  color: var(--admin-info);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- add form ---------- */
+
+.admins-panel {
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-lg);
+  background: var(--admin-card);
+  box-shadow: var(--admin-shadow);
+}
+
+.admins-panel h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.admins-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admins-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--admin-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.admins-form input,
+.admins-form select {
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.admins-form input:focus-visible,
+.admins-form select:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 1px;
+}
+
+.admins-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- confirmation and notices ---------- */
+
+.admins-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--admin-warning) 34%, transparent);
+  border-radius: var(--admin-radius);
+  background: var(--admin-warning-bg);
+  color: var(--admin-warning);
+}
+
+.admins-confirm p {
+  margin: 0;
+  flex: 1 1 340px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.admins-confirm-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admins-ok {
+  margin: 10px 0 0;
+  color: var(--admin-success);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admins-error {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admins-hint {
+  color: var(--admin-text-muted);
+  font-size: 12px;
+}
+
+.admins-state {
+  padding: 32px 18px;
+  border: 1px dashed var(--admin-border);
+  border-radius: var(--admin-radius);
+  background: var(--admin-card);
+  text-align: center;
+  color: var(--admin-text-muted);
+  font-size: 13.5px;
+}
+
+.admins-state .admins-btn {
+  margin-left: 8px;
+}
+
+/* ---------- table ---------- */
+
+.admins-table-scroll {
+  overflow: auto;
+  max-height: 70vh;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-lg);
+  background: var(--admin-card);
+  box-shadow: var(--admin-shadow);
+}
+
+.admins-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.admins-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-canvas);
+  color: var(--admin-text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.admins-table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--admin-border);
+  color: var(--admin-text-muted);
+  vertical-align: middle;
+}
+
+.admins-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admins-name {
+  color: var(--admin-text) !important;
+  font-weight: 700;
+}
+
+.admins-you {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary-strong);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.admins-when {
+  white-space: nowrap;
+}
+
+/* ---------- badges ---------- */
+
+.admins-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admins-badge.is-success {
+  background: var(--admin-success-bg);
+  color: var(--admin-success);
+}
+
+.admins-badge.is-warning {
+  background: var(--admin-warning-bg);
+  color: var(--admin-warning);
+}
+
+.admins-badge.is-danger {
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+}
+
+.admins-badge.is-info {
+  background: var(--admin-info-bg);
+  color: var(--admin-info);
+}
+
+.admins-badge.is-neutral {
+  background: var(--admin-canvas);
+  color: var(--admin-text-muted);
+  border: 1px solid var(--admin-border);
+}
+
+/* ---------- buttons ---------- */
+
+.admins-btn {
+  padding: 6px 11px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.admins-btn:hover {
+  background: var(--admin-canvas);
+}
+
+.admins-btn:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+.admins-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admins-btn.is-primary {
+  border-color: color-mix(in srgb, var(--admin-primary) 45%, transparent);
+  background: var(--admin-primary);
+  color: var(--admin-card);
+}
+
+.admins-btn.is-danger {
+  border-color: color-mix(in srgb, var(--admin-danger) 30%, transparent);
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 1024px) {
+  .admins-page {
+    padding: 24px 18px 40px;
+  }
+
+  .admins-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .admins-page {
+    padding: 18px 12px 32px;
+  }
+
+  .admins-header h1 {
+    font-size: 22px;
+  }
+
+  .admins-form {
+    grid-template-columns: 1fr;
+  }
+
+  .admins-table-scroll {
+    max-height: 66vh;
+  }
+}
