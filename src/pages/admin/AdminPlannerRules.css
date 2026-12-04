@@ -1,76 +1,184 @@
-/* AdminPlannerRules: Styles for pages/admin/AdminPlannerRules.css. */
+/* AdminPlannerRules styles. Tokens come from AdminLayout.css. */
+
 .admin-planner-rules-page {
   min-height: 100vh;
-  padding: 10px 5px 40px;
-  color: #172033;
+  padding: 10px 0 40px;
+  max-width: 1080px;
+  color: var(--admin-text);
+  font-family: var(--admin-font);
 }
 
-.admin-planner-rules-header,
-.planner-rules-card-heading,
-.planner-rules-save-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
+/* HEADER */
 
 .admin-planner-rules-header {
-  margin-bottom: 26px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
 }
 
 .admin-planner-rules-header h1 {
   margin: 0;
-  font-size: 30px;
+  font-size: 28px;
 }
 
-.admin-planner-rules-header p,
-.planner-live-example {
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border: 1px solid #dbe7f3;
-  border-radius: 8px;
-  background: #f2f8fd;
-  color: #24425c;
-  font-size: 13px;
-  line-height: 1.5;
+.admin-planner-rules-header p {
+  margin: 6px 0 0;
+  max-width: 620px;
+  color: var(--admin-text-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.planner-header-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* GROUP HEADINGS */
+
+.planner-group {
+  margin-bottom: 26px;
+}
+
+.planner-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+  padding-left: 2px;
+}
+
+.planner-group-title {
+  margin: 0;
+  color: var(--admin-text-muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.planner-group-head p {
+  margin: 0;
+  color: var(--admin-text-muted);
+  font-size: 12.5px;
+}
+
+/* CARDS */
+
+.planner-rules-card {
+  margin-bottom: 14px;
+  padding: 20px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-lg);
+  background: var(--admin-card);
+  box-shadow: var(--admin-shadow);
+}
+
+.planner-rules-card:last-child {
+  margin-bottom: 0;
+}
+
+.planner-rules-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.planner-rules-card h3 {
+  margin: 0;
+  font-size: 16px;
 }
 
 .planner-rules-card > p {
   margin: 7px 0 0;
-  color: #7b8494;
-  font-size: 14px;
+  color: var(--admin-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-.planner-rules-card {
-  margin-bottom: 18px;
-  padding: 24px;
-  border: 1px solid #e8ebef;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 7px 25px rgba(0, 0, 0, 0.04);
-}
-
-.planner-rules-card h2 {
-  margin: 0;
-  font-size: 18px;
-}
+/* BUTTONS */
 
 .planner-rules-card-heading > button,
-.planner-reset-btn {
-  padding: 10px 13px;
-  border: 1px solid #e2e6ec;
-  border-radius: 9px;
-  background: #fff;
-  color: #172033;
+.planner-reset-btn,
+.planner-tier-actions button {
+  padding: 8px 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
+
+.planner-rules-card-heading > button:hover,
+.planner-reset-btn:hover,
+.planner-tier-actions button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--admin-primary) 30%, var(--admin-border));
+  background: var(--admin-canvas);
+}
+
+.planner-rules-card-heading > button:focus-visible,
+.planner-reset-btn:focus-visible,
+.planner-tier-actions button:focus-visible,
+.planner-confirm button:focus-visible {
+  outline: 2px solid var(--admin-accent-strong);
+  outline-offset: 2px;
+}
+
+/* IN-PAGE CONFIRMATION */
+
+.planner-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--admin-warning) 40%, var(--admin-border));
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-warning-bg);
+  color: var(--admin-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.planner-confirm span {
+  font-weight: 600;
+}
+
+.planner-confirm button {
+  padding: 6px 11px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.planner-confirm .planner-confirm-yes {
+  border-color: var(--admin-danger);
+  background: var(--admin-danger);
+  color: var(--admin-card);
+}
+
+/* ROWS AND FIELDS */
 
 .planner-tier-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .planner-tier-row {
@@ -79,32 +187,53 @@
   align-items: end;
   gap: 12px;
   padding: 12px;
-  border: 1px solid #edf0f4;
-  border-radius: 10px;
-  background: #fafbfc;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-canvas);
+}
+
+.planner-tier-row + .planner-tier-row {
+  margin-top: 10px;
 }
 
 .planner-tier-row label,
 .planner-rules-grid label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  color: #465064;
-  font-size: 13px;
+  gap: 6px;
+  color: var(--admin-text-muted);
+  font-size: 12.5px;
   font-weight: 700;
 }
 
 .planner-tier-row input,
-.planner-rules-grid input {
+.planner-tier-row select,
+.planner-rules-grid input,
+.planner-rules-grid select {
   width: 100%;
-  height: 44px;
+  height: 42px;
   box-sizing: border-box;
   padding: 0 12px;
-  border: 1px solid #e0e4ea;
+  border: 1px solid var(--admin-border);
   border-radius: 9px;
-  background: #fff;
-  color: #172033;
+  background: var(--admin-card);
+  color: var(--admin-text);
   font: inherit;
+}
+
+.planner-tier-row input:focus,
+.planner-tier-row select:focus,
+.planner-rules-grid input:focus,
+.planner-rules-grid select:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--admin-accent-strong) 70%, var(--admin-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 22%, transparent);
+}
+
+.planner-tier-row strong {
+  align-self: center;
+  color: var(--admin-text);
+  font-size: 13px;
 }
 
 .planner-tier-actions {
@@ -115,11 +244,6 @@
 .planner-tier-actions button {
   min-height: 38px;
   padding: 0 10px;
-  border: 1px solid #e2e6ec;
-  border-radius: 8px;
-  background: #fff;
-  color: #172033;
-  cursor: pointer;
 }
 
 .planner-tier-actions button:disabled {
@@ -128,107 +252,183 @@
 }
 
 .planner-tier-actions .planner-tier-delete {
-  color: #c0392b;
+  color: var(--admin-danger);
 }
+
+/* checkbox option inside a row (from PlannerFields) */
+
+.admin-planner-rules-page .destination-checkbox-option {
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.admin-planner-rules-page .destination-checkbox-option input {
+  width: 16px;
+  height: 16px;
+}
+
+/* CODE-LIKE LISTS (buffers, slots) */
 
 .planner-rules-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-top: 20px;
+  gap: 16px;
+  margin-top: 16px;
 }
 
 .planner-rules-error {
-  color: #c0392b;
-}
-
-.planner-rules-save-row {
-  justify-content: flex-end;
-  margin-top: 20px;
-}
-
-.planner-rules-save-row span {
-  color: #18864b;
+  color: var(--admin-danger);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.planner-rules-save-row button {
-  padding: 12px 18px;
+.planner-live-example {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--admin-info) 25%, var(--admin-border));
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-info-bg);
+  color: var(--admin-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* SAVE BAR */
+
+.planner-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 13px 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  background: color-mix(in srgb, var(--admin-card) 94%, transparent);
+  box-shadow: var(--admin-shadow);
+  backdrop-filter: blur(6px);
+}
+
+.planner-save-status {
+  margin-right: auto;
+  min-height: 18px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.planner-save-idle {
+  color: var(--admin-text-muted);
+  font-weight: 500;
+}
+
+.planner-save-busy {
+  color: var(--admin-text-muted);
+}
+
+.planner-save-ok {
+  color: var(--admin-success);
+}
+
+.planner-save-bar button {
+  padding: 11px 18px;
   border: 0;
-  border-radius: 9px;
-  background: #172033;
-  color: #fff;
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-primary);
+  color: var(--admin-card);
+  font: inherit;
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
 }
 
-.planner-rules-save-row button:disabled {
+.planner-save-bar button:hover:not(:disabled) {
+  background: var(--admin-primary-strong);
+}
+
+.planner-save-bar button:disabled {
   opacity: 0.65;
   cursor: wait;
 }
 
-@media (max-width: 900px) {
-  .planner-tier-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+/* TIME SLOTS (several clock inputs, so they wrap instead of using fixed columns) */
 
-@media (max-width: 600px) {
-  .admin-planner-rules-header,
-  .planner-rules-card-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .planner-tier-row,
-  .planner-rules-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .planner-rules-card {
-    padding: 16px;
-  }
-}
-
-/* Time slots have several clock inputs, so they wrap instead of using fixed columns. */
 .admin-planner-rules-page .planner-slot-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
+  gap: 12px;
 }
+
+.admin-planner-rules-page .planner-slot-row label {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.admin-planner-rules-page .planner-slot-row .planner-tier-actions {
+  margin-left: auto;
+}
+
+/* PICKUP CITIES */
 
 .planner-city-search {
   max-width: 220px;
   height: 38px;
-  padding: 0 10px;
-  border: 1px solid #e0e4ea;
-  border-radius: 8px;
+  padding: 0 11px;
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
+  background: var(--admin-card);
+  color: var(--admin-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
+}
+
+.planner-city-search:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--admin-accent-strong) 70%, var(--admin-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 22%, transparent);
 }
 
 .planner-city-table-wrap {
   overflow-x: auto;
   margin-top: 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
 }
 
 .planner-city-table {
   width: 100%;
+  min-width: 560px;
   border-collapse: collapse;
   font-size: 13px;
 }
 
 .planner-city-table th {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-canvas);
+  color: var(--admin-text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-align: left;
-  padding: 8px;
-  color: #596477;
-  font-size: 12px;
-  border-bottom: 1px solid #e8ebef;
+  text-transform: uppercase;
 }
 
 .planner-city-table td {
-  padding: 8px;
-  border-bottom: 1px solid #f1f3f6;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--admin-border);
+  vertical-align: middle;
+}
+
+.planner-city-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .planner-city-table input {
@@ -236,30 +436,52 @@
   height: 38px;
   box-sizing: border-box;
   padding: 0 10px;
-  border: 1px solid #e0e4ea;
+  border: 1px solid var(--admin-border);
   border-radius: 8px;
+  background: var(--admin-card);
+  color: var(--admin-text);
   font: inherit;
 }
 
+.planner-city-table input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--admin-accent-strong) 70%, var(--admin-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 22%, transparent);
+}
+
 .planner-city-usage {
-  color: #596477;
+  color: var(--admin-text-muted);
+  font-size: 12px;
   white-space: nowrap;
+}
+
+.planner-city-add-row td {
+  background: var(--admin-canvas);
 }
 
 .planner-city-add-btn {
   padding: 8px 12px;
-  border: 1px solid #194c72;
+  border: 1px solid var(--admin-primary);
   border-radius: 8px;
-  background: #194c72;
-  color: #fff;
+  background: var(--admin-primary);
+  color: var(--admin-card);
+  font: inherit;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
+
+.planner-city-add-btn:hover {
+  background: var(--admin-primary-strong);
+}
+
+/* MEAL PRICES */
 
 .planner-meal-grid {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .planner-meal-row {
@@ -268,23 +490,134 @@
   align-items: end;
   gap: 12px;
   padding: 12px;
-  border: 1px solid #e2e6ec;
-  border-radius: 10px;
-  background: #fafbfd;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-canvas);
 }
 
 .planner-meal-row strong {
-  padding-bottom: 10px;
-  color: #172033;
-  font-size: 14px;
+  padding-bottom: 12px;
+  color: var(--admin-text);
+  font-size: 13px;
 }
 
-@media (max-width: 640px) {
+.planner-meal-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--admin-text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.planner-meal-row input {
+  width: 100%;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font: inherit;
+}
+
+.planner-meal-row input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--admin-accent-strong) 70%, var(--admin-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 22%, transparent);
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 900px) {
+  .planner-tier-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .planner-tier-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-planner-rules-page {
+    padding: 4px 0 32px;
+  }
+
+  .admin-planner-rules-header h1 {
+    font-size: 24px;
+  }
+
+  .admin-planner-rules-header {
+    flex-direction: column;
+  }
+
+  .planner-header-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .planner-tier-row,
+  .planner-rules-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planner-rules-card-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .planner-confirm {
+    width: 100%;
+  }
+
+  .admin-planner-rules-page .planner-slot-row {
+    align-items: stretch;
+  }
+
+  .admin-planner-rules-page .planner-slot-row label {
+    flex: 1 1 100%;
+  }
+
+  .admin-planner-rules-page .planner-slot-row .planner-tier-actions {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
   .planner-meal-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .planner-meal-row strong {
     padding-bottom: 0;
+  }
+
+  .planner-city-search {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .planner-rules-card {
+    padding: 16px;
+  }
+
+  .planner-save-bar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .planner-save-status {
+    margin-right: 0;
+  }
+
+  .planner-save-bar button {
+    width: 100%;
   }
 }
