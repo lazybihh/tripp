@@ -3,9 +3,9 @@
   flex-direction: column;
   gap: 20px;
   padding: 22px;
-  border: 1px solid #e8ebef;
-  border-radius: 14px;
-  background: #fafbfc;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-lg);
+  background: var(--admin-canvas);
 }
 
 .planner-fields-heading,
@@ -19,12 +19,12 @@
 .planner-fields-heading h3,
 .planner-fields-group h4 {
   margin: 0;
-  color: #172033;
+  color: var(--admin-text);
 }
 
 .planner-fields-heading p {
   margin: 5px 0 0;
-  color: #7b8494;
+  color: var(--admin-text-muted);
   font-size: 13px;
 }
 
@@ -33,7 +33,7 @@
   flex-direction: column;
   gap: 12px;
   padding-top: 16px;
-  border-top: 1px solid #e8ebef;
+  border-top: 1px solid var(--admin-border);
 }
 
 .planner-fields-group-title button {
@@ -197,15 +197,15 @@
   margin: 0;
   padding: 11px 13px;
   border-radius: 8px;
-  background: #fff5df;
-  color: #72531c;
+  background: var(--admin-warning-bg);
+  color: var(--admin-warning);
   font-size: 13px;
   font-weight: 600;
 }
 
 .planner-fields-error {
-  background: #fff0f0;
-  color: #c0392b;
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
 }
 
 @media (max-width: 900px) {
@@ -238,7 +238,7 @@
 }
 
 /* ---- hotels by star, ticket classes, day plan ---- */
-.planner-fields-hint { margin: 0; color: #7b8494; font-size: 13px; }
+.planner-fields-hint { margin: 0; color: var(--admin-text-muted); font-size: 13px; }
 .planner-star-block { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px dashed #dfe3e9; }
 .planner-star-block h5 { margin: 0; font-size: 15px; color: #172033; }
 .planner-star-block h5 span { font-size: 13px; color: #7b8494; font-weight: 600; margin-left: 6px; }
@@ -617,20 +617,20 @@
   --sf-radius-sm: 8px;
   --sf-radius-md: 12px;
   --sf-radius-lg: 16px;
-  --sf-border: 1px solid #e2e6ec;
-  --sf-border-strong: 1px solid #cbd3de;
+  --sf-border: 1px solid var(--admin-border);
+  --sf-border-strong: 1px solid var(--admin-border);
   --sf-text-xs: 12px;
   --sf-text-sm: 13px;
   --sf-text-md: 14px;
   --sf-text-lg: 18px;
-  --sf-accent: #1769aa;
-  --sf-accent-soft: #eef6ff;
-  --sf-danger: #b3352b;
-  --sf-ink: #172033;
-  --sf-muted: #6b7585;
-  --sf-surface: #ffffff;
-  --sf-surface-alt: #f7f9fc;
-  --sf-focus: 0 0 0 3px rgba(23, 105, 170, 0.22);
+  --sf-accent: var(--admin-primary);
+  --sf-accent-soft: var(--admin-info-bg);
+  --sf-danger: var(--admin-danger);
+  --sf-ink: var(--admin-text);
+  --sf-muted: var(--admin-text-muted);
+  --sf-surface: var(--admin-card);
+  --sf-surface-alt: var(--admin-canvas);
+  --sf-focus: 0 0 0 3px var(--admin-warning-bg);
 }
 
 .stays-editor .sf-star-group {
@@ -668,7 +668,7 @@
 }
 
 .stays-editor .sf-star-summary-text span {
-  color: #c99a3e;
+  color: var(--admin-accent-strong);
   letter-spacing: 1px;
 }
 
@@ -686,7 +686,7 @@
   border: var(--sf-border);
   border-radius: var(--sf-radius-lg);
   background: var(--sf-surface);
-  box-shadow: 0 6px 20px -16px rgba(20, 30, 50, 0.5);
+  box-shadow: var(--admin-shadow);
 }
 
 .stays-editor .sf-hotel-head {
@@ -754,22 +754,22 @@
   border: var(--sf-border);
   border-radius: 999px;
   background: var(--sf-surface-alt);
-  color: #3b4559;
+  color: var(--admin-text-muted);
   font-size: var(--sf-text-xs);
   font-weight: 700;
 }
 
 .stays-editor .sf-badge-star {
-  border-color: #efdcae;
-  background: #fffaef;
-  color: #8a6212;
+  border-color: var(--admin-accent);
+  background: var(--admin-warning-bg);
+  color: var(--admin-warning);
   letter-spacing: 1px;
 }
 
 .stays-editor .sf-badge-rec {
-  border-color: #bcdcf7;
-  background: var(--sf-accent-soft);
-  color: #0b3a5d;
+  border-color: var(--admin-accent);
+  background: var(--admin-info-bg);
+  color: var(--admin-info);
 }
 
 .stays-editor .sf-hotel-meta {
@@ -830,20 +830,20 @@
   border: 0;
   border-radius: var(--sf-radius-sm);
   background: transparent;
-  color: #4d5665;
+  color: var(--admin-text-muted);
   font-size: var(--sf-text-sm);
   font-weight: 600;
   cursor: pointer;
 }
 
 .stays-editor .sf-tab:hover {
-  background: #eaeff6;
+  background: var(--admin-canvas);
 }
 
 .stays-editor .sf-tab.is-on {
   background: var(--sf-surface);
   color: var(--sf-accent);
-  box-shadow: 0 2px 8px -4px rgba(20, 30, 50, 0.5);
+  box-shadow: var(--admin-shadow);
 }
 
 .stays-editor .sf-hotel-panel {
@@ -865,7 +865,7 @@
   display: grid;
   gap: var(--sf-space-1);
   min-width: 0;
-  color: #4d5665;
+  color: var(--admin-text-muted);
   font-size: var(--sf-text-sm);
   font-weight: 600;
 }
@@ -964,12 +964,12 @@
 .stays-editor .sf-btn-primary {
   border-color: var(--sf-accent);
   background: var(--sf-accent);
-  color: #ffffff;
+  color: var(--admin-card);
 }
 
 .stays-editor .sf-btn-primary:hover {
-  background: #12588f;
-  color: #ffffff;
+  background: var(--admin-primary-soft);
+  color: var(--admin-card);
 }
 
 .stays-editor .sf-btn-quiet {
@@ -979,18 +979,18 @@
 }
 
 .stays-editor .sf-btn-quiet:hover {
-  background: #fbeeec;
+  background: var(--admin-danger-bg);
   color: var(--sf-danger);
 }
 
 .stays-editor .sf-btn-danger {
-  border-color: #e5b9b4;
-  background: #fdf3f2;
+  border-color: var(--admin-danger);
+  background: var(--admin-danger-bg);
   color: var(--sf-danger);
 }
 
 .stays-editor .sf-btn-danger:hover {
-  background: #fbe4e1;
+  background: var(--admin-danger);
 }
 
 .stays-editor .sf-empty-state {
@@ -1151,7 +1151,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--sf-accent);
-  color: #ffffff;
+  color: var(--admin-card);
   font-size: 11px;
   font-weight: 700;
 }
@@ -1163,8 +1163,8 @@
   padding: 2px 8px;
   border: 0;
   border-radius: 999px;
-  background: rgba(8, 24, 35, 0.72);
-  color: #ffffff;
+  background: var(--admin-primary-strong);
+  color: var(--admin-card);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -1181,8 +1181,8 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(8, 24, 35, 0.72);
-  color: #ffffff;
+  background: var(--admin-primary-strong);
+  color: var(--admin-card);
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
@@ -1276,6 +1276,54 @@
   .stays-editor .sf-btn {
     width: 100%;
   }
+}
+
+/* Section heading inside a hotel card (Stays editor) */
+.stays-editor .sf-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+}
+
+.stays-editor .sf-panel-title {
+  margin: 0;
+  color: var(--admin-accent-strong);
+  font-size: var(--sf-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stays-editor .sf-cover-preview {
+  width: min(100%, 240px);
+  height: 120px;
+  margin-top: 6px;
+  border: var(--sf-border);
+  border-radius: var(--sf-radius-sm);
+  background: var(--sf-surface-alt);
+  object-fit: cover;
+}
+
+/* Rooms: keep type, capacity and price per night readable */
+.stays-editor .sf-table td {
+  padding: 9px 8px;
+  color: var(--sf-ink);
+}
+
+.stays-editor .sf-table tbody tr:hover {
+  background: var(--sf-surface-alt);
+}
+
+.stays-editor .sf-table td:nth-child(3) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.stays-editor .sf-table th:nth-child(2),
+.stays-editor .sf-table th:nth-child(3) {
+  white-space: nowrap;
 }
 
 /* =====================================================

@@ -603,6 +603,10 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
 
                   {activeTab === "rooms" && (
                     <div className="sf-hotel-panel">
+                      <div className="sf-panel-head">
+                        <h5 className="sf-panel-title">Room types</h5>
+                        <p className="sf-hint">Type, capacity and price per night. Remove stays disabled while a hotel has only one room type.</p>
+                      </div>
                       {rooms.length === 0 ? (
                         <div className="sf-empty-state">
                           <p>Every hotel needs at least one room type.</p>
@@ -761,6 +765,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                       <label className="sf-field sf-field-wide">
                         <span>Cover image link</span>
                         <input value={hotel.image || ""} placeholder="https://…" onChange={(event) => updateHotel(hotel.id, { image: event.target.value })} />
+                        {hotel.image && <img className="sf-cover-preview" src={hotel.image} alt="" />}
                       </label>
                       <p className="sf-hint">The cover image is shown first on the stay cards. Hover a photo to remove it.</p>
                     </div>

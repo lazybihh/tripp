@@ -655,6 +655,215 @@
   }
 }
 
+/* =========================================
+   CONTENT EDITOR + STAYS EDITOR SECTIONS
+   Every rule is scoped to its page.
+========================================= */
+
+.destination-content-editor,
+.destination-stays-editor {
+  display: grid;
+  gap: 18px;
+}
+
+.destination-editor-section {
+  min-width: 0;
+
+  padding: 18px 20px;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+
+  background: var(--admin-card);
+}
+
+.destination-section-head {
+  display: grid;
+  gap: 4px;
+
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.destination-section-head h2 {
+  margin: 0;
+
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+
+  color: var(--admin-text);
+}
+
+.destination-section-head p {
+  margin: 0;
+
+  font-size: 13px;
+  line-height: 1.5;
+
+  color: var(--admin-text-muted);
+}
+
+.destination-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.destination-section-help {
+  margin: 0;
+
+  font-size: 13px;
+  line-height: 1.5;
+
+  color: var(--admin-text-muted);
+}
+
+.destination-file-input {
+  max-width: 100%;
+  margin-top: 8px;
+
+  font-size: 12px;
+  color: var(--admin-text-muted);
+}
+
+.destination-image-preview {
+  display: block;
+
+  width: min(220px, 100%);
+  height: 130px;
+  margin-top: 8px;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-canvas);
+
+  object-fit: cover;
+}
+
+.destination-textarea {
+  min-height: 90px;
+}
+
+.destination-gallery-error {
+  color: var(--admin-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---- Stays: room overview under the headed sections ---- */
+
+.destination-stays-body {
+  display: grid;
+  gap: 14px;
+
+  min-width: 0;
+}
+
+.destination-table-scroll {
+  overflow-x: auto;
+}
+
+.destination-rooms-table {
+  width: 100%;
+  min-width: 520px;
+
+  border-collapse: collapse;
+
+  font-size: 13.5px;
+}
+
+.destination-rooms-table th {
+  padding: 0 10px 8px;
+
+  border-bottom: 1px solid var(--admin-border);
+
+  color: var(--admin-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.destination-rooms-table td {
+  padding: 10px;
+
+  border-bottom: 1px solid var(--admin-border);
+
+  color: var(--admin-text);
+
+  vertical-align: middle;
+}
+
+.destination-rooms-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.destination-room-hotel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  min-width: 0;
+}
+
+.destination-room-hotel img,
+.destination-room-hotel-empty {
+  flex: none;
+
+  width: 36px;
+  height: 36px;
+
+  border-radius: 8px;
+
+  background: var(--admin-canvas);
+
+  object-fit: cover;
+}
+
+.destination-room-hotel-empty {
+  display: grid;
+  place-items: center;
+
+  color: var(--admin-text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.destination-room-hotel strong {
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+}
+
+.destination-room-price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+
+  .destination-content-editor,
+  .destination-stays-editor {
+    gap: 14px;
+  }
+
+  .destination-editor-section {
+    padding: 14px;
+  }
+
+  .destination-editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+}
+
 /* PlaceDetail.css sets overflow-x on both html and body, which makes body a scroll box and
    stops the save bar from sticking. html still prevents sideways scrolling. */
 body:has(.destination-form-page) {

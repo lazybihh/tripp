@@ -219,6 +219,7 @@ export function GalleryEditor({ value = [], onChange, imagesReadOnly = false }) 
               {!imagesReadOnly && <label className="destination-place-wide">
                 Banner image link (optional, defaults to the gallery image)
                 <input type="text" value={item.place?.image?.startsWith("data:") ? "" : item.place?.image || ""} onChange={(event) => updatePlace(index, { image: event.target.value })} />
+                {item.place?.image && <img className="destination-image-preview" src={item.place.image} alt="" />}
               </label>}
               <label className="destination-place-wide">
                 Description
@@ -239,7 +240,7 @@ export function GalleryEditor({ value = [], onChange, imagesReadOnly = false }) 
       >
         + Add gallery image
       </button>}
-      {error && <small role="alert" style={{ color: "#c0392b" }}>{error}</small>}
+      {error && <small className="destination-gallery-error" role="alert">{error}</small>}
     </div>
   );
 }
@@ -373,57 +374,192 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
   };
 
   return (
-    <form className="destination-form-card" onSubmit={handleSubmit}>
-      <div className="destination-form-grid">
-        <details className="admin-edit-section" open>
-          <summary><span><strong>Destination profile</strong><small>Home page · Explore · destination overview</small></span></summary>
-          <div className="admin-edit-section-grid">
-        <div className="destination-field">
-          <label>Destination Name</label>
-          <input type="text" name="name" placeholder="e.g. Goa" value={form.name} onChange={handleChange} required />
+    <form className="destination-form-card destination-content-editor" onSubmit={handleSubmit}>
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Basic information</h2>
+          <p>Shown on the Destinations list, Explore and the top of the destination page.</p>
         </div>
+        <div className="destination-editor-grid">
+          <div className="destination-field">
+            <label>Destination Name</label>
+            <input type="text" name="name" placeholder="e.g. Goa" value={form.name} onChange={handleChange} required />
+          </div>
 
-        <div className="destination-field">
-          <label>Detail page URL slug</label>
-          <input type="text" name="slug" placeholder="Generated from destination name" value={form.slug} onChange={handleChange} />
-          <small>{initial?.slug ? "Keep this value to preserve existing links." : "A unique URL slug is generated when left blank."}</small>
+          <div className="destination-field">
+            <label>Detail page URL slug</label>
+            <input type="text" name="slug" placeholder="Generated from destination name" value={form.slug} onChange={handleChange} />
+            <small>{initial?.slug ? "Keep this value to preserve existing links." : "A unique URL slug is generated when left blank."}</small>
+          </div>
+
+          <div className="destination-field">
+            <label>Tag (small badge)</label>
+            <input type="text" name="tag" placeholder="e.g. Most Loved" value={form.tag} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field">
+            <label>Rating (0 - 5)</label>
+            <input type="number" name="rating" step="0.1" min="0" max="5" placeholder="4.8" value={form.rating} onChange={handleChange} required />
+            <small>Shown as the star rating on cards. Use a number between 0 and 5.</small>
+          </div>
+
+          <div className="destination-field destination-field-wide">
+            <label>Explore categories</label>
+            {categories.length > 0 && (
+              <div className="destination-checkbox-grid" role="group" aria-label="Explore categories">
+                {categories.map((category) => (
+                  <label className="destination-checkbox-option" key={category.id}>
+                    <input type="checkbox" checked={form.categories.includes(category.id)} onChange={() => toggleCategory(category.id)} />
+                    <span>{category.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {!categories.length && <small>Add categories in Admin → Content → Explore Page first.</small>}
+            <small>Choose at least one so the destination appears under that category on Explore.</small>
+          </div>
+
+          <div className="destination-field destination-field-wide">
+            <label>Image link</label>
+            <input type="text" name="image" placeholder="Paste an image link" value={form.image.startsWith("data:") ? "" : form.image} onChange={handleChange} />
+            <input className="destination-file-input" type="file" accept="image/*" onChange={handleFile} />
+            <small>Upload an image or paste a link. This is the card image on Explore and Home.</small>
+            {form.image && (
+              <img className="destination-image-preview" src={form.image} alt="Preview" />
+            )}
+          </div>
         </div>
+      </section>
 
-        <div className="destination-field">
-          <label>State / Country</label>
-          <input type="text" name="state" placeholder="e.g. Goa, India" value={form.state} onChange={handleChange} required />
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Location</h2>
+          <p>Shown under the destination name on the list and on the destination page.</p>
         </div>
-
-        <div className="destination-field">
-          <label>Rating (0 - 5)</label>
-          <input type="number" name="rating" step="0.1" min="0" max="5" placeholder="4.8" value={form.rating} onChange={handleChange} required />
+        <div className="destination-editor-grid">
+          <div className="destination-field">
+            <label>State / Country</label>
+            <input type="text" name="state" placeholder="e.g. Goa, India" value={form.state} onChange={handleChange} required />
+          </div>
         </div>
+      </section>
 
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Description</h2>
+          <p>The short description is used on cards; the detailed text and about section appear on the destination page.</p>
+        </div>
+        <div className="destination-editor-grid">
+          <div className="destination-field destination-field-wide">
+            <label>Description</label>
+            <textarea className="destination-textarea" name="description" rows={3} placeholder="A short description" value={form.description} onChange={handleChange} required />
+          </div>
+
+          <div className="destination-field destination-field-wide">
+            <label>Detailed description</label>
+            <textarea className="destination-textarea" name="detailedDescription" rows={4} value={form.detailedDescription} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field">
+            <label htmlFor="heroTitle">Hero title</label>
+            <input id="heroTitle" name="heroTitle" value={form.heroTitle || ""} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field">
+            <label htmlFor="heroTagline">Hero tagline</label>
+            <input id="heroTagline" name="heroTagline" value={form.heroTagline || ""} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field">
+            <label htmlFor="aboutTitle">About section heading</label>
+            <input id="aboutTitle" name="aboutTitle" value={form.aboutTitle || ""} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field destination-field-wide">
+            <label htmlFor="aboutDescription">About destination text</label>
+            <textarea id="aboutDescription" name="aboutDescription" rows={4} value={form.aboutDescription || ""} onChange={handleChange} />
+          </div>
+        </div>
+      </section>
+
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Gallery</h2>
+          <p>Photos shown as public place cards. Each image can open its own place page.</p>
+        </div>
         <div className="destination-field destination-field-wide">
-          <label>Explore categories</label>
-          {categories.length > 0 && (
-            <div className="destination-checkbox-grid" role="group" aria-label="Explore categories">
-              {categories.map((category) => (
-                <label className="destination-checkbox-option" key={category.id}>
-                  <input type="checkbox" checked={form.categories.includes(category.id)} onChange={() => toggleCategory(category.id)} />
-                  <span>{category.name}</span>
-                </label>
-              ))}
-            </div>
-          )}
-          {!categories.length && <small>Add categories in Admin → Content → Explore Page first.</small>}
+          <label>Destination gallery</label>
+          <GalleryEditor value={form.gallery} imagesReadOnly={Boolean(livePlanner?.goaInventoryVersion)} onChange={(gallery) => edit({ gallery })} />
         </div>
+      </section>
 
-        <div className="destination-field">
-          <label>Tag (small badge)</label>
-          <input type="text" name="tag" placeholder="e.g. Most Loved" value={form.tag} onChange={handleChange} />
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Highlights</h2>
+          <p>Short lists shown on the destination page. Separate highlights with commas; put one experience per line.</p>
         </div>
+        <div className="destination-editor-grid">
+          <div className="destination-field destination-field-wide">
+            <label>Highlights (separate with commas)</label>
+            <input type="text" name="highlights" placeholder="Beaches, Sunsets, Nightlife" value={form.highlights} onChange={handleChange} />
+          </div>
 
-        <div className="destination-field">
-          <label>Highlights (separate with commas)</label>
-          <input type="text" name="highlights" placeholder="Beaches, Sunsets, Nightlife" value={form.highlights} onChange={handleChange} />
+          <div className="destination-field destination-field-wide">
+            <label htmlFor="experiences">Experiences (one per line)</label>
+            <textarea id="experiences" name="experiences" rows={5} value={form.experiences || ""} onChange={handleChange} />
+          </div>
         </div>
+      </section>
 
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Recommended package</h2>
+          <p>The trip the planner suggests first. Its price becomes the destination’s starting price.</p>
+        </div>
+        {editing ? (
+          <>
+            {packageWarnings.length > 0 && (
+              <div className="destination-package-warning" role="alert">
+                <strong>The recommended package needs attention</strong>
+                <ul>{packageWarnings.map((text) => <li key={text}>{text}</li>)}</ul>
+                <p>Choose replacements in the recommended package below, then save.</p>
+              </div>
+            )}
+            <RecommendedPackageEditor value={planner} rules={rules} onChange={changePackage} />
+          </>
+        ) : (
+          <p className="destination-section-help">Save the destination first, then add its stays, transport and places. You can build the recommended package afterwards.</p>
+        )}
+      </section>
+
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Planner availability</h2>
+          <p>Turning trip planning off hides this destination from the trip planner. It stays visible on Explore and Home.</p>
+        </div>
+        <div className="destination-editor-grid">
+          <div className="destination-field destination-field-wide">
+            <label className="destination-checkbox-option">
+              <input type="checkbox" checked={form.enabled === true} onChange={(event) => edit({ enabled: event.target.checked })} />
+              <span>Allow trip planning for this destination</span>
+            </label>
+          </div>
+
+          <div className="destination-field">
+            <label>Minimum days<input type="number" min="1" step="1" value={form.minDays} onChange={(event) => edit({ minDays: event.target.value })} /></label>
+          </div>
+
+          <div className="destination-field">
+            <label>Maximum days<input type="number" min="1" step="1" value={form.maxDays} onChange={(event) => edit({ maxDays: event.target.value })} /></label>
+          </div>
+        </div>
+      </section>
+
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Publishing</h2>
+          <p>Drafts are kept here and are not linked from Explore or Home.</p>
+        </div>
         <div className="destination-field destination-checkbox-field">
           <label>Published on public pages</label>
           <label className="destination-checkbox-option">
@@ -431,129 +567,72 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
             <span>Visible</span>
           </label>
         </div>
+      </section>
 
-        <div className="destination-field">
-          <label>Image link</label>
-          <input type="text" name="image" placeholder="Paste an image link" value={form.image.startsWith("data:") ? "" : form.image} onChange={handleChange} />
-          <input type="file" accept="image/*" onChange={handleFile} style={{ marginTop: 8 }} />
-          {form.image && (
-            <img src={form.image} alt="Preview" style={{ marginTop: 8, width: 140, height: 90, objectFit: "cover", borderRadius: 8 }} />
-          )}
+      <section className="destination-editor-section">
+        <div className="destination-section-head">
+          <h2>Other details</h2>
+          <p>Trip facts, the itinerary and additional information shown on the destination page.</p>
         </div>
-
-        <div className="destination-field" style={{ gridColumn: "1 / -1" }}>
-          <label>Description</label>
-          <textarea name="description" rows={3} placeholder="A short description" value={form.description} onChange={handleChange} required style={{ width: "100%", font: "inherit", padding: 10, borderRadius: 8, border: "1px solid #ddd" }} />
-        </div>
-
-        <div className="destination-field" style={{ gridColumn: "1 / -1" }}>
-          <label>Detailed description</label>
-          <textarea name="detailedDescription" rows={4} value={form.detailedDescription} onChange={handleChange} style={{ width: "100%", font: "inherit", padding: 10, borderRadius: 8, border: "1px solid #ddd" }} />
-        </div>
-
+        <div className="destination-editor-grid">
+          <div className="destination-field">
+            <label htmlFor="bestTime">Best time to visit</label>
+            <input id="bestTime" name="bestTime" value={form.bestTime || ""} onChange={handleChange} />
           </div>
-        </details>
 
-        <details className="admin-edit-section">
-          <summary><span><strong>Destination detail page</strong><small>Hero · about · itinerary · section visibility</small></span></summary>
-          <div className="admin-edit-section-grid">
-            {[
-              ["heroTitle", "Hero title"],
-              ["heroTagline", "Hero tagline"],
-              ["aboutTitle", "About section heading"],
-              ["bestTime", "Best time to visit"],
-              ["duration", "Duration"],
-              ["price", "Starting price"],
-              ["reviews", "Traveller review count"],
-              ["itineraryTitle", "Itinerary heading"],
-              ["additionalInfoTitle", "Additional information heading"],
-            ].map(([name, label]) => (
-              <div className="destination-field" key={name}>
-                <label htmlFor={name}>{label}</label>
-                <input id={name} name={name} value={form[name] || ""} onChange={handleChange} />
-                {name === "duration" && <small>Follows the recommended package length unless you type your own.</small>}
-                {name === "price" && <small>Used only when the recommended package has no price. Otherwise it is calculated automatically.</small>}
-              </div>
-            ))}
-
-            {[
-              ["aboutDescription", "About destination text", 4],
-              ["experiences", "Experiences (one per line)", 5],
-              ["itinerary", "Itinerary (one per line: day/title | description)", 5],
-              ["additionalInfo", "Additional information (one per line: label | value)", 5],
-            ].map(([name, label, rows]) => (
-              <div className="destination-field destination-field-wide" key={name}>
-                <label htmlFor={name}>{label}</label>
-                <textarea id={name} name={name} rows={rows} value={form[name] || ""} onChange={handleChange} />
-              </div>
-            ))}
-
-            <div className="destination-field destination-field-wide">
-              <label>Detail page sections</label>
-              <div className="destination-checkbox-grid destination-section-checkboxes" role="group" aria-label="Detail page sections">
-                {Object.entries(sectionLabels).map(([key, label]) => (
-                  <label className="destination-checkbox-option" key={key}>
-                    <input type="checkbox" checked={form.sections?.[key] !== false} onChange={(event) => edit({
-                      sections: { ...form.sections, [key]: event.target.checked },
-                    })} />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
+          <div className="destination-field">
+            <label htmlFor="duration">Duration</label>
+            <input id="duration" name="duration" value={form.duration || ""} onChange={handleChange} />
+            <small>Follows the recommended package length unless you type your own.</small>
           </div>
-        </details>
 
-        <details className="admin-edit-section">
-          <summary><span><strong>Gallery</strong><small>Public place cards and photos</small></span></summary>
-          <div className="admin-edit-section-body">
-        <div className="destination-field destination-field-wide">
-          <label>Destination gallery</label>
-          <GalleryEditor value={form.gallery} imagesReadOnly={Boolean(livePlanner?.goaInventoryVersion)} onChange={(gallery) => edit({ gallery })} />
-        </div>
+          <div className="destination-field">
+            <label htmlFor="price">Starting price</label>
+            <input id="price" name="price" value={form.price || ""} onChange={handleChange} />
+            <small>Used only when the recommended package has no price. Otherwise it is calculated automatically.</small>
           </div>
-        </details>
 
-        <details className="admin-edit-section">
-          <summary><span><strong>Trip planning &amp; recommended package</strong><small>Planner switch · day limits · starting-price package</small></span></summary>
-          <div className="admin-edit-section-body">
-            <section className="planner-fields">
-              <div className="planner-fields-heading">
-                <div>
-                  <h3>Trip planning</h3>
-                  <p>Stays, transport, interests and places are managed on their own pages.</p>
-                </div>
-                <label className="destination-checkbox-option">
-                  <input type="checkbox" checked={form.enabled === true} onChange={(event) => edit({ enabled: event.target.checked })} />
-                  <span>Allow trip planning for this destination</span>
+          <div className="destination-field">
+            <label htmlFor="reviews">Traveller review count</label>
+            <input id="reviews" name="reviews" value={form.reviews || ""} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field">
+            <label htmlFor="itineraryTitle">Itinerary heading</label>
+            <input id="itineraryTitle" name="itineraryTitle" value={form.itineraryTitle || ""} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field">
+            <label htmlFor="additionalInfoTitle">Additional information heading</label>
+            <input id="additionalInfoTitle" name="additionalInfoTitle" value={form.additionalInfoTitle || ""} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field destination-field-wide">
+            <label htmlFor="itinerary">Itinerary (one per line: day/title | description)</label>
+            <textarea id="itinerary" name="itinerary" rows={5} value={form.itinerary || ""} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field destination-field-wide">
+            <label htmlFor="additionalInfo">Additional information (one per line: label | value)</label>
+            <textarea id="additionalInfo" name="additionalInfo" rows={5} value={form.additionalInfo || ""} onChange={handleChange} />
+          </div>
+
+          <div className="destination-field destination-field-wide">
+            <label>Detail page sections</label>
+            <div className="destination-checkbox-grid destination-section-checkboxes" role="group" aria-label="Detail page sections">
+              {Object.entries(sectionLabels).map(([key, label]) => (
+                <label className="destination-checkbox-option" key={key}>
+                  <input type="checkbox" checked={form.sections?.[key] !== false} onChange={(event) => edit({
+                    sections: { ...form.sections, [key]: event.target.checked },
+                  })} />
+                  <span>{label}</span>
                 </label>
-              </div>
-
-              <div className="planner-fields-group">
-                <div className="planner-fields-row">
-                  <label>Minimum days<input type="number" min="1" step="1" value={form.minDays} onChange={(event) => edit({ minDays: event.target.value })} /></label>
-                  <label>Maximum days<input type="number" min="1" step="1" value={form.maxDays} onChange={(event) => edit({ maxDays: event.target.value })} /></label>
-                </div>
-              </div>
-
-              {editing ? (
-                <>
-                  {packageWarnings.length > 0 && (
-                    <div className="destination-package-warning" role="alert">
-                      <strong>The recommended package needs attention</strong>
-                      <ul>{packageWarnings.map((text) => <li key={text}>{text}</li>)}</ul>
-                      <p>Choose replacements in the recommended package below, then save.</p>
-                    </div>
-                  )}
-                  <RecommendedPackageEditor value={planner} rules={rules} onChange={changePackage} />
-                </>
-              ) : (
-                <p className="planner-fields-hint">Save the destination first, then add its stays, transport and places. You can build the recommended package afterwards.</p>
-              )}
-            </section>
+              ))}
+            </div>
+            <small>Unticked sections stay hidden on the destination page.</small>
           </div>
-        </details>
-      </div>
+        </div>
+      </section>
 
       <SaveBar page={page} submitLabel={submitLabel} onClose={onCancel} />
     </form>
