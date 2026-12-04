@@ -619,6 +619,8 @@
 ===================================================== */
 
 .booking-detail-panel {
+  min-width: 0;
+
   padding: 20px 22px 24px;
 
   border-top: 2px solid var(--admin-accent);
@@ -637,10 +639,296 @@
   color: var(--admin-text);
 }
 
+.booking-detail-panel .bd-section-title {
+  margin: 18px 0 10px;
+
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+
+  color: var(--admin-accent-strong);
+}
+
+.bd-tab-panel > .bd-section-title:first-child {
+  margin-top: 0;
+}
+
+
+/* =====================================================
+   DETAIL HEADER + SUMMARY STRIP
+===================================================== */
+
+.bd-header {
+  display: grid;
+  gap: 14px;
+
+  margin-bottom: 14px;
+  padding: 16px 18px;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+
+  background: var(--admin-card);
+}
+
+.bd-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.bd-header-main {
+  display: grid;
+  gap: 2px;
+
+  min-width: 0;
+}
+
+.bd-header-eyebrow {
+  margin: 0;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+
+  color: var(--admin-text-muted);
+}
+
+.bd-header-id {
+  margin: 0;
+
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+
+  color: var(--admin-text);
+
+  overflow-wrap: anywhere;
+}
+
+.bd-header-customer {
+  margin: 0;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  color: var(--admin-text);
+
+  overflow-wrap: anywhere;
+}
+
+.bd-header-destination {
+  margin: 0;
+
+  font-size: 13px;
+
+  color: var(--admin-text-muted);
+
+  overflow-wrap: anywhere;
+}
+
+.bd-header-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  flex: none;
+}
+
+.bd-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+}
+
+.bd-summary-item {
+  min-width: 0;
+  padding: 10px 12px;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-canvas);
+}
+
+.bd-summary-item small {
+  display: block;
+
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  color: var(--admin-text-muted);
+}
+
+.bd-summary-item strong {
+  display: block;
+  margin-top: 3px;
+
+  font-size: 14px;
+  font-weight: 700;
+
+  color: var(--admin-text);
+
+  overflow-wrap: anywhere;
+}
+
+
+/* =====================================================
+   DETAIL TABS
+===================================================== */
+
+.bd-tab-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+
+  max-width: 100%;
+  margin-bottom: 14px;
+  padding: 4px;
+  box-sizing: border-box;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-card);
+
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bd-tab-bar button {
+  flex: none;
+
+  padding: 7px 14px;
+
+  border: none;
+  border-radius: 8px;
+
+  background: transparent;
+  color: var(--admin-text-muted);
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.bd-tab-bar button:hover {
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+}
+
+.bd-tab-bar button[aria-selected="true"] {
+  background: var(--admin-primary);
+  color: var(--admin-card);
+}
+
+.bd-tab-bar button:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+.bd-tab-content {
+  min-width: 0;
+}
+
+.bd-tab-panel {
+  display: grid;
+  gap: 14px;
+
+  min-width: 0;
+}
+
+
+/* =====================================================
+   DELETE CONFIRMATION (in page)
+===================================================== */
+
+.bd-delete-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  margin-bottom: 14px;
+  padding: 14px 16px;
+
+  border: 1px solid var(--admin-danger);
+  border-radius: var(--admin-radius);
+
+  background: var(--admin-danger-bg);
+}
+
+.bd-delete-confirm strong {
+  display: block;
+
+  font-size: 14px;
+
+  color: var(--admin-danger);
+
+  overflow-wrap: anywhere;
+}
+
+.bd-delete-confirm p {
+  margin: 4px 0 0;
+
+  font-size: 13px;
+  color: var(--admin-text);
+}
+
+.bd-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+
+/* =====================================================
+   ACTIONS (decision panel) SEPARATION
+===================================================== */
+
+.bd-decision-section {
+  padding: 14px 16px;
+
+  border: 1px solid var(--admin-border);
+  border-left: 3px solid var(--admin-accent);
+  border-radius: var(--admin-radius);
+
+  background: var(--admin-card);
+}
+
+.bd-decision-section > .bd-section-title {
+  margin-top: 0;
+}
+
+.bd-decision-section .bookings-panel {
+  margin: 0;
+  padding: 0;
+
+  border: 0;
+
+  background: transparent;
+}
+
 .bd-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 16px;
+
+  min-width: 0;
 }
 
 .bd-grid section {
@@ -1088,6 +1376,217 @@
   .pp-export-btn {
     width: 100%;
     margin-left: 0;
+  }
+
+}
+
+
+/* =====================================================
+   DETAIL VIEW: REFUND, TABLES, HISTORY, RESPONSIVE
+===================================================== */
+
+.bd-refund-block {
+  padding: 12px 14px;
+
+  border: 1px solid var(--admin-border);
+  border-left: 3px solid var(--admin-warning);
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-canvas);
+}
+
+.bd-refund-block.is-pending {
+  border-left-color: var(--admin-warning);
+}
+
+.bd-refund-block.is-processing {
+  border-left-color: var(--admin-info);
+}
+
+.bd-refund-block.is-done {
+  border-left-color: var(--admin-success);
+}
+
+.bd-refund-block.is-failed {
+  border-left-color: var(--admin-danger);
+}
+
+.bd-refund-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  margin-bottom: 6px;
+}
+
+.bd-refund-amount {
+  font-size: 15px;
+  color: var(--admin-text);
+}
+
+.bd-refund-note {
+  margin: 0 0 10px;
+
+  font-size: 13px;
+  color: var(--admin-text-muted);
+}
+
+.bd-table-scroll {
+  width: 100%;
+  min-width: 0;
+
+  overflow-x: auto;
+}
+
+.bd-table-scroll > .bd-table {
+  min-width: 360px;
+}
+
+.bd-table-scroll .bookings-mini-table {
+  min-width: 620px;
+}
+
+.bd-nowrap {
+  white-space: nowrap;
+}
+
+.bd-muted {
+  color: var(--admin-text-muted);
+}
+
+.bd-status-history {
+  list-style: none;
+
+  margin: 0;
+  padding: 0;
+}
+
+.bd-status-history li {
+  position: relative;
+
+  display: grid;
+  grid-template-columns: 13px minmax(0, 1fr);
+  gap: 10px;
+
+  padding-bottom: 14px;
+}
+
+.bd-status-history li::before {
+  content: "";
+
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  left: 6px;
+
+  width: 1px;
+
+  background: var(--admin-border);
+}
+
+.bd-status-history li:last-child {
+  padding-bottom: 0;
+}
+
+.bd-status-history li:last-child::before {
+  content: none;
+}
+
+.bd-history-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+
+  justify-self: center;
+
+  border-radius: 50%;
+
+  background: var(--admin-accent);
+}
+
+.bd-history-body {
+  display: grid;
+  gap: 2px;
+
+  min-width: 0;
+}
+
+.bd-history-body strong {
+  font-size: 13.5px;
+
+  color: var(--admin-text);
+
+  overflow-wrap: anywhere;
+}
+
+.bd-history-body small {
+  font-size: 12px;
+
+  color: var(--admin-text-muted);
+}
+
+.bd-history-body p {
+  margin: 0;
+
+  font-size: 13px;
+
+  color: var(--admin-text-muted);
+
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1024px) {
+
+  .bd-header {
+    padding: 14px 16px;
+  }
+
+  .bd-summary-strip {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+
+}
+
+@media (max-width: 768px) {
+
+  .bd-header-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .bd-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bd-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bd-delete-confirm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bd-delete-actions {
+    justify-content: flex-end;
+  }
+
+}
+
+@media (max-width: 480px) {
+
+  .bd-tab-bar button {
+    padding: 7px 11px;
+    font-size: 12.5px;
+  }
+
+  .booking-detail-panel {
+    padding: 14px 12px 18px;
+  }
+
+  .bd-summary-strip {
+    grid-template-columns: 1fr;
   }
 
 }

@@ -1,5 +1,5 @@
 // AdminBookings: Application module for pages/admin/AdminBookings.jsx.
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import BookingChat, { useUnreadChat } from "../../components/BookingChat";
 import { DEFAULT_PLANNER_RULES, formatCsvCell, hotelStars } from "../../services/plannerService.js";
@@ -181,39 +181,117 @@ function BookingDecisionPanel({ booking, onChanged }) {
 }
 
 // ---------- did the customer actually get the message? ----------
+const notificationLabel = (status) => {
+  const key = String(status || "").toLowerCase();
+  if (key === "sent") return "Sent";
+  if (key === "failed") return "Failed";
+  if (key === "skipped") return "Skipped";
+  if (key === "pending") return "Pending";
+  return status || "Unknown";
+};
+// failed / skipped must never read like a delivered message
+const deliveryTone = (label) => {
+  if (label === "Sent") return "bookings-badge-success";
+  if (label === "Failed") return "bookings-badge-danger";
+  if (label === "Pending") return "bookings-badge-warning";
+  return "bookings-badge-neutral";
+};
+const smsLabel = (row) => {
+  if (row.smsSent) return "Sent";
+  const key = String(row.smsStatus || "").toLowerCase();
+  if (key === "sent") return "Sent";
+  if (key === "failed") return "Failed";
+  if (key === "skipped") return "Skipped";
+  if (key === "pending") return "Pending";
+  return "Not sent";
+};
+
 function NotificationStatus({ bookingId, refreshKey }) {
   const { data, loading, error, reload } = useApiData(() => adminNotificationService.list(bookingId), [bookingId, refreshKey]);
   const rows = Array.isArray(data) ? data : [];
   return (
-    <div className="bookings-panel bookings-notification-status">
+    <section className="bookings-panel bookings-notification-status">
       <h3>Customer notifications</h3>
       {loading && <p role="status">Loading...</p>}
       {error && <p className="bookings-error" role="alert">{error} <button type="button" className="bookings-btn plain" onClick={reload}>Try again</button></p>}
       {!loading && !error && rows.length === 0 && <p className="bookings-hint">No notifications were sent for this booking yet.</p>}
       {rows.length > 0 && (
-        <table className="bookings-mini-table">
-          <thead><tr><th>When</th><th>Message</th><th>Email</th><th>SMS</th></tr></thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{dateTime(row.createdAt)}</td>
-                <td>{row.title}</td>
-                <td>
-                  <span className={`bookings-pill ${row.emailStatus}`}>{row.emailStatus}</span>
-                  {row.emailError ? <div className="bookings-error">{row.emailError}</div> : null}
-                </td>
-                <td>{row.smsSent ? "sent" : "not sent"}</td>
+        <div className="bd-table-scroll">
+          <table className="bookings-mini-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Title</th>
+                <th>Email</th>
+                <th>SMS</th>
+                <th>Error details</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const email = notificationLabel(row.emailStatus);
+                const sms = smsLabel(row);
+                return (
+                  <tr key={row.id}>
+                    <td className="bd-nowrap">{dateTime(row.createdAt)}</td>
+                    <td>{row.title || "—"}</td>
+                    <td><span className={`bookings-badge ${deliveryTone(email)}`}>{email}</span></td>
+                    <td><span className={`bookings-badge ${deliveryTone(sms)}`}>{sms}</span></td>
+                    <td>
+                      {row.emailError ? <div className="bookings-error">Email: {row.emailError}</div> : null}
+                      {row.smsError ? <div className="bookings-error">SMS: {row.smsError}</div> : null}
+                      {!row.emailError && !row.smsError ? <span className="bd-muted">—</span> : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
-      <p className="bookings-hint">Customers always see these messages in their dashboard. "skipped" means no email was sent (for example no email provider is set up).</p>
-    </div>
+      <p className="bookings-hint">
+        Customers always see these messages in their dashboard. "skipped" means nothing was sent (for example no email provider is set up);
+        "failed" means the provider rejected it and the error is shown here.
+      </p>
+    </section>
   );
 }
 
-function BookingDetails({ booking, onRead, focusChat, onChanged }) {
+// The refund wording is deliberately narrow: "approved" and "processing" are never shown as completed.
+const refundSummary = (refund) => {
+  if (!refund) return null;
+  const status = String(refund.status || "").toLowerCase();
+  if (status === "done" || status === "refunded") {
+    return { label: "Refunded", tone: "success", variant: "done", note: "Confirmed by the payment gateway." };
+  }
+  if (status === "processing") {
+    return { label: "In progress at gateway", tone: "info", variant: "processing", note: "Sent to the payment gateway; waiting for its confirmation." };
+  }
+  if (status === "failed") {
+    return { label: "Needs attention", tone: "danger", variant: "failed", note: "The payment gateway reported a failure. Send the refund again from the booking decision." };
+  }
+  return { label: "Refund pending", tone: "warning", variant: "pending", note: "Approved and waiting to be sent to the payment gateway." };
+};
+
+const statusHistoryItems = (history) =>
+  (Array.isArray(history) ? history : [])
+    .map((entry, index) => {
+      if (typeof entry === "string") return { key: `entry-${index}`, label: entry, at: "", note: "" };
+      return {
+        key: entry.id || `entry-${index}`,
+        label: entry.status || entry.title || entry.label || "Status updated",
+        at: entry.at || entry.createdAt || entry.date || "",
+        note: entry.note || entry.reason || "",
+      };
+    })
+    .sort((a, b) => {
+      const at = new Date(a.at).getTime();
+      const bt = new Date(b.at).getTime();
+      if (Number.isNaN(at) || Number.isNaN(bt)) return 0;
+      return at - bt;
+    });
+
+function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, onConfirmDelete, onCancelDelete }) {
   const contact = booking.contact || {};
   const travellers = Array.isArray(booking.travellerDetails) ? booking.travellerDetails : [];
   const adults = Number(booking.adults ?? booking.travellers ?? 0);
@@ -222,43 +300,50 @@ function BookingDetails({ booking, onRead, focusChat, onChanged }) {
   const hotel = booking.hotel && typeof booking.hotel === "object" ? booking.hotel : null;
   const itinerary = Array.isArray(booking.itinerary) ? booking.itinerary : [];
   const method = typeof booking.paymentMethod === "object" ? JSON.stringify(booking.paymentMethod) : booking.paymentMethod;
-  const chatRef = useRef(null);
   const [notesKey, setNotesKey] = useState(0);
   const isActive = booking.isActive ?? booking.status !== "Cancelled";
+  const [selectedTab, setSelectedTab] = useState(focusChat ? "chat" : "overview");
 
-  useEffect(() => {
-    if (focusChat) chatRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [focusChat]);
+  const totalBudget = booking.totalBudget ?? booking.amount ?? 0;
+  const amountPaid = Number(booking.amountPaid) || 0;
+  const balanceDue = booking.balanceDue !== undefined && booking.balanceDue !== null
+    ? Number(booking.balanceDue) || 0
+    : Math.max(Number(totalBudget || 0) - amountPaid, 0);
+  const advancePaid = booking.advanceAmount !== undefined && booking.advanceAmount !== null
+    ? Number(booking.advanceAmount) || 0
+    : booking.paymentStatus === "Advance paid" ? amountPaid : 0;
+  const refund = booking.refund || null;
+  const refundInfo = refundSummary(refund);
+  const addr = booking.pickupAddress || booking.pickup?.address || {};
+  const pickupPhone = booking.pickupContactPhone || booking.pickup?.contactPhone || "";
+  const history = statusHistoryItems(booking.statusHistory);
 
-  return (
-    <div className="booking-detail-panel">
-      <BookingDecisionPanel booking={booking} onChanged={async () => { await onChanged?.(); setNotesKey((k) => k + 1); }} />
-      <NotificationStatus bookingId={booking.id} refreshKey={notesKey} />
+  const tabs = [
+    { key: "overview", label: "Overview" },
+    { key: "customers", label: "Customer & travellers" },
+    { key: "payment", label: "Payment & refund" },
+    { key: "transport", label: "Transport & pickup" },
+    { key: "itinerary", label: "Itinerary" },
+    { key: "chat", label: "Chat" },
+    { key: "notifications", label: "Notifications & history" },
+  ];
+
+  const overviewContent = (
+    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-overview" aria-labelledby="bd-tab-overview">
+      <section className="bd-decision-section">
+        <h3 className="bd-section-title">Actions</h3>
+        <BookingDecisionPanel booking={booking} onChanged={async () => { await onChanged?.(); setNotesKey((k) => k + 1); }} />
+      </section>
+
       <div className="bd-grid">
-        <section>
-          <h3>Booked by</h3>
-          <Field label="Account name" value={booking.customerName || "Guest (no account)"} />
-          <Field label="Account email" value={booking.customerEmail} />
-          <Field label="Account phone" value={booking.customerPhone} />
-          <Field label="Customer ID" value={booking.customerId} />
-        </section>
-        <section>
-          <h3>Contact given at checkout</h3>
-          <Field label="Main traveller" value={contact.name} />
-          <Field label="Phone" value={contact.phone} />
-          <Field label="Email" value={contact.email} />
-          <Field label="Address" value={[contact.address, contact.city].filter(Boolean).join(", ")} />
-          <Field label="Emergency contact" value={[contact.emergencyName, contact.emergencyPhone].filter(Boolean).join(" · ")} />
-        </section>
         <section>
           <h3>Booking</h3>
           <Field label="Booking ID" value={booking.id} />
           <Field label="Status" value={booking.status} />
           <Field label="Activity" value={isActive ? "Active" : "Inactive"} />
           <Field label="Booked at" value={dateTime(booking.bookedAt || booking.createdAt)} />
-          <Field label="Payment" value={[booking.paymentStatus, method].filter(Boolean).join(" · ")} />
-          <Field label="Transaction ID" value={booking.transactionId} />
-          <Field label="Total" value={formatMoney(booking.totalBudget)} />
+          <Field label="Payment status" value={booking.paymentStatus || "Unpaid"} />
+          <Field label="Total (quoted)" value={formatMoney(totalBudget)} />
         </section>
         <section>
           <h3>Trip</h3>
@@ -281,61 +366,134 @@ function BookingDetails({ booking, onRead, focusChat, onChanged }) {
           <Field label="Price per person per day" value={hotel?.pricePerPersonPerDay ? formatMoney(hotel.pricePerPersonPerDay) : hotel?.pricePerNight ? formatMoney(hotel.pricePerNight) : hotel?.price} />
           {hotel?.image && <img className="bd-hotel-image" src={hotel.image} alt={hotel.name || "Hotel"} />}
         </section>
+      </div>
+    </div>
+  );
+
+  const customersContent = (
+    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-customers" aria-labelledby="bd-tab-customers">
+      <div className="bd-grid">
         <section>
-          <h3>Transport &amp; Pickup</h3>
-          <Field label="From" value={pickupFromLabel(booking)} />
+          <h3>Booked by</h3>
+          <Field label="Account name" value={booking.customerName || "Guest (no account)"} />
+          <Field label="Account email" value={booking.customerEmail} />
+          <Field label="Account phone" value={booking.customerPhone} />
+          <Field label="Customer ID" value={booking.customerId} />
+        </section>
+        <section>
+          <h3>Contact given at checkout</h3>
+          <Field label="Main traveller" value={contact.name} />
+          <Field label="Phone" value={contact.phone} />
+          <Field label="Email" value={contact.email} />
+          <Field label="Address" value={[contact.address, contact.city].filter(Boolean).join(", ")} />
+          <Field label="Emergency contact" value={[contact.emergencyName, contact.emergencyPhone].filter(Boolean).join(" · ")} />
+        </section>
+      </div>
+
+      <h3 className="bd-section-title">Travellers ({travellers.length || booking.travellers || 0})</h3>
+      {travellers.length ? (
+        <div className="bd-table-scroll">
+          <table className="bd-table">
+            <thead>
+              <tr><th>#</th><th>Name</th><th>Age</th><th>Gender</th></tr>
+            </thead>
+            <tbody>
+              {travellers.map((person, index) => (
+                <tr key={index}><td>{index + 1}</td><td>{person.name}</td><td>{person.age}</td><td>{person.gender || "—"}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="bd-empty">No traveller details were saved with this booking.</p>}
+
+      <h3 className="bd-section-title">Special requests</h3>
+      <p className="bd-text">{booking.specialRequests || "None"}</p>
+    </div>
+  );
+
+  const paymentContent = (
+    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-payment" aria-labelledby="bd-tab-payment">
+      <div className="bd-grid">
+        <section>
+          <h3>Payment</h3>
+          <Field label="Total (quoted)" value={rupees(totalBudget)} />
+          <Field label="Advance" value={advancePaid > 0 ? rupees(advancePaid) : "—"} />
+          <Field label="Amount paid" value={rupees(amountPaid)} />
+          <Field label="Balance due" value={rupees(balanceDue)} />
+          <Field label="Payment status" value={booking.paymentStatus || "Unpaid"} />
+          <Field label="Payment method" value={method} />
+          <Field label="Transaction ID" value={booking.transactionId} />
+        </section>
+        <section>
+          <h3>Refund</h3>
+          {refund ? (
+            <div className={`bd-refund-block is-${refundInfo.variant}`}>
+              <div className="bd-refund-head">
+                <strong className="bd-refund-amount">{rupees(refund.amount)}</strong>
+                <span className={`bookings-badge bookings-badge-${refundInfo.tone}`}>{refundInfo.label}</span>
+              </div>
+              <p className="bd-refund-note">{refundInfo.note}</p>
+              <Field label="Stored refund status" value={refund.status || "pending"} />
+              <Field label="Reason" value={refund.reason} />
+              <Field label="Approved" value={refund.approvedAt ? dateTime(refund.approvedAt) : ""} />
+              <Field label="Refunded" value={refund.refundedAt ? dateTime(refund.refundedAt) : ""} />
+            </div>
+          ) : (
+            <p className="bd-empty">No refund recorded for this booking.</p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+
+  const transportContent = (
+    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-transport" aria-labelledby="bd-tab-transport">
+      <div className="bd-grid">
+        <section>
+          <h3>Pickup</h3>
+          <Field label="Pickup city" value={pickupFromLabel(booking)} />
+          <Field label="Own transport" value={booking.pickup ? (booking.pickup.ownTransport ? "Yes" : "No") : ""} />
+          <Field label="Pickup address" value={addr.line} />
+          <Field label="Landmark" value={addr.landmark} />
+          <Field label="PIN code" value={addr.pincode} />
+          <Field label="Contact phone" value={pickupPhone} />
+          <Field label="Confirmation status" value={booking.pickupConfirmed ? "Confirmed" : "Unconfirmed"} />
+          {hasDoorPickup(booking) && (
+            <button
+              type="button"
+              className="bd-copy-pickup"
+              onClick={() => {
+                const text = [
+                  booking.customerName || booking.contact?.name || "Traveller",
+                  pickupPhone,
+                  pickupFromLabel(booking),
+                  addr.line || "",
+                  addr.landmark || "",
+                  addr.pincode ? `PIN ${addr.pincode}` : "",
+                ].filter(Boolean).join(" | ");
+                navigator.clipboard?.writeText(text).catch(() => {});
+              }}
+            >
+              Copy pickup details
+            </button>
+          )}
+          <p className="bookings-hint">Pickup details are edited and confirmed in the Pickup planner tab.</p>
+        </section>
+        <section>
+          <h3>Transport</h3>
           <Field label="Mode" value={booking.transport} />
           <Field label="Service" value={booking.transportName} />
           <Field label="Ticket class" value={booking.transportClass} />
           <Field label="Report at (going)" value={booking.outbound?.reportPoint} />
           <Field label="Report at (return)" value={booking.return?.reportPoint} />
-          <Field label="Ticket price" value={booking.transportPrice ? formatMoney(booking.transportPrice) : ""} />
-          {hasDoorPickup(booking) && (
-            <>
-              <Field label="Pickup address" value={booking.pickupAddress?.line || booking.pickup?.address?.line} />
-              <Field label="Landmark" value={booking.pickupAddress?.landmark || booking.pickup?.address?.landmark} />
-              <Field label="PIN code" value={booking.pickupAddress?.pincode || booking.pickup?.address?.pincode} />
-              <Field label="Pickup phone" value={booking.pickupContactPhone || booking.pickup?.contactPhone} />
-              <Field label="Pickup status" value={booking.pickupConfirmed ? "Confirmed" : "Unconfirmed"} />
-              <button
-                type="button"
-                className="bd-copy-pickup"
-                onClick={() => {
-                  const addr = booking.pickupAddress || booking.pickup?.address || {};
-                  const text = [
-                    booking.customerName || booking.contact?.name || "Traveller",
-                    booking.pickupContactPhone || booking.pickup?.contactPhone || "",
-                    pickupFromLabel(booking),
-                    addr.line || "",
-                    addr.landmark || "",
-                    addr.pincode ? `PIN ${addr.pincode}` : "",
-                  ].filter(Boolean).join(" | ");
-                  navigator.clipboard?.writeText(text).catch(() => {});
-                }}
-              >
-                Copy pickup details
-              </button>
-            </>
-          )}
+          <Field label="Ticket price" value={booking.transportPrice ? rupees(booking.transportPrice) : ""} />
         </section>
       </div>
+    </div>
+  );
 
-      <h3>Travellers ({travellers.length || booking.travellers || 0})</h3>
-      {travellers.length ? (
-        <table className="bd-table">
-          <thead><tr><th>#</th><th>Name</th><th>Age</th><th>Gender</th></tr></thead>
-          <tbody>
-            {travellers.map((person, index) => (
-              <tr key={index}><td>{index + 1}</td><td>{person.name}</td><td>{person.age}</td><td>{person.gender || "—"}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      ) : <p className="bd-empty">No traveller details were saved with this booking.</p>}
-
-      <h3>Special requests</h3>
-      <p className="bd-text">{booking.specialRequests || "None"}</p>
-
-      <h3>Itinerary</h3>
+  const itineraryContent = (
+    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-itinerary" aria-labelledby="bd-tab-itinerary">
       {itinerary.length ? (
         <div className="bd-itinerary">
           {itinerary.map((day) => (
@@ -353,16 +511,128 @@ function BookingDetails({ booking, onRead, focusChat, onChanged }) {
 
       {booking.unscheduled?.length > 0 && (
         <>
-          <h3>Not scheduled</h3>
+          <h3 className="bd-section-title">Not scheduled</h3>
           <p className="bd-text">{booking.unscheduled.map((place) => `${place.name} (${place.interest})`).join(", ")}</p>
         </>
       )}
+    </div>
+  );
 
-      <div ref={chatRef} className="booking-detail-chat">
-        <h3>Chat with customer</h3>
-        {booking.customerId
-          ? <BookingChat bookingId={booking.id} role="admin" onRead={onRead} />
-          : <p className="bd-empty">This booking was made by a guest, so chat is not available.</p>}
+  const chatContent = (
+    <div className="bd-tab-panel booking-detail-chat" role="tabpanel" id="bd-panel-chat" aria-labelledby="bd-tab-chat">
+      <h3 className="bd-section-title">Chat with customer</h3>
+      {booking.customerId
+        ? <BookingChat bookingId={booking.id} role="admin" onRead={onRead} />
+        : <p className="bd-empty">This booking was made by a guest, so chat is not available.</p>}
+    </div>
+  );
+
+  const notificationsContent = (
+    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-notifications" aria-labelledby="bd-tab-notifications">
+      <NotificationStatus bookingId={booking.id} refreshKey={notesKey} />
+
+      <section className="bd-history">
+        <h3 className="bd-section-title">Status history</h3>
+        {history.length ? (
+          <ol className="bd-status-history">
+            {history.map((item) => (
+              <li key={item.key}>
+                <span className="bd-history-dot" aria-hidden="true" />
+                <div className="bd-history-body">
+                  <strong>{item.label}</strong>
+                  {item.at ? <small>{dateTime(item.at)}</small> : null}
+                  {item.note ? <p>{item.note}</p> : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="bd-empty">No status changes recorded yet.</p>
+        )}
+      </section>
+    </div>
+  );
+
+  return (
+    <div className="booking-detail-panel">
+      {deleteConfirm && (
+        <div className="bd-delete-confirm" role="alertdialog" aria-label={`Delete booking ${booking.id}`}>
+          <div>
+            <strong>Delete booking {booking.id}?</strong>
+            <p>This permanently removes the booking for {booking.customerName || "this customer"}. It cannot be undone.</p>
+          </div>
+          <div className="bd-delete-actions">
+            <button type="button" className="bookings-btn plain" onClick={onCancelDelete}>Cancel</button>
+            <button type="button" className="bookings-btn bad" onClick={onConfirmDelete}>Delete</button>
+          </div>
+        </div>
+      )}
+
+      <header className="bd-header">
+        <div className="bd-header-top">
+          <div className="bd-header-main">
+            <p className="bd-header-eyebrow">Booking</p>
+            <h2 className="bd-header-id">{booking.id}</h2>
+            <p className="bd-header-customer">{booking.customerName || "Guest (no account)"}</p>
+            <p className="bd-header-destination">{[booking.destination, booking.country].filter(Boolean).join(", ") || "—"}</p>
+          </div>
+          <div className="bd-header-badges">
+            <span className={`bookings-badge bookings-badge-${bookingTone(booking.status)}`}>{booking.status || "Unknown"}</span>
+            <span className={`bookings-badge bookings-badge-${paymentTone(booking.paymentStatus)}`}>{booking.paymentStatus || "Unpaid"}</span>
+          </div>
+        </div>
+
+        <div className="bd-summary-strip">
+          <div className="bd-summary-item">
+            <small>Total (quoted)</small>
+            <strong>{rupees(totalBudget)}</strong>
+          </div>
+          <div className="bd-summary-item">
+            <small>Advance</small>
+            <strong>{advancePaid > 0 ? rupees(advancePaid) : "—"}</strong>
+          </div>
+          <div className="bd-summary-item">
+            <small>Paid</small>
+            <strong>{rupees(amountPaid)}</strong>
+          </div>
+          <div className="bd-summary-item">
+            <small>Balance due</small>
+            <strong>{rupees(balanceDue)}</strong>
+          </div>
+          {refund && (
+            <div className="bd-summary-item">
+              <small>Refund</small>
+              <strong>{rupees(refund.amount)} · {refundInfo.label}</strong>
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="bd-tab-bar" role="tablist" aria-label="Booking detail sections">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            id={`bd-tab-${tab.key}`}
+            aria-selected={selectedTab === tab.key}
+            aria-controls={`bd-panel-${tab.key}`}
+            className={selectedTab === tab.key ? "active" : ""}
+            onClick={() => setSelectedTab(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="bd-tab-content">
+        {selectedTab === "overview" && overviewContent}
+        {selectedTab === "customers" && customersContent}
+        {selectedTab === "payment" && paymentContent}
+        {selectedTab === "transport" && transportContent}
+        {selectedTab === "itinerary" && itineraryContent}
+        {selectedTab === "chat" && chatContent}
+        {selectedTab === "notifications" && notificationsContent}
       </div>
     </div>
   );
@@ -384,6 +654,7 @@ export default function AdminBookings() {
   const { error: actionError, run } = useAction();
   // ?booking=<id> opens that booking's panel on load
   const [openId, setOpenId] = useState(() => searchParams.get("booking") || "");
+  const [pendingDeleteId, setPendingDeleteId] = useState("");
   const [chatFocusId, setChatFocusId] = useState("");
   const { counts: unread, refresh: refreshUnread } = useUnreadChat("admin");
 
@@ -432,10 +703,15 @@ export default function AdminBookings() {
       await reload();
     });
 
-  const deleteBooking = (id) => {
-    if (window.confirm("Are you sure you want to delete this booking?")) {
-      run(() => bookingsService.remove(id));
+  // The confirmation is shown inside the detail panel: this opens it, and removes once Delete is pressed there.
+  const deleteBooking = (id, confirmed = false) => {
+    if (!confirmed) {
+      setOpenId(id);
+      setPendingDeleteId(id);
+      return;
     }
+    setPendingDeleteId("");
+    run(() => bookingsService.remove(id));
   };
   const handleAction = (booking, action) => {
     if (action === "delete") {
@@ -698,6 +974,9 @@ export default function AdminBookings() {
                       onRead={refreshUnread}
                       onChanged={reload}
                       focusChat={chatFocusId === booking.id}
+                      deleteConfirm={pendingDeleteId === booking.id}
+                      onConfirmDelete={() => deleteBooking(booking.id, true)}
+                      onCancelDelete={() => setPendingDeleteId("")}
                     />
                   )}
                   </Fragment>
