@@ -208,6 +208,19 @@
   color: var(--admin-text) !important;
 }
 
+.customers-bookings-count {
+  display: block;
+  color: var(--admin-text);
+  font-weight: 700;
+}
+
+.customers-bookings-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--admin-text-muted);
+  font-size: 11px;
+}
+
 .customers-paid {
   display: block;
   color: var(--admin-text);

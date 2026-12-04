@@ -47,11 +47,14 @@ export default function AdminCustomers() {
       )
       .slice()
       .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    // Paid follows the dashboard revenue rule: cancelled and refunded bookings never count as collected money
+    const paying = own.filter((b) => !["Cancelled", "Refunded"].includes(b.status));
     return {
       ...customer,
       own,
       bookings: own.length,
-      paid: own.reduce((sum, b) => sum + (Number(b.amountPaid) || 0), 0),
+      excluded: own.length - paying.length,
+      paid: paying.reduce((sum, b) => sum + (Number(b.amountPaid) || 0), 0),
       quoted: own.reduce((sum, b) => sum + (Number(b.totalBudget) || 0), 0),
     };
   }), [customersState.items, bookingsState.items]);
@@ -94,8 +97,8 @@ export default function AdminCustomers() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <p className="customers-toolbar-hint">
-          <strong>Paid</strong> is the money collected (sum of amount paid). <strong>Quoted</strong> is the price
-          quoted on those bookings, not money received.
+          <strong>Paid</strong> is money collected (sum of amount paid) and excludes cancelled and refunded
+          bookings. <strong>Quoted</strong> is the price quoted on those bookings, not money received.
         </p>
       </div>
 
@@ -162,7 +165,12 @@ export default function AdminCustomers() {
                         {customer.status === "Inactive" ? "Inactive" : "Active"}
                       </span>
                     </td>
-                    <td>{customer.bookings}</td>
+                    <td>
+                      <span className="customers-bookings-count">{customer.bookings}</span>
+                      {customer.excluded > 0 && (
+                        <span className="customers-bookings-note">{customer.excluded} cancelled/refunded</span>
+                      )}
+                    </td>
                     <td>
                       <span className="customers-paid">{formatMoney(customer.paid)}</span>
                       <span className="customers-quoted" title="Quoted price on this customer's bookings, not money collected">
