@@ -11,6 +11,7 @@ import {
   FiGlobe,
   FiGrid,
   FiHeadphones,
+  FiLayout,
   FiLogOut,
   FiMail,
   FiMap,
@@ -97,7 +98,7 @@ export default function AdminLayout() {
       id: "content",
       name: "Content",
       icon: FiGlobe,
-      inside: location.pathname.startsWith(`${ADMIN}/content/`),
+      inside: location.pathname.startsWith(`${ADMIN}/content`),
       children: [
         ...contentPages.map((page) => {
           const path = `${ADMIN}/content/${page.id}`;
@@ -124,6 +125,8 @@ export default function AdminLayout() {
   // breadcrumb from the current route
   const crumbs = (() => {
     const path = location.pathname;
+
+    if (path === `${ADMIN}/content`) return ["Website", "Website pages"];
 
     const contentPage = contentPages.find((page) => path === `${ADMIN}/content/${page.id}`);
     if (contentPage) return ["Website", contentPage.label];
@@ -253,6 +256,7 @@ export default function AdminLayout() {
           {menuItem({ name: "Reviews", path: `${ADMIN}/reviews`, icon: FiStar })}
 
           <p className="admin-menu-heading">Website</p>
+          {menuItem({ name: "Website pages", path: `${ADMIN}/content`, icon: FiLayout })}
           {renderGroup(groups[1])}
 
           <p className="admin-menu-heading">Communication</p>

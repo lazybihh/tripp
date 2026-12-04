@@ -67,6 +67,7 @@ import AdminGuidesContent from "./pages/admin/AdminGuidesContent";
 import AdminContactContent from "./pages/admin/AdminContactContent";
 import AdminWishlistContent from "./pages/admin/AdminWishlistContent";
 import AdminForm from "./pages/admin/AdminForm";
+import AdminWebsitePages from "./pages/admin/AdminWebsitePages";
 import AdminDestinationForm from "./pages/admin/AdminDestinationForm";
 import AdminDestinationContent from "./pages/admin/AdminDestinationContent";
 import AdminDestinationStays from "./pages/admin/AdminDestinationStays";
@@ -262,6 +263,7 @@ const hideFooter =
             <Route path="support" element={<AdminSupport />} />
             <Route path="administrators" element={<AdminAdministrators />} />
             <Route path="planner-rules" element={<AdminPlannerRules />} />
+            <Route path="content" element={<AdminWebsitePages />} />
             <Route path="content/home" element={<AdminHomeContent />} />
             <Route path="content/explore" element={<AdminExploreContent />} />
             <Route path="content/destinations" element={<AdminDestinationsPageContent />} />

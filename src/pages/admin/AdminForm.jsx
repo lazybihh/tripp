@@ -95,20 +95,32 @@ export default function AdminForm() {
             the banner changes to that destination&apos;s banner. Paste a link or upload a file. A destination with no banner shows the default one.
           </p>
         </div>
-        <a className="ac-btn ac-btn-light" href="/trip-plan" target="_blank" rel="noreferrer">View live page ↗</a>
+        <div className="ac-header-actions">
+          {dirtyCount > 0 && (
+            <span className="ac-dirty-flag">
+              <span className="ac-dirty-dot" aria-hidden="true" />
+              {dirtyCount} unsaved change{dirtyCount > 1 ? "s" : ""}
+            </span>
+          )}
+          <a className="ac-btn ac-btn-light" href="/trip-plan" target="_blank" rel="noreferrer">View live page ↗</a>
+        </div>
       </div>
 
       {status && <div className={`ac-status ac-status-${status.type}`} onClick={() => setStatus(null)}>{status.text}</div>}
 
-      <div className="ac-toolbar">
-        <input className="ac-search" type="search" placeholder="Search destinations..." value={query} onChange={(event) => setQuery(event.target.value)} />
-      </div>
-
       <section className="ac-group">
-        <div className="ac-group-head" style={{ cursor: "default" }}>
-          <span>Destination banners</span>
+        <div className="ac-section-head ac-group-section-head">
+          <div>
+            <h2>Destination banners</h2>
+            <p>Paste a link or upload an image / video. An empty field means this destination shows the default banner.</p>
+          </div>
           <span className="ac-group-meta">{shown.length} destinations</span>
         </div>
+
+        <div className="ac-toolbar">
+          <input className="ac-search" type="search" placeholder="Search destinations..." value={query} onChange={(event) => setQuery(event.target.value)} />
+        </div>
+
         <div className="ac-group-body">
           {shown.length === 0 && <p className="ac-note">No destinations found. Add one in Destinations first.</p>}
           {shown.map((destination) => {

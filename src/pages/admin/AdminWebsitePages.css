@@ -1,0 +1,138 @@
+/* AdminWebsitePages: cards for the nine editable website pages. Tokens from AdminLayout.css. */
+.website-pages-page {
+  min-height: 100vh;
+  padding: 32px 28px 48px;
+  color: var(--admin-text);
+  font-family: var(--admin-font);
+}
+
+.website-pages-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.website-pages-header h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.website-pages-header p {
+  margin: 8px 0 0;
+  max-width: 680px;
+  color: var(--admin-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.website-pages-count {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-card);
+  color: var(--admin-info);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.website-pages-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.website-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-lg);
+  background: var(--admin-card);
+  box-shadow: var(--admin-shadow);
+  min-width: 0;
+}
+
+.website-card h2 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--admin-text);
+}
+
+.website-card-description {
+  margin: 0;
+  flex: 1;
+  color: var(--admin-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.website-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.website-card-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.website-card-btn:hover {
+  background: var(--admin-canvas);
+}
+
+.website-card-btn:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+.website-card-btn.is-primary {
+  border-color: color-mix(in srgb, var(--admin-primary) 45%, transparent);
+  background: var(--admin-primary);
+  color: var(--admin-card);
+}
+
+.website-card-btn.is-primary:hover {
+  background: var(--admin-primary-strong);
+}
+
+.website-card-note {
+  margin: 0;
+  color: var(--admin-text-muted);
+  font-size: 11.5px;
+}
+
+@media (max-width: 1200px) {
+  .website-pages-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .website-pages-page {
+    padding: 18px 12px 32px;
+  }
+
+  .website-pages-header h1 {
+    font-size: 22px;
+  }
+
+  .website-pages-grid {
+    grid-template-columns: 1fr;
+  }
+}
