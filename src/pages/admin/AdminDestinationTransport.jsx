@@ -39,20 +39,21 @@ function AdminDestinationTransportEditor({ destination }) {
 
   return (
     <DestinationAdminShell destination={destination} active="transport" subtitle="Transport modes, prices and ticket classes." dirty={page.dirty}>
-      <form className="destination-form-card" onSubmit={save}>
-        <div className="destination-form-grid">
-          <details className="admin-edit-section" open>
-            <summary><span><strong>Transport</strong><small>Modes · prices · ticket classes</small></span></summary>
-            <div className="admin-edit-section-body">
-              <div className="destination-field destination-field-wide">
-                <section className="planner-fields">
-                  <TransportEditor value={planner} onChange={change} rules={rules} initialCityFilter={initialCityFilter} />
-                  <PlannerStatusNote value={planner} rules={rules} />
-                </section>
-              </div>
-            </div>
-          </details>
-        </div>
+      <form className="destination-form-card destination-transport-editor" onSubmit={save}>
+        <section className="destination-editor-section">
+          <div className="destination-section-head">
+            <h2>Transport routes</h2>
+            <p>
+              One route per pickup city and mode. Expand a route to edit its pickup city, mode, pickup type,
+              outbound and return prices, ticket classes and availability.
+            </p>
+          </div>
+          <div className="destination-transport-body">
+            <TransportEditor value={planner} onChange={change} rules={rules} initialCityFilter={initialCityFilter} />
+            <PlannerStatusNote value={planner} rules={rules} />
+          </div>
+        </section>
+
         <SaveBar page={page} submitLabel="Save Transport" onClose={() => navigate(DESTINATIONS_PATH)} />
       </form>
     </DestinationAdminShell>

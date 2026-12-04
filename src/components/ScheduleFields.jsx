@@ -352,7 +352,11 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
         </div>
       </header>
 
-      {/* 2. STICKY TOOLBAR */}
+      {/* 2. PLACES + STICKY TOOLBAR */}
+      <div className="places-section-head">
+        <h3>Places</h3>
+        <p>Every place a traveller can visit. Open a place to edit it, its activities and its visit rules.</p>
+      </div>
       <div className="places-toolbar" role="region" aria-label="Filter and sort places">
         <label className="places-search-field">
           <FiSearch className="places-search-icon" aria-hidden="true" />
@@ -590,7 +594,10 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
                   {tab === "activities" && (
                     <div className="places-tab-panel" role="tabpanel">
                       <div className="places-activities-head">
-                        <span className="places-helper">Activities offered at {place.name || "this place"}</span>
+                        <div className="places-activities-title">
+                          <h4>Activities</h4>
+                          <span className="places-helper">Activities offered at {place.name || "this place"}; the schedule picks from these.</span>
+                        </div>
                         <button type="button" className="places-btn places-btn-secondary" onClick={() => addActivity(place)}>
                           <FiPlus aria-hidden="true" /> Add activity
                         </button>
@@ -822,6 +829,10 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
       )}
 
       {/* COLLAPSIBLE SCHEDULE RULES */}
+      <div className="places-section-head">
+        <h3>Schedule</h3>
+        <p>Automatic day-by-day rules. These timings drive the generated plan exactly as before.</p>
+      </div>
       <details className="places-secondary-section schedule-settings-section" open>
         <summary>
           <span>

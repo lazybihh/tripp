@@ -869,3 +869,19 @@
 body:has(.destination-form-page) {
   overflow: visible !important; /* TripPlan.css forces its own on phone widths */
 }
+/* ---- Transport editor page body ---- */
+.destination-transport-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.destination-transport-body .planner-fields {
+  padding: 0;
+}
+
+@media (max-width: 768px) {
+  .destination-transport-body {
+    gap: 12px;
+  }
+}

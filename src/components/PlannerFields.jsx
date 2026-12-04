@@ -1149,7 +1149,8 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                       {isExpanded && (
                         <div className="tp-expand-panel">
                           <div className="tp-expand-section">
-                            <h5>Route &amp; pricing</h5>
+                            <h5>Pickup city &amp; route</h5>
+                            <p className="tp-helper">Route name, transport mode and the pickup city this route leaves from.</p>
                             <div className="tp-two-col">
                               <label>
                                 Name
@@ -1178,6 +1179,13 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                                   <option value="checkout">Return only</option>
                                 </select>
                               </label>
+                            </div>
+                          </div>
+
+                          <div className="tp-expand-section">
+                            <h5>Pickup type &amp; report points</h5>
+                            <p className="tp-helper">How travellers reach the vehicle (none, door or point), where they report, and the door-pickup fee.</p>
+                            <div className="tp-two-col">
                               <label>
                                 Pickup type
                                 <select value={item.pickupType || "none"} onChange={(e) => updateRow(item.id, { pickupType: e.target.value })}>
@@ -1216,6 +1224,13 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                                   />
                                 </label>
                               )}
+                            </div>
+                          </div>
+
+                          <div className="tp-expand-section">
+                            <h5>Outbound &amp; return pricing</h5>
+                            <p className="tp-helper">Price for the going leg and, when no ticket class is used, for the return leg. Blank return means the same price.</p>
+                            <div className="tp-two-col">
                               <label className={item.needsPriceReview ? "tp-price-review" : ""}>
                                 Going price (₹ / traveller)
                                 <input
@@ -1238,18 +1253,11 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                                   />
                                 </label>
                               )}
-                              <label className="tp-active-toggle">
-                                <input
-                                  type="checkbox"
-                                  checked={item.active !== false}
-                                  onChange={(e) => updateRow(item.id, { active: e.target.checked, ...(e.target.checked ? { needsPriceReview: false } : {}) })}
-                                />
-                                <span>Active (visible to travellers)</span>
-                              </label>
                             </div>
 
                             <details className="planner-transport-panel">
                               <summary>Schedule times (going &amp; return)</summary>
+                              <p className="tp-helper">Departure and arrival times for each leg. Leave them blank when the route has no fixed time.</p>
                               <div className="tp-two-col">
                                 <label>Outbound departure<input type="time" value={item.departTime || ""} onChange={(e) => updateRow(item.id, { departTime: e.target.value })} /></label>
                                 <label>Outbound arrival<input type="time" aria-invalid={Boolean(goingArrivalError)} value={item.arriveTime || ""} onChange={(e) => updateRow(item.id, { arriveTime: e.target.value })} />{goingArrivalError && <small role="alert">Arrival before departure.</small>}</label>
@@ -1262,7 +1270,23 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                           </div>
 
                           <div className="tp-expand-section">
-                            <h5>Ticket classes</h5>
+                            <h5>Availability</h5>
+                            <p className="tp-helper">Inactive routes stay saved as drafts and are hidden from travellers and the plan.</p>
+                            <div className="tp-two-col">
+                              <label className="tp-active-toggle">
+                                <input
+                                  type="checkbox"
+                                  checked={item.active !== false}
+                                  onChange={(e) => updateRow(item.id, { active: e.target.checked, ...(e.target.checked ? { needsPriceReview: false } : {}) })}
+                                />
+                                <span>Active (visible to travellers)</span>
+                              </label>
+                            </div>
+                          </div>
+
+                          <div className="tp-expand-section">
+                            <h5>Ticket classes &amp; pricing</h5>
+                            <p className="tp-helper">Add the ticket classes (sleeper, AC, …) with their price per person, trip or day. A class price replaces the route price above.</p>
                             {classes.length > 0 && (
                               <table className="tp-class-table">
                                 <thead>

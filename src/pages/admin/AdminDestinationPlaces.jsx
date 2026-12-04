@@ -56,6 +56,18 @@ function AdminDestinationPlacesEditor({ destination }) {
   return (
     <DestinationAdminShell destination={destination} active="places" subtitle="Interests, places, activities and the auto schedule." dirty={page.dirty}>
       <form className="destination-form-card places-admin-page" onSubmit={save}>
+
+        <section className="places-section places-interests-section">
+          <div className="places-section-head">
+            <h3>Interests (“Things you love”)</h3>
+            <p>
+              {(planner.interests || []).length} interests · categories that group places, activities and the
+              schedule. Renaming an interest moves its places with it.
+            </p>
+          </div>
+          <InterestsEditor value={planner} onChange={changeInterests} />
+        </section>
+
         <section className="planner-fields places-admin-shell">
           <ScheduleFields
             planner={planner}
@@ -64,17 +76,6 @@ function AdminDestinationPlacesEditor({ destination }) {
             destinationSlug={destination.slug}
             onChange={changeSchedule}
           />
-          <details className="places-secondary-section">
-            <summary>
-              <span>
-                <strong>Interests (“Things you love”)</strong>
-                <small>{(planner.interests || []).length} interests · manage categories that group places</small>
-              </span>
-            </summary>
-            <div className="places-secondary-body">
-              <InterestsEditor value={planner} onChange={changeInterests} />
-            </div>
-          </details>
         </section>
 
         <div className="places-save-bar">

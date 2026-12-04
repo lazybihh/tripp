@@ -1,10 +1,12 @@
 // AdminTransportCoverage: Cross-destination x pickup-city coverage matrix.
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useDestinations } from "../../services/destinationService";
 import { usePlannerRules } from "../../hooks/useAsync";
 import { DEFAULT_PLANNER_RULES } from "../../services/plannerService.js";
 import "./AdminTransportCoverage.css";
+
+const STATUS_ICON = { active: "●", draft: "◐", missing: "✕" };
 
 export default function AdminTransportCoverage() {
   const navigate = useNavigate();
@@ -45,20 +47,38 @@ export default function AdminTransportCoverage() {
     });
   }, [destinations, search, stateFilter, onlyMissing, pickupCities]);
 
+  // missing cells across the rows currently shown, so the count matches the matrix below
+  const missingCount = useMemo(
+    () =>
+      filtered.reduce(
+        (total, dest) => total + pickupCities.filter((city) => cellStatus(dest, city.id).kind === "missing").length,
+        0
+      ),
+    [filtered, pickupCities]
+  );
+
   return (
     <div className="admin-coverage-page">
       <header className="admin-coverage-header">
         <div>
           <h1>Transport coverage</h1>
-          <p>Click any cell to open that destination&apos;s Transport screen filtered to that pickup city.</p>
+          <p>
+            One row per destination, one column per pickup city. Click any cell to open that destination&apos;s
+            Transport screen filtered to that pickup city, or the destination name for the whole screen.
+          </p>
         </div>
-        <div className="admin-coverage-count">Showing {filtered.length} of {(destinations || []).length}</div>
+        <div className="admin-coverage-summary">
+          <span className="admin-coverage-count">Showing {filtered.length} of {(destinations || []).length}</span>
+          <span className={`admin-coverage-count is-missing${missingCount === 0 ? " is-clear" : ""}`}>
+            {missingCount} missing {missingCount === 1 ? "cell" : "cells"}
+          </span>
+        </div>
       </header>
 
       <div className="admin-coverage-filters">
         <input
           type="search"
-          placeholder="Search destination..."
+          placeholder="Search destination or state..."
           aria-label="Search destination"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -80,35 +100,45 @@ export default function AdminTransportCoverage() {
           <table className="admin-coverage-table">
             <thead>
               <tr>
-                <th>Destination</th>
+                <th scope="col">Destination</th>
                 {pickupCities.map((city) => (
-                  <th key={city.id}>{city.name}</th>
+                  <th scope="col" key={city.id}>{city.name}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((dest) => (
-                <tr key={dest.id}>
-                  <th>
-                    <strong>{dest.name}</strong>
-                    {dest.state && <small>{dest.state}</small>}
-                  </th>
-                  {pickupCities.map((city) => {
-                    const status = cellStatus(dest, city.id);
-                    return (
-                      <td key={city.id}>
-                        <button
-                          type="button"
-                          className={`cov-matrix-cell is-${status.kind}`}
-                          onClick={() => navigate(`/admin-secret/destinations/${dest.id}/transport?city=${encodeURIComponent(city.id)}`)}
-                        >
-                          {status.label}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {filtered.map((dest) => {
+                const rowMissing = pickupCities.filter((city) => cellStatus(dest, city.id).kind === "missing").length;
+                return (
+                  <tr key={dest.id}>
+                    <th scope="row">
+                      <Link className="admin-coverage-row-link" to={`/admin-secret/destinations/${dest.id}/transport`}>
+                        {dest.name}
+                      </Link>
+                      {dest.state && <small>{dest.state}</small>}
+                      <span className={`admin-coverage-row-status${rowMissing === 0 ? " is-clear" : ""}`}>
+                        {rowMissing === 0 ? "All cities covered" : `${rowMissing} missing`}
+                      </span>
+                    </th>
+                    {pickupCities.map((city) => {
+                      const status = cellStatus(dest, city.id);
+                      return (
+                        <td key={city.id}>
+                          <button
+                            type="button"
+                            className={`cov-matrix-cell is-${status.kind}`}
+                            aria-label={`${dest.name} · ${city.name}: ${status.label}`}
+                            onClick={() => navigate(`/admin-secret/destinations/${dest.id}/transport?city=${encodeURIComponent(city.id)}`)}
+                          >
+                            <span className="cov-matrix-icon" aria-hidden="true">{STATUS_ICON[status.kind]}</span>
+                            <span>{status.label}</span>
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
