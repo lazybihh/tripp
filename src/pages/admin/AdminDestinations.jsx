@@ -1,6 +1,8 @@
-// AdminDestinations: Application module for pages/admin/AdminDestinations.jsx.
+// AdminDestinations: the master destination list with search, status and planner filters.
+// Every column reads a value that is already on the destination record.
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { AsyncState } from "../../components/SharedUi";
 import "./AdminDestinations.css";
 import destinationService from "../../services/destinationService";
 import { useDestinations, destinationPath } from "../../services/destinationService";
@@ -13,6 +15,18 @@ const sections = [
   ["places", "Places"],
 ];
 
+const STATUS_FILTERS = [
+  { value: "all", label: "All statuses" },
+  { value: "published", label: "Published" },
+  { value: "draft", label: "Draft" },
+];
+
+const PLANNER_FILTERS = [
+  { value: "all", label: "All planners" },
+  { value: "enabled", label: "Planner enabled" },
+  { value: "disabled", label: "Planner disabled" },
+];
+
 export default function AdminDestinations() {
   const navigate = useNavigate();
   // the sidebar sends us here with the page the admin wants (Stays, Transport...) when no destination is open
@@ -22,35 +36,51 @@ export default function AdminDestinations() {
   const { destinations } = useDestinations();
 
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [plannerFilter, setPlannerFilter] = useState("all");
+  // the row whose delete confirmation is open (only one at a time)
+  const [confirmId, setConfirmId] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
-  const deleteDestination = async (destination) => {
-    const used = destinationService.getDestinationUsage(destination.id);
-    const confirmDelete = window.confirm(
-      `Delete "${destination.name}"?\n\nIt is currently used in:\n- ${used.join(
-        "\n- "
-      )}\n\nIt will disappear from all of these.`
-    );
-
-    if (confirmDelete) {
-      try {
-        await destinationService.saveDestinations(
-          destinationService
-            .getDestinations()
-            .filter((item) => item.id !== destination.id)
-        );
-      } catch (err) {
-        alert(err.message);
-      }
+  // the same call this page always made: save the master list without the deleted record
+  const removeDestination = async (destination) => {
+    setBusyId(destination.id);
+    setDeleteError("");
+    try {
+      await destinationService.saveDestinations(
+        destinationService
+          .getDestinations()
+          .filter((item) => item.id !== destination.id)
+      );
+      setConfirmId("");
+    } catch (err) {
+      setDeleteError(err.message || "Could not delete this destination.");
+    } finally {
+      setBusyId("");
     }
   };
 
-  const q = search.toLowerCase();
-  const filteredDestinations = destinations.filter(
-    (destination) =>
-      destination.name.toLowerCase().includes(q) ||
-      (destination.state || "").toLowerCase().includes(q) ||
-      (destination.category || "").toLowerCase().includes(q)
-  );
+  const q = search.trim().toLowerCase();
+  const filteredDestinations = destinations.filter((destination) => {
+    const published = destination.published !== false;
+    const plannerEnabled = destination.planner?.enabled === true;
+    const matchesSearch =
+      !q ||
+      String(destination.name || "").toLowerCase().includes(q) ||
+      String(destination.state || "").toLowerCase().includes(q);
+    const matchesStatus =
+      statusFilter === "all" || (statusFilter === "published" ? published : !published);
+    const matchesPlanner =
+      plannerFilter === "all" || (plannerFilter === "enabled" ? plannerEnabled : !plannerEnabled);
+    return matchesSearch && matchesStatus && matchesPlanner;
+  });
+
+  const loadState = AsyncState({ loading: false, error: deleteError, className: "destinations-error" });
+
+  const emptyMessage = destinations.length === 0
+    ? "No destinations yet. Add your first destination to show it on Explore and Home."
+    : "No destinations match these filters.";
 
   return (
     <div className="admin-destinations-page">
@@ -66,9 +96,7 @@ export default function AdminDestinations() {
         {/* ADD DESTINATION */}
         <button
           className="add-destination-btn"
-          onClick={() =>
-            navigate("/admin-secret/destinations/new")
-          }
+          onClick={() => navigate("/admin-secret/destinations/new")}
         >
           ＋ Add Destination
         </button>
@@ -81,17 +109,42 @@ export default function AdminDestinations() {
         </p>
       )}
 
-      {/* SEARCH */}
+      {/* SEARCH + FILTERS (local only) */}
       <div className="destinations-toolbar">
 
-        <input
-          type="text"
-          placeholder="Search destination..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <label className="destinations-search">
+          <span>Search</span>
+          <input
+            type="text"
+            placeholder="Search by name or location..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
 
-        <span>
+        <div className="destinations-filters">
+
+          <label className="destinations-filter">
+            <span>Status</span>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              {STATUS_FILTERS.map((item) => (
+                <option key={item.value} value={item.value}>{item.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="destinations-filter">
+            <span>Planner</span>
+            <select value={plannerFilter} onChange={(e) => setPlannerFilter(e.target.value)}>
+              {PLANNER_FILTERS.map((item) => (
+                <option key={item.value} value={item.value}>{item.label}</option>
+              ))}
+            </select>
+          </label>
+
+        </div>
+
+        <span className="destinations-count">
           {filteredDestinations.length} Destinations
         </span>
 
@@ -102,85 +155,144 @@ export default function AdminDestinations() {
 
         <div className="destination-row destination-head">
           <span>Destination</span>
-          <span>State</span>
-          <span>Category</span>
+          <span>Location</span>
+          <span>Status</span>
+          <span>Planner</span>
           <span>Starting Price</span>
-          <span>Rating</span>
-          <span>Action</span>
+          <span>Actions</span>
         </div>
 
-        {filteredDestinations.length > 0 ? (
-          filteredDestinations.map((destination) => (
+        {loadState || (filteredDestinations.length > 0 ? (
+          filteredDestinations.map((destination) => {
+            const published = destination.published !== false;
+            const plannerEnabled = destination.planner?.enabled === true;
+            const isConfirming = confirmId === destination.id;
+            const used = isConfirming ? destinationService.getDestinationUsage(destination.id) : [];
+            const manageSection = target?.[0] || "content";
 
-            <div
-              className="destination-row"
-              key={destination.id}
-            >
+            return (
+              <div
+                className={isConfirming ? "destination-row is-confirming" : "destination-row"}
+                key={destination.id}
+              >
 
-              <strong>
-                📍 {destination.name}
-                <small className={destination.published === false ? "destination-draft" : "destination-published"}>
-                  {destination.published === false ? "Draft" : "Published"}
-                </small>
-              </strong>
+                {/* DESTINATION: thumbnail + name */}
+                <span className="destination-identity">
+                  {destination.image ? (
+                    <img
+                      className="destination-thumb"
+                      src={destination.image}
+                      alt=""
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span className="destination-thumb destination-thumb-empty" aria-hidden="true">
+                      {(destination.name || "?").slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <strong className="destination-name">{destination.name}</strong>
+                </span>
 
-              <span>
-                {destination.state}
-              </span>
+                {/* LOCATION */}
+                <span className="destination-cell" data-label="Location">
+                  {destination.state || "—"}
+                </span>
 
-              <span>
-                {destination.category}
-              </span>
+                {/* STATUS */}
+                <span className="destination-cell" data-label="Status">
+                  <span className={`destination-status ${published ? "is-published" : "is-draft"}`}>
+                    {published ? "Published" : "Draft"}
+                  </span>
+                </span>
 
-              <span>
-                {getDestinationPriceText(destination)}
-              </span>
+                {/* PLANNER */}
+                <span className="destination-cell" data-label="Planner">
+                  <span className={`destination-status ${plannerEnabled ? "is-enabled" : "is-disabled"}`}>
+                    {plannerEnabled ? "Enabled" : "Disabled"}
+                  </span>
+                </span>
 
-              <b className="destination-active">
-                ★ {destination.rating}
-              </b>
+                {/* STARTING PRICE (calculated) */}
+                <span className="destination-cell destination-price" data-label="Starting price">
+                  {getDestinationPriceText(destination)}
+                </span>
 
-              <div className="destination-actions">
+                {/* ACTIONS */}
+                <span className="destination-actions">
 
-                {sections.map(([key, label]) => (
                   <button
-                    key={key}
-                    className={`destination-edit${target?.[0] === key ? " is-target" : ""}`}
-                    onClick={() => navigate(`/admin-secret/destinations/${destination.id}/${key}`)}
+                    className={`destination-edit${target?.[0] === manageSection && target ? " is-target" : ""}`}
+                    onClick={() => navigate(`/admin-secret/destinations/${destination.id}/${manageSection}`)}
                   >
-                    {label}
+                    Manage
                   </button>
-                ))}
 
-                <Link
-                  className="destination-preview"
-                  to={destinationPath(destination)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Preview
-                </Link>
+                  <Link
+                    className="destination-preview"
+                    to={destinationPath(destination)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Preview
+                  </Link>
 
-                {/* DELETE */}
-                <button
-                  className="destination-delete"
-                  onClick={() =>
-                    deleteDestination(destination)
-                  }
-                >
-                  Delete
-                </button>
+                  <button
+                    className="destination-delete"
+                    onClick={() => {
+                      setDeleteError("");
+                      setConfirmId(isConfirming ? "" : destination.id);
+                    }}
+                  >
+                    Delete
+                  </button>
+
+                </span>
+
+                {/* DELETE CONFIRMATION (in page, names the destination) */}
+                {isConfirming && (
+                  <div
+                    className="destination-delete-confirm"
+                    role="alertdialog"
+                    aria-label={`Delete ${destination.name || "this destination"}`}
+                  >
+                    <div className="destination-delete-copy">
+                      <strong>Delete “{destination.name}”?</strong>
+                      <p>It is currently used in:</p>
+                      <ul>
+                        {used.map((label) => (
+                          <li key={label}>{label}</li>
+                        ))}
+                      </ul>
+                      <p>It will disappear from all of these. This cannot be undone.</p>
+                    </div>
+                    <div className="destination-delete-actions">
+                      <button
+                        type="button"
+                        className="destination-cancel-delete"
+                        onClick={() => setConfirmId("")}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="destination-confirm-delete"
+                        disabled={busyId === destination.id}
+                        onClick={() => removeDestination(destination)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
 
               </div>
-
-            </div>
-
-          ))
+            );
+          })
         ) : (
           <div className="no-destinations">
-            No destinations found
+            {emptyMessage}
           </div>
-        )}
+        ))}
 
       </div>
 

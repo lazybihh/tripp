@@ -4,7 +4,7 @@
 // SAVING RULE: the destination stays ONE record. Each page saves only the fields it owns, merged onto the
 // LATEST saved record (saveDestinationPart), so saving Stays never overwrites Transport or Places edits.
 import { useCallback, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import "./AdminDestinationForm.css";
 import destinationService from "../../services/destinationService";
 import { destinationPath } from "../../services/destinationService";
@@ -138,9 +138,14 @@ export function DestinationNotFound() {
   );
 }
 
-// Header (name, Preview, Back) and tab links shared by the four destination pages.
+// Header (name, published badge, Preview, Back) and tab links shared by the four destination pages.
 export function DestinationAdminShell({ destination, active, subtitle, dirty = false, children }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // the highlighted tab follows the address bar, so a refresh or a pasted link shows the right page
+  const routeSection = destinationTabs.find((tab) => pathname.endsWith(`/${destination.id}/${tab.key}`))?.key;
+  const currentTab = routeSection || active;
+  const published = destination.published !== false;
   const leave = (event) => {
     if (dirty && !window.confirm("You have unsaved changes on this page. Leave without saving?")) event.preventDefault();
   };
@@ -148,8 +153,13 @@ export function DestinationAdminShell({ destination, active, subtitle, dirty = f
   return (
     <div className="destination-form-page">
       <div className="destination-form-header">
-        <div>
-          <h1>{destination.name}</h1>
+        <div className="destination-form-heading">
+          <div className="destination-form-title">
+            <h1>{destination.name}</h1>
+            <span className={`destination-form-badge ${published ? "is-published" : "is-draft"}`}>
+              {published ? "Published" : "Draft"}
+            </span>
+          </div>
           <p>{subtitle}</p>
         </div>
         <div className="destination-header-actions">
@@ -166,8 +176,8 @@ export function DestinationAdminShell({ destination, active, subtitle, dirty = f
           <NavLink
             key={tab.key}
             to={`${DESTINATIONS_PATH}/${destination.id}/${tab.key}`}
-            className={`destination-tab${active === tab.key ? " active" : ""}`}
-            aria-current={active === tab.key ? "page" : undefined}
+            className={`destination-tab${currentTab === tab.key ? " active" : ""}`}
+            aria-current={currentTab === tab.key ? "page" : undefined}
             onClick={leave}
           >
             {tab.label}

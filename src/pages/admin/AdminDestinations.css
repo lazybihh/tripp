@@ -1,14 +1,12 @@
+/* AdminDestinations.css — destinations page. Colours come only from the tokens in AdminLayout.css. */
 
 /* =====================================================
-   ADMIN DESTINATIONS PAGE
+   PAGE
 ===================================================== */
 
 .admin-destinations-page {
-  min-height: 100vh;
-  padding: 35px;
-  background: #f6f7fb;
+  min-width: 0;
 }
-
 
 /* =====================================================
    HEADER
@@ -18,171 +16,337 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 30px;
+  gap: 16px;
+
+  margin-bottom: 18px;
 }
 
 .admin-destinations-header h1 {
   margin: 0;
-  font-size: 32px;
-  color: #172033;
+
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+
+  color: var(--admin-text);
 }
 
 .admin-destinations-header p {
-  margin: 7px 0 0;
-  color: #7b8496;
+  margin: 6px 0 0;
+
   font-size: 14px;
+  color: var(--admin-text-muted);
 }
 
 .add-destination-btn {
-  border: none;
-  padding: 13px 20px;
-  border-radius: 10px;
-  background: #172033;
-  color: #fff;
-  font-size: 14px;
+  flex: none;
+
+  padding: 10px 16px;
+
+  border: 1px solid var(--admin-primary);
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-primary);
+  color: var(--admin-card);
+
+  font-family: inherit;
+  font-size: 13.5px;
   font-weight: 600;
+  white-space: nowrap;
+
   cursor: pointer;
-  transition: 0.25s;
+
+  transition: background 0.15s ease;
 }
 
 .add-destination-btn:hover {
-  transform: translateY(-2px);
-  opacity: 0.9;
+  background: var(--admin-primary-soft);
 }
 
-
-/* =====================================================
-   TOOLBAR
-===================================================== */
-
-.destinations-toolbar {
-  background: #fff;
-  border-radius: 14px;
-  padding: 18px 20px;
-  margin-bottom: 20px;
-
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+.add-destination-btn:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
 }
 
-.destinations-toolbar input {
-  width: 300px;
-  padding: 12px 15px;
+.destinations-pick-hint {
+  margin: 0 0 14px;
+  padding: 10px 14px;
 
-  border: 1px solid #e3e6ed;
-  border-radius: 9px;
+  border: 1px solid var(--admin-border);
+  border-left: 3px solid var(--admin-accent);
+  border-radius: var(--admin-radius-sm);
 
-  outline: none;
-  font-size: 14px;
-}
+  background: var(--admin-info-bg);
+  color: var(--admin-info);
 
-.destinations-toolbar input:focus {
-  border-color: #172033;
-}
-
-.destinations-toolbar span {
-  font-size: 14px;
-  color: #6d7585;
+  font-size: 13px;
   font-weight: 600;
 }
 
+/* =====================================================
+   TOOLBAR + FILTERS
+===================================================== */
+
+.destinations-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+
+  margin-bottom: 16px;
+  padding: 14px 16px;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+
+  background: var(--admin-card);
+}
+
+.destinations-search {
+  display: grid;
+  gap: 5px;
+
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.destinations-search span,
+.destinations-filter span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  color: var(--admin-text-muted);
+}
+
+.destinations-search input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  box-sizing: border-box;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+
+  font-family: inherit;
+  font-size: 14px;
+
+  outline: none;
+
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.destinations-search input::placeholder {
+  color: var(--admin-text-muted);
+}
+
+.destinations-search input:focus {
+  border-color: var(--admin-accent);
+  background: var(--admin-card);
+}
+
+.destinations-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.destinations-filter {
+  display: grid;
+  gap: 5px;
+
+  min-width: 140px;
+}
+
+.destinations-filter select {
+  height: 40px;
+  padding: 0 10px;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+
+  font-family: inherit;
+  font-size: 13px;
+
+  cursor: pointer;
+}
+
+.destinations-filter select:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+.destinations-count {
+  margin-left: auto;
+
+  padding: 7px 12px;
+
+  border: 1px solid var(--admin-border);
+  border-radius: 999px;
+
+  background: var(--admin-canvas);
+  color: var(--admin-text-muted);
+
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 
 /* =====================================================
-   TABLE
+   LIST
 ===================================================== */
 
 .destinations-table {
-  background: #fff;
-  border-radius: 16px;
   overflow: hidden;
 
-  box-shadow: 0 5px 22px rgba(0, 0, 0, 0.05);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-lg);
+
+  background: var(--admin-card);
 }
 
 .destination-row {
   display: grid;
-
   grid-template-columns:
-    1.4fr
-    1fr
-    0.9fr
-    1fr
-    0.9fr
-    2fr;
+    minmax(0, 1.6fr)
+    minmax(0, 1fr)
+    108px
+    108px
+    minmax(96px, 0.7fr)
+    minmax(180px, 1.2fr);
 
   align-items: center;
-  gap: 20px;
+  gap: 16px;
 
-  padding: 19px 22px;
+  padding: 14px 18px;
 
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--admin-border);
 
-  font-size: 14px;
-  color: #424b5d;
+  font-size: 13.5px;
+  color: var(--admin-text);
 }
 
 .destination-row:last-child {
   border-bottom: none;
 }
 
+.destination-row:not(.destination-head):not(.is-confirming):hover {
+  background: var(--admin-canvas);
+}
+
 .destination-head {
-  background: #f8f9fc;
-  color: #747d8f;
-  font-size: 12px;
+  background: var(--admin-canvas);
+
+  font-size: 11.5px;
   font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+
+  color: var(--admin-text-muted);
 }
 
-.destination-row strong {
-  color: #172033;
+/* thumbnail + name */
+
+.destination-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  min-width: 0;
+}
+
+.destination-thumb {
+  flex: none;
+
+  width: 44px;
+  height: 44px;
+
+  border-radius: 8px;
+
+  object-fit: cover;
+}
+
+.destination-thumb-empty {
+  display: grid;
+  place-items: center;
+
+  background: var(--admin-canvas);
+  color: var(--admin-text-muted);
+
   font-size: 15px;
+  font-weight: 700;
 }
 
-.destination-row strong small {
-  display: block;
-  margin: 4px 0 0 22px;
-  font-size: 11px;
+.destination-name {
+  min-width: 0;
+
+  font-size: 14.5px;
   font-weight: 600;
+
+  color: var(--admin-text);
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.destination-published {
-  color: #18864b;
+.destination-cell {
+  min-width: 0;
+
+  color: var(--admin-text-muted);
+
+  overflow-wrap: anywhere;
 }
 
-.destination-draft {
-  color: #8a6a22;
+.destination-price {
+  font-weight: 600;
+  white-space: nowrap;
+
+  color: var(--admin-text);
 }
 
+/* status pills */
 
-/* =====================================================
-   STATUS
-===================================================== */
-
-.destination-popular,
-.destination-active {
+.destination-status {
   display: inline-flex;
-  width: fit-content;
+  align-items: center;
 
-  padding: 6px 10px;
+  padding: 3px 9px;
 
-  border-radius: 20px;
+  border-radius: 999px;
 
-  font-size: 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.destination-popular {
-  background: #fff5dc;
-  color: #a16a00;
+.destination-status.is-published {
+  background: var(--admin-success-bg);
+  color: var(--admin-success);
 }
 
-.destination-active {
-  background: #e9f8ef;
-  color: #18864b;
+.destination-status.is-draft {
+  background: var(--admin-warning-bg);
+  color: var(--admin-warning);
 }
 
+.destination-status.is-enabled {
+  background: var(--admin-info-bg);
+  color: var(--admin-info);
+}
+
+.destination-status.is-disabled {
+  background: var(--admin-canvas);
+  color: var(--admin-text-muted);
+}
 
 /* =====================================================
    ACTIONS
@@ -192,93 +356,261 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+
+  min-width: 0;
 }
 
 .destination-actions button,
 .destination-preview {
   display: inline-flex;
   align-items: center;
-  border: none;
+
   padding: 7px 11px;
-  border-radius: 7px;
-  text-decoration: none;
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
+  text-decoration: none;
+
   cursor: pointer;
+
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .destination-edit {
-  background: #eef3ff;
-  color: #315bc9;
+  border-color: var(--admin-border);
+
+  background: var(--admin-card);
+  color: var(--admin-primary);
+}
+
+.destination-edit:hover {
+  border-color: var(--admin-primary);
 }
 
 /* the page the admin asked for in the sidebar (Stays, Transport...) */
 .destination-edit.is-target {
-  background: #315bc9;
-  color: #ffffff;
-}
+  border-color: var(--admin-primary);
 
-.destinations-pick-hint {
-  margin: 0 0 14px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #eef3ff;
-  color: #315bc9;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.destination-delete {
-  background: #fff0f0;
-  color: #d33c3c;
+  background: var(--admin-primary);
+  color: var(--admin-card);
 }
 
 .destination-preview {
-  background: #edf7f3;
-  color: #237b58;
+  border-color: var(--admin-border);
+
+  background: var(--admin-success-bg);
+  color: var(--admin-success);
+
   white-space: nowrap;
 }
 
-.destination-actions button:hover {
-  opacity: 0.75;
+.destination-preview:hover {
+  border-color: var(--admin-success);
 }
 
+.destination-delete {
+  border-color: var(--admin-border);
+
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+}
+
+.destination-delete:hover {
+  border-color: var(--admin-danger);
+}
+
+.destination-actions button:focus-visible,
+.destination-preview:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
 
 /* =====================================================
-   EMPTY
+   DELETE CONFIRMATION (in page)
+===================================================== */
+
+.destination-row.is-confirming {
+  background: var(--admin-canvas);
+}
+
+.destination-delete-confirm {
+  grid-column: 1 / -1;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+
+  margin-top: 2px;
+  padding: 14px 16px;
+
+  border: 1px solid var(--admin-danger);
+  border-radius: var(--admin-radius);
+
+  background: var(--admin-danger-bg);
+}
+
+.destination-delete-copy {
+  min-width: 0;
+
+  font-size: 13px;
+  color: var(--admin-text);
+}
+
+.destination-delete-copy strong {
+  display: block;
+
+  font-size: 14px;
+
+  color: var(--admin-danger);
+
+  overflow-wrap: anywhere;
+}
+
+.destination-delete-copy p {
+  margin: 6px 0;
+
+  overflow-wrap: anywhere;
+}
+
+.destination-delete-copy ul {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+
+  color: var(--admin-text-muted);
+}
+
+.destination-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  flex: none;
+}
+
+.destination-cancel-delete,
+.destination-confirm-delete {
+  padding: 8px 14px;
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.destination-cancel-delete {
+  border-color: var(--admin-border);
+
+  background: var(--admin-card);
+  color: var(--admin-text);
+}
+
+.destination-confirm-delete {
+  background: var(--admin-danger);
+  color: var(--admin-card);
+}
+
+.destination-confirm-delete:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* =====================================================
+   EMPTY / ERROR
 ===================================================== */
 
 .no-destinations {
-  padding: 60px 20px;
+  padding: 48px 20px;
+
   text-align: center;
-  color: #858d9d;
+
+  color: var(--admin-text-muted);
+  font-size: 14px;
 }
 
+.destinations-error {
+  padding: 14px 18px;
+
+  border-bottom: 1px solid var(--admin-border);
+
+  color: var(--admin-danger);
+  font-size: 13px;
+}
 
 /* =====================================================
    TABLET
 ===================================================== */
 
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
 
-  .admin-destinations-page {
-    padding: 25px;
+  .destination-row {
+    gap: 12px;
+    padding: 13px 14px;
   }
 
   .destination-row {
     grid-template-columns:
-      1.3fr
-      1fr
-      0.8fr
-      1fr
-      0.8fr
-      1.1fr;
-
-    gap: 10px;
-    padding: 16px;
+      minmax(0, 1.5fr)
+      minmax(0, 1fr)
+      100px
+      100px
+      minmax(90px, 0.7fr)
+      minmax(160px, 1.1fr);
   }
+
 }
 
+/* =====================================================
+   CARD ROWS (no sideways scrolling on phones/tablets)
+===================================================== */
+
+@media (max-width: 900px) {
+
+  .destination-head {
+    display: none;
+  }
+
+  .destination-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+
+    padding: 16px;
+  }
+
+  .destination-identity,
+  .destination-actions,
+  .destination-delete-confirm {
+    grid-column: 1 / -1;
+  }
+
+  .destination-cell::before {
+    content: attr(data-label);
+
+    display: block;
+    margin-bottom: 3px;
+
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    color: var(--admin-text-muted);
+  }
+
+  .destination-name {
+    white-space: normal;
+  }
+
+}
 
 /* =====================================================
    MOBILE
@@ -286,18 +618,14 @@
 
 @media (max-width: 700px) {
 
-  .admin-destinations-page {
-    padding: 18px;
-  }
-
   .admin-destinations-header {
     align-items: flex-start;
-    gap: 15px;
     flex-direction: column;
+    gap: 12px;
   }
 
   .admin-destinations-header h1 {
-    font-size: 26px;
+    font-size: 23px;
   }
 
   .add-destination-btn {
@@ -305,21 +633,60 @@
   }
 
   .destinations-toolbar {
-    flex-direction: column;
     align-items: stretch;
-    gap: 12px;
   }
 
-  .destinations-toolbar input {
-    width: 100%;
-    box-sizing: border-box;
+  .destinations-search {
+    flex: 1 1 100%;
   }
 
-  .destinations-table {
-    overflow-x: auto;
+  .destinations-filters {
+    flex: 1 1 100%;
+  }
+
+  .destinations-filter {
+    flex: 1 1 140px;
+  }
+
+  .destinations-count {
+    margin-left: 0;
+    align-self: flex-start;
   }
 
   .destination-row {
-    min-width: 850px;
+    grid-template-columns: 1fr;
   }
+
+  .destination-delete-confirm {
+    flex-direction: column;
+  }
+
+  .destination-delete-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+}
+
+@media (max-width: 480px) {
+
+  .destination-actions {
+    width: 100%;
+  }
+
+  .destination-actions button,
+  .destination-preview {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .destination-delete-actions {
+    justify-content: stretch;
+  }
+
+  .destination-cancel-delete,
+  .destination-confirm-delete {
+    flex: 1 1 auto;
+  }
+
 }
