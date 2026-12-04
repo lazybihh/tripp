@@ -224,6 +224,11 @@
   outline-offset: 2px;
 }
 
+/* standalone back button on the error/empty state, away from the header row */
+.destination-back-standalone {
+  margin-top: 16px;
+}
+
 /* =========================================
    FORM CARD
 ========================================= */
@@ -245,22 +250,6 @@
    GRID
 ========================================= */
 
-.destination-form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
-}
-
-.admin-edit-section { grid-column: 1 / -1; overflow: hidden; border: 1px solid var(--admin-border); border-radius: var(--admin-radius); background: var(--admin-card); }
-.admin-edit-section > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; padding: 12px 18px; cursor: pointer; list-style: none; background: linear-gradient(110deg, var(--admin-canvas), var(--admin-card)); }
-.admin-edit-section > summary::-webkit-details-marker { display: none; }
-.admin-edit-section > summary::after { content: "⌄"; color: var(--admin-accent-strong); font-size: 20px; }
-.admin-edit-section[open] > summary { border-bottom: 1px solid var(--admin-border); }
-.admin-edit-section > summary span { display: grid; gap: 3px; }
-.admin-edit-section > summary strong { color: var(--admin-text); font-size: 15px; }
-.admin-edit-section > summary small { color: var(--admin-text-muted); font-size: 12px; font-weight: 400; }
-.admin-edit-section-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; padding: 20px; }
-.admin-edit-section-body { padding: 18px; }
 
 /* =========================================
    FIELD
@@ -314,10 +303,6 @@
   resize: vertical;
 }
 
-.destination-form-grid > .destination-field-wide {
-  grid-column: 1 / -1;
-}
-
 .destination-checkbox-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -346,13 +331,6 @@
 
 .destination-checkbox-field {
   justify-content: flex-start;
-}
-
-.destination-main-preview {
-  width: min(220px, 100%);
-  height: 140px;
-  object-fit: cover;
-  border-radius: 8px;
 }
 
 .destination-gallery-editor {
@@ -593,14 +571,6 @@
 
   .destination-form-card {
     padding: 22px;
-  }
-
-  .destination-form-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .destination-form-grid > .destination-field-wide {
-    grid-column: auto;
   }
 
 }

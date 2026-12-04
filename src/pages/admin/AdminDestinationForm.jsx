@@ -133,7 +133,7 @@ export function DestinationNotFound() {
   return (
     <div className="destination-form-page">
       <div className="destination-form-card">This destination no longer exists.</div>
-      <button className="destination-back-btn" type="button" style={{ marginTop: 16 }} onClick={() => navigate(DESTINATIONS_PATH)}>← Back</button>
+      <button className="destination-back-btn destination-back-standalone" type="button" onClick={() => navigate(DESTINATIONS_PATH)}>← Back</button>
     </div>
   );
 }

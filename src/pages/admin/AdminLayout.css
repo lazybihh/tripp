@@ -28,6 +28,7 @@
   --admin-danger-bg: #fbedeb;
   --admin-info: #2f5d8c;
   --admin-info-bg: #eaf1f8;
+  --admin-danger-on-dark: #ffd9d5;
 
   /* shape */
   --admin-radius-sm: 10px;
@@ -79,7 +80,7 @@
   padding: 18px 14px 14px;
 
   background: linear-gradient(180deg, var(--admin-primary) 0%, var(--admin-primary-strong) 100%);
-  color: #ffffff;
+  color: var(--admin-card);
 
   z-index: 1000;
 
@@ -99,7 +100,7 @@
   padding: 4px 8px 16px;
   margin-bottom: 12px;
 
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid color-mix(in srgb, var(--admin-card) 10%, transparent);
 }
 
 .admin-brand-mark {
@@ -165,8 +166,8 @@
   border: none;
   border-radius: var(--admin-radius-sm);
 
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.8);
+  background: color-mix(in srgb, var(--admin-card) 10%, transparent);
+  color: color-mix(in srgb, var(--admin-card) 80%, transparent);
 
   font-size: 17px;
 
@@ -174,8 +175,8 @@
 }
 
 .admin-drawer-close:hover {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--admin-card) 18%, transparent);
+  color: var(--admin-card);
 }
 
 
@@ -194,7 +195,7 @@
   overflow-y: auto;
 
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: color-mix(in srgb, var(--admin-card) 18%, transparent) transparent;
 }
 
 .admin-nav::-webkit-scrollbar {
@@ -203,7 +204,7 @@
 
 .admin-nav::-webkit-scrollbar-thumb {
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--admin-card) 18%, transparent);
 }
 
 .admin-menu-heading {
@@ -215,7 +216,7 @@
   letter-spacing: 0.11em;
   text-transform: uppercase;
 
-  color: rgba(255, 255, 255, 0.42);
+  color: color-mix(in srgb, var(--admin-card) 42%, transparent);
 }
 
 .admin-menu-btn {
@@ -232,7 +233,7 @@
   border-radius: var(--admin-radius-sm);
 
   background: transparent;
-  color: rgba(255, 255, 255, 0.74);
+  color: color-mix(in srgb, var(--admin-card) 74%, transparent);
 
   font-family: inherit;
   font-size: 13.5px;
@@ -259,8 +260,8 @@
 }
 
 .admin-menu-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--admin-card) 7%, transparent);
+  color: var(--admin-card);
 }
 
 .admin-menu-btn:focus-visible {
@@ -269,12 +270,12 @@
 }
 
 .admin-menu-btn.active {
-  background: #ffffff;
+  background: var(--admin-card);
   color: var(--admin-primary);
 
   font-weight: 600;
 
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--admin-text) 22%, transparent);
 }
 
 .admin-menu-btn.active svg {
@@ -310,11 +311,11 @@
   justify-content: center;
   padding: 10px 0;
 
-  color: rgba(255, 255, 255, 0.5);
+  color: color-mix(in srgb, var(--admin-card) 50%, transparent);
 }
 
 .admin-menu-group-head .admin-menu-caret:hover {
-  color: #ffffff;
+  color: var(--admin-card);
 }
 
 .admin-submenu {
@@ -325,7 +326,7 @@
   margin: 2px 0 6px 21px;
   padding-left: 9px;
 
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 1px solid color-mix(in srgb, var(--admin-card) 12%, transparent);
 }
 
 .admin-submenu-btn {
@@ -334,11 +335,11 @@
   font-size: 12.5px;
   font-weight: 500;
 
-  color: rgba(255, 255, 255, 0.62);
+  color: color-mix(in srgb, var(--admin-card) 62%, transparent);
 }
 
 .admin-submenu-btn.active {
-  background: #ffffff;
+  background: var(--admin-card);
   color: var(--admin-primary);
   font-weight: 600;
 }
@@ -356,11 +357,11 @@
   flex-direction: column;
   gap: 2px;
 
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--admin-card) 10%, transparent);
 }
 
 .admin-sidebar-link {
-  color: rgba(255, 255, 255, 0.62);
+  color: color-mix(in srgb, var(--admin-card) 62%, transparent);
 }
 
 .admin-logout {
@@ -376,7 +377,7 @@
   border-radius: var(--admin-radius-sm);
 
   background: transparent;
-  color: rgba(255, 255, 255, 0.72);
+  color: color-mix(in srgb, var(--admin-card) 72%, transparent);
 
   font-family: inherit;
   font-size: 13.5px;
@@ -394,8 +395,8 @@
 }
 
 .admin-logout:hover {
-  background: rgba(179, 66, 58, 0.24);
-  color: #ffd9d5;
+  background: color-mix(in srgb, var(--admin-danger) 24%, transparent);
+  color: var(--admin-danger-on-dark);
 }
 
 .admin-logout:focus-visible {
@@ -502,7 +503,7 @@
 .admin-crumbs-sep {
   flex: none;
   font-size: 13px;
-  color: #a9b4ae;
+  color: color-mix(in srgb, var(--admin-card) 64%, var(--admin-primary));
 }
 
 .admin-crumbs-section {
@@ -560,11 +561,18 @@
 
 .admin-content {
   flex: 1;
+  min-width: 0;
 
   width: 100%;
 
   box-sizing: border-box;
   padding: 26px 32px 48px;
+}
+
+/* keyboard focus fallback for every control inside the console; page rules still win */
+.admin-layout :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--admin-accent-strong);
+  outline-offset: 2px;
 }
 
 
@@ -609,7 +617,7 @@
   .admin-sidebar.open {
     transform: none;
 
-    box-shadow: 0 20px 50px rgba(15, 42, 37, 0.34);
+    box-shadow: 0 20px 50px color-mix(in srgb, var(--admin-primary-strong) 34%, transparent);
   }
 
   .admin-drawer-close {
@@ -627,7 +635,7 @@
     padding: 0;
     border: 0;
 
-    background: rgba(15, 42, 37, 0.5);
+    background: color-mix(in srgb, var(--admin-primary-strong) 50%, transparent);
 
     cursor: pointer;
   }

@@ -475,8 +475,8 @@ function ListEditor({ listKey, value, defaultValue = [], onChange, onError, hint
           {(() => {
             const linked = destinations.find((d) => d.id === v);
             return linked ? (
-              <div className="ac-linked-preview" style={{ display: "flex", gap: 12, alignItems: "center", margin: "8px 0" }}>
-                {linked.image && <img src={linked.image} alt={`${linked.name} main`} style={{ width: 96, height: 60, objectFit: "cover", borderRadius: 8 }} />}
+              <div className="ac-linked-preview">
+                {linked.image && <img src={linked.image} alt={`${linked.name} main`} />}
                 <small>
                   {linked.name} · {linked.state}<br />
                   {getDestinationPriceText(linked)} · ★ {linked.rating}<br />
