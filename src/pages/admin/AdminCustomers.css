@@ -1,264 +1,418 @@
-
-/* =====================================================
-   ADMIN CUSTOMERS PAGE
-===================================================== */
-
+/* AdminCustomers styles. Tokens come from AdminLayout.css. */
 .admin-customers-page {
   min-height: 100vh;
-  padding: 35px;
-  background: #f6f7fb;
+  padding: 28px 24px 48px;
+  color: var(--admin-text);
+  font-family: var(--admin-font);
 }
-
-
-/* =====================================================
-   HEADER
-===================================================== */
 
 .admin-customers-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 30px;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px;
 }
 
 .admin-customers-header h1 {
   margin: 0;
-  font-size: 32px;
-  color: #172033;
+  font-size: 28px;
 }
 
 .admin-customers-header p {
-  margin: 7px 0 0;
-  color: #7b8496;
+  margin: 6px 0 0;
+  max-width: 620px;
+  color: var(--admin-text-muted);
   font-size: 14px;
+  line-height: 1.45;
 }
 
 .customers-total {
-  padding: 10px 16px;
-  border-radius: 10px;
-  background: #fff;
-  color: #172033;
-  font-size: 14px;
-  font-weight: 600;
-
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-card);
+  color: var(--admin-info);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-
-/* =====================================================
-   TOOLBAR
-===================================================== */
+/* ---------- toolbar ---------- */
 
 .customers-toolbar {
-  background: #fff;
-  padding: 18px 20px;
-  margin-bottom: 20px;
-  border-radius: 14px;
-
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  background: var(--admin-card);
+  box-shadow: var(--admin-shadow);
 }
 
-.customers-toolbar input {
-  width: 320px;
-  padding: 12px 15px;
-
-  border: 1px solid #e3e6ed;
-  border-radius: 9px;
-
-  outline: none;
-  font-size: 14px;
+.customers-toolbar input[type="search"] {
+  flex: 1 1 260px;
+  max-width: 380px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 13px;
 }
 
-.customers-toolbar input:focus {
-  border-color: #172033;
+.customers-toolbar input[type="search"]:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 1px;
 }
 
+.customers-toolbar-hint {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--admin-text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
 
-/* =====================================================
-   TABLE
-===================================================== */
+.customers-toolbar-hint strong {
+  color: var(--admin-text);
+}
+
+/* ---------- alerts and confirmation ---------- */
+
+.customers-alert {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--admin-danger) 30%, transparent);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.customers-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--admin-danger) 34%, transparent);
+  border-radius: var(--admin-radius);
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+}
+
+.customers-confirm p {
+  margin: 0;
+  flex: 1 1 340px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.customers-confirm-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- table ---------- */
+
+.customers-table-scroll {
+  overflow: auto;
+  max-height: 72vh;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-lg);
+  background: var(--admin-card);
+  box-shadow: var(--admin-shadow);
+}
 
 .customers-table {
-  background: #fff;
-  border-radius: 16px;
-  overflow: hidden;
-
-  box-shadow: 0 5px 22px rgba(0, 0, 0, 0.05);
-}
-
-.customer-row {
-  display: grid;
-
-  grid-template-columns:
-    1.3fr
-    1.5fr
-    1.2fr
-    0.7fr
-    1fr
-    0.8fr
-    0.8fr;
-
-  align-items: center;
-  gap: 15px;
-
-  padding: 19px 22px;
-
-  border-bottom: 1px solid #edf0f4;
-
+  width: 100%;
+  min-width: 940px;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
-  color: #424b5d;
 }
 
-.customer-row:last-child {
-  border-bottom: none;
-}
-
-.customer-head {
-  background: #f8f9fc;
-  color: #747d8f;
-
-  font-size: 12px;
+.customers-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-canvas);
+  color: var(--admin-text-muted);
+  font-size: 11.5px;
   font-weight: 700;
-
   text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
 }
 
-.customer-row strong {
-  color: #172033;
+.customers-th-note {
+  display: block;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.customers-row td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--admin-border);
+  color: var(--admin-text-muted);
+  vertical-align: middle;
+}
+
+.customers-row.is-open td {
+  background: var(--admin-canvas);
+}
+
+.customers-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--admin-text);
+  font: inherit;
   font-size: 14px;
-}
-
-.customer-bookings {
   font-weight: 700;
-  color: #172033;
-}
-
-.customer-spent {
-  font-weight: 700;
-  color: #172033;
-}
-
-
-/* =====================================================
-   STATUS
-===================================================== */
-
-.customer-active,
-.customer-inactive {
-  width: fit-content;
-
-  padding: 6px 10px;
-
-  border-radius: 20px;
-
-  font-size: 11px;
-}
-
-.customer-active {
-  background: #e9f8ef;
-  color: #18864b;
-}
-
-.customer-inactive {
-  background: #f0f1f4;
-  color: #777f8e;
-}
-
-
-/* =====================================================
-   DELETE
-===================================================== */
-
-.customer-delete {
-  width: fit-content;
-
-  border: none;
-  padding: 8px 12px;
-
-  border-radius: 7px;
-
-  background: #fff0f0;
-  color: #d33c3c;
-
-  font-size: 12px;
-  font-weight: 600;
-
+  text-align: left;
   cursor: pointer;
 }
 
-.customer-delete:hover {
-  opacity: 0.75;
+.customers-name:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+  border-radius: var(--admin-radius-sm);
 }
 
+.customers-caret {
+  color: var(--admin-text-muted);
+  font-size: 11px;
+}
 
-/* =====================================================
-   EMPTY
-===================================================== */
+.customers-email {
+  color: var(--admin-text) !important;
+}
 
-.no-customers {
-  padding: 60px 20px;
+.customers-paid {
+  display: block;
+  color: var(--admin-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.customers-quoted {
+  display: block;
+  margin-top: 2px;
+  color: var(--admin-text-muted);
+  font-size: 11.5px;
+}
+
+.customers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- badges (same tones as dashboard and bookings) ---------- */
+
+.customers-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.customers-badge.is-success {
+  background: var(--admin-success-bg);
+  color: var(--admin-success);
+}
+
+.customers-badge.is-warning {
+  background: var(--admin-warning-bg);
+  color: var(--admin-warning);
+}
+
+.customers-badge.is-danger {
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+}
+
+.customers-badge.is-info {
+  background: var(--admin-info-bg);
+  color: var(--admin-info);
+}
+
+.customers-badge.is-neutral {
+  background: var(--admin-canvas);
+  color: var(--admin-text-muted);
+  border: 1px solid var(--admin-border);
+}
+
+/* ---------- buttons ---------- */
+
+.customers-btn {
+  padding: 6px 11px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customers-btn:hover {
+  background: var(--admin-canvas);
+}
+
+.customers-btn:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+.customers-btn.is-danger {
+  border-color: color-mix(in srgb, var(--admin-danger) 30%, transparent);
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+}
+
+/* ---------- expanded bookings ---------- */
+
+.customers-detail-row > td {
+  padding: 0;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-canvas);
+}
+
+.customers-detail {
+  padding: 16px 18px 20px;
+}
+
+.customers-detail h4 {
+  margin: 0 0 10px;
+  color: var(--admin-text);
+  font-size: 14px;
+}
+
+.customers-detail-empty {
+  margin: 0;
+  color: var(--admin-text-muted);
+  font-size: 13px;
+}
+
+.customers-bookings-scroll {
+  overflow-x: auto;
+}
+
+.customers-bookings-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.customers-bookings-table th {
+  padding: 6px 10px 8px;
+  color: var(--admin-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--admin-border);
+  white-space: nowrap;
+}
+
+.customers-bookings-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--admin-border);
+  color: var(--admin-text-muted);
+  vertical-align: middle;
+}
+
+.customers-bookings-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.customers-booking-link {
+  color: var(--admin-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.customers-booking-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- states ---------- */
+
+.customers-state,
+.customers-empty {
+  padding: 40px 20px;
+  border: 1px dashed var(--admin-border);
+  border-radius: var(--admin-radius);
+  background: var(--admin-card);
   text-align: center;
-  color: #858d9d;
+  color: var(--admin-text-muted);
+  font-size: 13.5px;
 }
 
+.customers-state button {
+  margin-left: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-card);
+  color: var(--admin-primary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
 
-/* =====================================================
-   TABLET
-===================================================== */
+/* ---------- responsive ---------- */
 
-@media (max-width: 1000px) {
-
+@media (max-width: 1024px) {
   .admin-customers-page {
-    padding: 25px;
-  }
-
-  .customer-row {
-    grid-template-columns:
-      1.2fr
-      1.4fr
-      1.1fr
-      0.7fr
-      0.9fr
-      0.8fr
-      0.8fr;
-
-    gap: 10px;
-    padding: 16px;
+    padding: 24px 18px 40px;
   }
 }
 
-
-/* =====================================================
-   MOBILE
-===================================================== */
-
-@media (max-width: 700px) {
-
+@media (max-width: 768px) {
   .admin-customers-page {
-    padding: 18px;
-  }
-
-  .admin-customers-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 15px;
+    padding: 18px 12px 32px;
   }
 
   .admin-customers-header h1 {
-    font-size: 26px;
+    font-size: 22px;
   }
 
-  .customers-toolbar input {
+  .customers-toolbar input[type="search"] {
+    max-width: none;
     width: 100%;
-    box-sizing: border-box;
   }
 
-  .customers-table {
-    overflow-x: auto;
-  }
-
-  .customer-row {
-    min-width: 1000px;
+  .customers-table-scroll {
+    max-height: 68vh;
   }
 }
-
