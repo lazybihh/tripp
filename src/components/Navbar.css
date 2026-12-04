@@ -1,0 +1,795 @@
+/* =========================================================
+   AI TRIP — BLUE / WHITE FLOATING NAVBAR
+========================================================= */
+
+.trip-navbar-wrap {
+   position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 72px;
+
+  z-index: 9999;
+
+  background: rgba(255, 255, 255, 0.96);
+
+  border-bottom: 1px solid #e6e7e1;
+
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+
+/* =========================================================
+   NAVBAR
+========================================================= */
+
+.trip-navbar {
+  width: min(1220px, 100%);
+  height: 68px;
+
+  margin: 0 auto;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 11px 0 20px;
+
+  box-sizing: border-box;
+
+  background: rgba(255, 255, 255, 0.88);
+
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+
+  border: 1px solid rgba(255, 255, 255, 0.85);
+
+  border-radius: 38px;
+
+  box-shadow:
+    0 12px 35px rgba(30, 110, 180, 0.10),
+    0 3px 12px rgba(255, 255, 255, 0.45);
+
+  pointer-events: auto;
+
+  transition:
+    background 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.trip-navbar:hover {
+  background: rgba(255, 255, 255, 0.94);
+
+  box-shadow:
+    0 15px 42px rgba(30, 110, 180, 0.14);
+}
+
+
+/* =========================================================
+   LOGO
+========================================================= */
+
+.trip-logo {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 9px;
+
+  text-decoration: none;
+
+  color: #123b5d;
+
+  flex-shrink: 0;
+}
+
+
+/* =========================================================
+   LOGO ICON
+========================================================= */
+
+.trip-logo-icon {
+  width: 39px;
+  height: 39px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #ffffff;
+
+  background:
+    linear-gradient(
+      145deg,
+      #6cc8f5,
+      #318ed0
+    );
+
+  border-radius: 13px;
+
+  transform: rotate(-5deg);
+
+  box-shadow:
+    0 7px 18px rgba(49, 142, 208, 0.25);
+
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.trip-logo-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.trip-logo:hover .trip-logo-icon {
+  transform: rotate(-10deg) translateY(-2px);
+
+  box-shadow:
+    0 10px 23px rgba(49, 142, 208, 0.30);
+}
+
+
+/* =========================================================
+   LOGO TEXT
+========================================================= */
+
+.trip-logo-text {
+  font-size: 17px;
+
+  letter-spacing: 1.5px;
+
+  font-weight: 600;
+
+  color: #17486b;
+}
+
+.trip-logo-text strong {
+  font-weight: 800;
+
+  color: #1679bd;
+}
+
+
+/* =========================================================
+   DESKTOP LINKS
+========================================================= */
+
+.trip-nav-links {
+  display: flex;
+  align-items: center;
+
+  gap: 4px;
+
+  margin-left: 35px;
+}
+
+
+.trip-nav-link {
+  position: relative;
+
+  padding: 10px 15px;
+
+  color: #688096;
+
+  text-decoration: none;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+  border-radius: 22px;
+
+  transition:
+    color 0.25s ease,
+    background 0.25s ease,
+    transform 0.25s ease;
+}
+
+
+.trip-nav-link:hover {
+  color: #1579ba;
+
+  background: #edf8ff;
+
+  transform: translateY(-1px);
+}
+
+
+.trip-nav-link.active {
+  color: #1478b8;
+
+  background:
+    linear-gradient(
+      135deg,
+      #edf9ff,
+      #e1f4ff
+    );
+}
+
+
+/* =========================================================
+   ACTIVE BLUE LINE
+========================================================= */
+
+.trip-nav-link.active::after {
+  content: "";
+
+  position: absolute;
+
+  left: 50%;
+  bottom: 4px;
+
+  width: 16px;
+  height: 2px;
+
+  transform: translateX(-50%);
+
+  border-radius: 10px;
+
+  background: #43aee5;
+}
+
+
+/* =========================================================
+   RIGHT ACTIONS
+========================================================= */
+
+.trip-nav-actions {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+}
+
+
+.trip-action-link {
+  color: #5d7488;
+
+  text-decoration: none;
+
+  padding: 10px 13px;
+
+  font-size: 12px;
+
+  font-weight: 600;
+
+  border-radius: 20px;
+
+  transition: 0.25s ease;
+}
+
+
+.trip-action-link:hover {
+  color: #1478b8;
+
+  background: #edf8ff;
+}
+
+
+/* =========================================================
+   ICON BUTTON
+========================================================= */
+
+.trip-icon-button {
+  width: 40px;
+  height: 40px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #4e6b80;
+
+  text-decoration: none;
+
+  border: 1px solid rgba(52, 155, 211, 0.10);
+
+  border-radius: 50%;
+
+  background: rgba(239, 249, 255, 0.65);
+
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+
+.trip-icon-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+
+.trip-icon-button:hover {
+  color: #1478b8;
+
+  background: #e7f6ff;
+
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 6px 15px rgba(48, 157, 214, 0.12);
+}
+
+
+/* =========================================================
+   AI BUTTON
+========================================================= */
+
+.trip-ai-button {
+  height: 42px;
+
+  display: inline-flex;
+  align-items: center;
+
+  gap: 8px;
+
+  padding: 0 18px;
+
+  border: none;
+
+  border-radius: 23px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #63c8f5 0%,
+      #2f91d1 100%
+    );
+
+  color: #ffffff;
+
+  font-family: inherit;
+
+  font-size: 12px;
+
+  font-weight: 700;
+
+  cursor: pointer;
+
+  box-shadow:
+    0 8px 20px rgba(47, 145, 209, 0.25);
+
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+
+.trip-ai-button:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 11px 27px rgba(47, 145, 209, 0.34);
+}
+
+
+.trip-ai-sparkle {
+  font-size: 17px;
+
+  line-height: 1;
+
+  color: #ffffff;
+}
+
+
+/* =========================================================
+   PROFILE
+========================================================= */
+
+.trip-profile-button {
+  width: 40px;
+  height: 40px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #4e6b80;
+
+  text-decoration: none;
+
+  border: 1px solid rgba(48, 145, 205, 0.13);
+
+  border-radius: 50%;
+
+  background: #ffffff;
+
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+
+.trip-profile-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+
+.trip-profile-button:hover {
+  color: #1478b8;
+
+  transform: translateY(-2px);
+
+  background: #eef9ff;
+
+  box-shadow:
+    0 6px 16px rgba(48, 145, 205, 0.12);
+}
+
+.customer-auth-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customer-auth-links a,
+.customer-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 13px;
+  border: 1px solid rgba(48, 145, 205, 0.13);
+  border-radius: 22px;
+  background: #fff;
+  color: #4e6b80;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.customer-auth-links a:hover,
+.customer-menu-button:hover {
+  color: #1478b8;
+  background: #eef9ff;
+}
+
+.customer-menu {
+  position: relative;
+}
+
+.customer-menu-button {
+  list-style: none;
+}
+
+.customer-menu-button::-webkit-details-marker {
+  display: none;
+}
+
+.customer-menu-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.customer-menu-list {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 165px;
+  padding: 7px;
+  border: 1px solid #e6e7e1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(30, 70, 95, 0.14);
+}
+
+.customer-menu-list a,
+.customer-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #49677d;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.customer-menu-list a:hover,
+.customer-menu-list button:hover {
+  background: #edf8ff;
+  color: #1478b8;
+}
+
+.customer-menu-loading {
+  padding: 10px;
+  color: #688096;
+}
+
+
+/* =========================================================
+   MOBILE TOGGLE
+========================================================= */
+
+.trip-mobile-toggle {
+  display: none;
+
+  width: 42px;
+  height: 42px;
+
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid rgba(255, 255, 255, 0.5);
+
+  border-radius: 50%;
+
+  background:
+    linear-gradient(
+      135deg,
+      #60c5f2,
+      #318dce
+    );
+
+  color: #ffffff;
+
+  cursor: pointer;
+
+  box-shadow:
+    0 6px 16px rgba(48, 145, 205, 0.22);
+}
+
+
+.trip-mobile-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+
+/* =========================================================
+   MOBILE MENU
+========================================================= */
+
+.trip-mobile-menu {
+  display: none;
+}
+
+
+/* =========================================================
+   TABLET
+========================================================= */
+
+@media (max-width: 1000px) {
+
+  .trip-nav-links {
+    margin-left: 10px;
+  }
+
+  .trip-nav-link {
+    padding: 9px 10px;
+  }
+
+  .trip-action-link {
+    display: none;
+  }
+
+  .trip-navbar {
+    height: 65px;
+  }
+
+}
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 760px) {
+
+  .trip-navbar-wrap {
+    padding: 12px 14px;
+  }
+
+  .trip-navbar {
+    height: 61px;
+
+    padding: 0 9px 0 14px;
+
+    border-radius: 34px;
+  }
+
+  .trip-nav-links,
+  .trip-nav-actions {
+    display: none;
+  }
+
+  .trip-mobile-toggle {
+    display: flex;
+  }
+
+  .trip-logo-text {
+    font-size: 15px;
+  }
+
+  .trip-logo-icon {
+    width: 35px;
+    height: 35px;
+
+    border-radius: 11px;
+  }
+
+
+  /* =======================================================
+     MOBILE DROPDOWN
+  ======================================================= */
+
+  .trip-mobile-menu {
+    position: absolute;
+
+    top: 83px;
+
+    left: 14px;
+    right: 14px;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 4px;
+
+    padding: 12px;
+
+    background:
+      rgba(255, 255, 255, 0.96);
+
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
+
+    border: 1px solid rgba(74, 169, 220, 0.14);
+
+    border-radius: 23px;
+
+    box-shadow:
+      0 20px 55px rgba(27, 115, 170, 0.17);
+
+    opacity: 0;
+
+    visibility: hidden;
+
+    transform: translateY(-10px);
+
+    transition:
+      opacity 0.25s ease,
+      visibility 0.25s ease,
+      transform 0.25s ease;
+
+    pointer-events: auto;
+  }
+
+
+  .trip-mobile-menu.open {
+    opacity: 1;
+
+    visibility: visible;
+
+    transform: translateY(0);
+  }
+
+
+  .mobile-nav-link,
+  .mobile-profile-link {
+    display: flex;
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 14px 15px;
+
+    color: #49677d;
+
+    text-decoration: none;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    border-radius: 14px;
+
+    transition: 0.2s ease;
+  }
+
+
+  .mobile-nav-link:hover,
+  .mobile-profile-link:hover,
+  .mobile-nav-link.active {
+    color: #1478b8;
+
+    background: #edf8ff;
+  }
+
+
+  /* =======================================================
+     MOBILE AI BUTTON
+  ======================================================= */
+
+  .mobile-ai-button {
+    width: 100%;
+
+    margin-top: 6px;
+
+    padding: 14px;
+
+    border: none;
+
+    border-radius: 14px;
+
+    background:
+      linear-gradient(
+        135deg,
+        #63c8f5,
+        #318ed0
+      );
+
+    color: #ffffff;
+
+    font-family: inherit;
+
+    font-size: 14px;
+
+    font-weight: 700;
+
+    cursor: pointer;
+
+    box-shadow:
+      0 7px 18px rgba(48, 145, 205, 0.20);
+  }
+
+
+  .mobile-profile-link {
+    margin-top: 2px;
+  }
+
+  .mobile-customer-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 15px 8px;
+    color: #17486b;
+    font-size: 14px;
+  }
+
+  .mobile-auth-button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+}
+
+
+/* =========================================================
+   SMALL MOBILE
+========================================================= */
+
+@media (max-width: 420px) {
+
+  .trip-navbar-wrap {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .trip-mobile-menu {
+    left: 10px;
+    right: 10px;
+  }
+
+}

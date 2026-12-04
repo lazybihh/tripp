@@ -1,0 +1,159 @@
+/* Searchable dropdown (SearchSelect) */
+.ss-box {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.ss-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 52px 8px 12px;
+  border: 1px solid #dfe3e9;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+  cursor: text;
+}
+
+.ss-input.ss-has-icon {
+  padding-left: 38px;
+}
+
+.ss-input:focus {
+  outline: none;
+  border-color: #c99a3e;
+  box-shadow: 0 0 0 3px rgba(201, 154, 62, 0.15);
+}
+
+.ss-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.ss-arrow {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.ss-clear {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0.6;
+  padding: 4px;
+}
+
+.ss-list {
+  position: absolute;
+  z-index: 60;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #dfe3e9;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.ss-option,
+.ss-empty {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #303847;
+  text-align: left;
+}
+
+.ss-option {
+  cursor: pointer;
+}
+
+.ss-option.ss-disabled {
+  color: #9aa1ad;
+  cursor: not-allowed;
+}
+
+.ss-option.ss-disabled.ss-active {
+  background: transparent;
+}
+
+.ss-option.ss-active {
+  background: #f6efe0;
+}
+
+.ss-option.ss-selected {
+  font-weight: 700;
+}
+
+.ss-empty {
+  color: #7b8494;
+}
+
+/* Pagination */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 34px 0 6px;
+}
+
+.pager-btn {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #d5dde6;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f4e79;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.pager-btn:hover:not(:disabled) {
+  border-color: #1f6aa5;
+  background: #eef6fc;
+}
+
+.pager-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pager-active {
+  background: #1f6aa5;
+  border-color: #1f6aa5;
+  color: #fff;
+}
+
+.pager-gap {
+  color: #7b8494;
+  padding: 0 4px;
+}

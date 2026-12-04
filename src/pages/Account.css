@@ -1,0 +1,277 @@
+/* Account: Styles for pages/Account.css. */
+.account-page {
+  min-height: 100vh;
+  padding: 112px 20px 70px;
+  background: #f7f6f1;
+  color: #242822;
+  font-family: "Inter", sans-serif;
+}
+
+.account-hero {
+  max-width: 1040px;
+  margin: 0 auto 30px;
+  padding: 34px 40px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #16251f, #30483d);
+  color: #fff;
+}
+
+.account-hero > span,
+.account-section-heading > div > span {
+  color: #a47c3c;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.account-hero h1 {
+  margin: 12px 0 8px;
+  font-size: clamp(32px, 5vw, 48px);
+}
+
+.account-hero p,
+.account-hero small {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.account-hero small {
+  display: block;
+  margin-top: 9px;
+}
+
+.account-content {
+  display: grid;
+  gap: 20px;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.account-card {
+  padding: 26px 30px;
+  border: 1px solid #e8e5dc;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(39, 45, 37, 0.04);
+}
+
+.account-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.account-section-heading h2 {
+  margin: 5px 0 0;
+  color: #242822;
+  font-size: 23px;
+}
+
+.account-section-heading > a {
+  color: #8d6b34;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.account-profile-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.account-profile-form label {
+  display: grid;
+  gap: 7px;
+  color: #55584f;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-profile-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #deddd5;
+  border-radius: 7px;
+  background: #fff;
+  color: #242822;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.account-profile-form input:focus {
+  outline: 2px solid rgba(164, 124, 60, 0.25);
+  border-color: #a47c3c;
+}
+
+.account-profile-form input[readonly] {
+  background: #f7f6f1;
+  color: #77786f;
+}
+
+.account-form-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.account-form-footer button,
+.account-logout {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 7px;
+  background: #292d27;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-form-footer button:hover,
+.account-logout:hover {
+  background: #9a7438;
+}
+
+.account-form-footer button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.account-message {
+  margin: 0;
+  font-size: 13px;
+}
+
+.account-message.success {
+  color: #287044;
+}
+
+.account-message.error {
+  color: #a2342b;
+}
+
+.account-empty {
+  margin: 0;
+  padding: 12px 0;
+  color: #77786f;
+  font-size: 14px;
+}
+
+.account-list {
+  display: grid;
+}
+
+.account-list-item,
+.account-review-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 0;
+  border-top: 1px solid #eeece6;
+  color: #242822;
+  text-decoration: none;
+}
+
+.account-list-item:first-child,
+.account-review-item:first-child {
+  border-top: 0;
+}
+
+.account-list-item > span:first-child,
+.account-review-item > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.account-list-item strong,
+.account-review-item strong {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.account-list-item small,
+.account-review-item small {
+  color: #77786f;
+  font-size: 12px;
+}
+
+.account-list-item:hover strong {
+  color: #8d6b34;
+}
+
+.account-list-meta {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.account-status {
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #f2efe7;
+  color: #6b5b3e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.account-status.approved,
+.account-status.confirmed {
+  background: #e8f4eb;
+  color: #287044;
+}
+
+.account-status.pending {
+  background: #fff5df;
+  color: #88611e;
+}
+
+.account-status.hidden,
+.account-status.cancelled {
+  background: #fbe9e6;
+  color: #a2342b;
+}
+
+.account-logout {
+  justify-self: start;
+  background: transparent;
+  color: #765a31;
+  border: 1px solid #d8c8a9;
+}
+
+@media (max-width: 640px) {
+  .account-page {
+    padding: 95px 14px 45px;
+  }
+
+  .account-hero,
+  .account-card {
+    padding: 23px 20px;
+  }
+
+  .account-profile-form {
+    grid-template-columns: 1fr;
+  }
+
+  .account-form-footer {
+    grid-column: auto;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+.account-trip { display: flex; flex-direction: column; gap: 8px; }
+.account-chat-toggle { align-self: flex-start; padding: 6px 12px; border: 1px solid #d9d6cc; border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+.account-trip { padding-bottom: 12px; border-top: 1px solid #eeece6; }
+.account-trip:first-child { border-top: 0; }
+.account-trip .account-list-item { border-top: 0; }

@@ -1,0 +1,694 @@
+/* =====================================================
+   ADMIN DESIGN TOKENS
+   Defined once, in this file. Every admin page CSS
+   reads these variables instead of hard-coded values.
+===================================================== */
+
+:root {
+  /* brand */
+  --admin-primary: #173c35;
+  --admin-primary-strong: #0f2a25;
+  --admin-primary-soft: #1e4841;
+  --admin-accent: #c5a46d;
+  --admin-accent-strong: #a5823f;
+
+  /* surfaces and text */
+  --admin-canvas: #f6f7f5;
+  --admin-card: #ffffff;
+  --admin-text: #202a27;
+  --admin-text-muted: #5c6b66;
+  --admin-border: #e7ebe8;
+
+  /* status */
+  --admin-success: #1e7b4f;
+  --admin-success-bg: #e9f4ee;
+  --admin-warning: #96701c;
+  --admin-warning-bg: #fbf2de;
+  --admin-danger: #b3423a;
+  --admin-danger-bg: #fbedeb;
+  --admin-info: #2f5d8c;
+  --admin-info-bg: #eaf1f8;
+
+  /* shape */
+  --admin-radius-sm: 10px;
+  --admin-radius: 12px;
+  --admin-radius-lg: 14px;
+  --admin-shadow: 0 1px 2px rgba(23, 60, 53, 0.06), 0 10px 30px rgba(23, 60, 53, 0.06);
+
+  /* type and shell */
+  --admin-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --admin-sidebar-width: 264px;
+  --admin-topbar-height: 64px;
+}
+
+
+/* =====================================================
+   LAYOUT
+===================================================== */
+
+.admin-layout {
+  min-height: 100vh;
+  display: flex;
+
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+
+  font-family: var(--admin-font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+
+/* =====================================================
+   SIDEBAR (fixed panel, off-canvas drawer below 900px)
+===================================================== */
+
+.admin-sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+
+  width: var(--admin-sidebar-width);
+
+  display: flex;
+  flex-direction: column;
+
+  box-sizing: border-box;
+  padding: 18px 14px 14px;
+
+  background: linear-gradient(180deg, var(--admin-primary) 0%, var(--admin-primary-strong) 100%);
+  color: #ffffff;
+
+  z-index: 1000;
+
+  transition: transform 0.24s ease;
+}
+
+
+/* =====================================================
+   BRAND
+===================================================== */
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  padding: 4px 8px 16px;
+  margin-bottom: 12px;
+
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-brand-mark {
+  flex: none;
+
+  width: 32px;
+  height: 32px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-accent);
+  color: var(--admin-primary);
+
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.admin-brand-text {
+  flex: 1;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.admin-brand-text strong {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-brand-text small {
+  margin-top: 2px;
+
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+
+  color: var(--admin-accent);
+}
+
+/* only shown in the drawer */
+.admin-drawer-close {
+  display: none;
+
+  flex: none;
+  align-items: center;
+  justify-content: center;
+
+  width: 32px;
+  height: 32px;
+
+  border: none;
+  border-radius: var(--admin-radius-sm);
+
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.8);
+
+  font-size: 17px;
+
+  cursor: pointer;
+}
+
+.admin-drawer-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+
+/* =====================================================
+   NAVIGATION
+===================================================== */
+
+.admin-nav {
+  flex: 1;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  overflow-y: auto;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.admin-nav::-webkit-scrollbar {
+  width: 5px;
+}
+
+.admin-nav::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.admin-menu-heading {
+  margin: 16px 0 4px;
+  padding: 0 10px;
+
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.admin-menu-btn {
+  width: 100%;
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 10px 11px;
+
+  border: none;
+  border-radius: var(--admin-radius-sm);
+
+  background: transparent;
+  color: rgba(255, 255, 255, 0.74);
+
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+
+  cursor: pointer;
+
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.admin-menu-btn svg {
+  flex: none;
+  font-size: 16px;
+  opacity: 0.85;
+}
+
+.admin-menu-btn span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-menu-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.admin-menu-btn:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+.admin-menu-btn.active {
+  background: #ffffff;
+  color: var(--admin-primary);
+
+  font-weight: 600;
+
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+}
+
+.admin-menu-btn.active svg {
+  color: var(--admin-accent-strong);
+  opacity: 1;
+}
+
+
+/* =====================================================
+   DROPDOWN GROUPS (Destinations, Content)
+===================================================== */
+
+.admin-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-menu-group-head {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.admin-menu-group-head .admin-menu-group-label {
+  flex: 1;
+}
+
+.admin-menu-group-head .admin-menu-caret {
+  width: 34px;
+  flex: none;
+
+  justify-content: center;
+  padding: 10px 0;
+
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-menu-group-head .admin-menu-caret:hover {
+  color: #ffffff;
+}
+
+.admin-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+
+  margin: 2px 0 6px 21px;
+  padding-left: 9px;
+
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.admin-submenu-btn {
+  padding: 8px 10px;
+
+  font-size: 12.5px;
+  font-weight: 500;
+
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.admin-submenu-btn.active {
+  background: #ffffff;
+  color: var(--admin-primary);
+  font-weight: 600;
+}
+
+
+/* =====================================================
+   SIDEBAR FOOTER
+===================================================== */
+
+.admin-sidebar-footer {
+  margin-top: 12px;
+  padding-top: 12px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-sidebar-link {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.admin-logout {
+  width: 100%;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 10px 11px;
+
+  border: none;
+  border-radius: var(--admin-radius-sm);
+
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+
+  cursor: pointer;
+
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.admin-logout svg {
+  flex: none;
+  font-size: 16px;
+}
+
+.admin-logout:hover {
+  background: rgba(179, 66, 58, 0.24);
+  color: #ffd9d5;
+}
+
+.admin-logout:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+
+/* =====================================================
+   SCRIM (drawer only)
+===================================================== */
+
+.admin-scrim {
+  display: none;
+}
+
+
+/* =====================================================
+   MAIN COLUMN
+===================================================== */
+
+.admin-column {
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+
+  margin-left: var(--admin-sidebar-width);
+
+  display: flex;
+  flex-direction: column;
+
+  box-sizing: border-box;
+}
+
+
+/* =====================================================
+   TOP BAR
+===================================================== */
+
+.admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+
+  height: var(--admin-topbar-height);
+
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  padding: 0 32px;
+
+  box-sizing: border-box;
+
+  background: var(--admin-canvas);
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.admin-menu-toggle {
+  display: none;
+
+  align-items: center;
+  justify-content: center;
+
+  width: 38px;
+  height: 38px;
+
+  flex: none;
+
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+
+  background: var(--admin-card);
+  color: var(--admin-text);
+
+  font-size: 18px;
+
+  cursor: pointer;
+}
+
+.admin-menu-toggle:hover {
+  border-color: var(--admin-accent);
+  color: var(--admin-primary);
+}
+
+.admin-menu-toggle:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+.admin-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  min-width: 0;
+
+  font-size: 13px;
+  font-weight: 500;
+
+  color: var(--admin-text-muted);
+}
+
+.admin-crumbs-sep {
+  flex: none;
+  font-size: 13px;
+  color: #a9b4ae;
+}
+
+.admin-crumbs-section {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-crumbs-page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  color: var(--admin-text);
+  font-weight: 600;
+}
+
+.admin-identity {
+  margin-left: auto;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  line-height: 1.25;
+}
+
+.admin-identity strong {
+  max-width: 200px;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-text);
+}
+
+.admin-identity small {
+  margin-top: 2px;
+
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  color: var(--admin-text-muted);
+}
+
+
+/* =====================================================
+   PAGE CONTENT
+===================================================== */
+
+.admin-content {
+  flex: 1;
+
+  width: 100%;
+
+  box-sizing: border-box;
+  padding: 26px 32px 48px;
+}
+
+
+/* =====================================================
+   TABLET
+===================================================== */
+
+@media (max-width: 1100px) {
+
+  :root {
+    --admin-sidebar-width: 236px;
+    --admin-topbar-height: 60px;
+  }
+
+  .admin-topbar {
+    padding: 0 24px;
+  }
+
+  .admin-content {
+    padding: 22px 24px 40px;
+  }
+
+}
+
+
+/* =====================================================
+   DRAWER + STACKED HEADER
+===================================================== */
+
+@media (max-width: 900px) {
+
+  .admin-sidebar {
+    width: 282px;
+    top: 0;
+    bottom: 0;
+
+    padding-top: 16px;
+
+    transform: translateX(-100%);
+  }
+
+  .admin-sidebar.open {
+    transform: none;
+
+    box-shadow: 0 20px 50px rgba(15, 42, 37, 0.34);
+  }
+
+  .admin-drawer-close {
+    display: inline-flex;
+  }
+
+  .admin-scrim {
+    display: block;
+
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    background: rgba(15, 42, 37, 0.5);
+
+    cursor: pointer;
+  }
+
+  .admin-column {
+    min-height: auto;
+
+    margin-left: 0;
+  }
+
+  .admin-menu-toggle {
+    display: inline-flex;
+  }
+
+  .admin-topbar {
+    padding: 0 16px;
+    gap: 12px;
+  }
+
+  .admin-content {
+    padding: 18px 16px 40px;
+  }
+
+}
+
+
+/* =====================================================
+   MOBILE
+===================================================== */
+
+@media (max-width: 560px) {
+
+  :root {
+    --admin-topbar-height: 56px;
+  }
+
+  .admin-menu-btn,
+  .admin-logout {
+    padding: 10px;
+    font-size: 13px;
+  }
+
+  .admin-menu-group-head .admin-menu-caret {
+    padding: 10px 0;
+  }
+
+  .admin-brand-text strong {
+    font-size: 14px;
+  }
+
+  .admin-crumbs {
+    font-size: 12.5px;
+  }
+
+  .admin-identity strong {
+    max-width: 110px;
+    font-size: 12.5px;
+  }
+
+  .admin-identity small {
+    font-size: 10px;
+  }
+
+}

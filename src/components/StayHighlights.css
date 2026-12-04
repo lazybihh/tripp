@@ -1,0 +1,1657 @@
+/* =========================================================
+   STAY HIGHLIGHTS — COMPACT EDITORIAL STYLE
+========================================================= */
+
+.stay-section {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+
+  padding: 32px 5% 28px;
+
+  background:
+    radial-gradient(
+      circle at 5% 30%,
+      rgba(81, 171, 205, 0.08),
+      transparent 24%
+    ),
+    #f6faf9;
+
+  color: #173d4e;
+}
+
+
+/* =========================================================
+   BACKGROUND DETAILS
+========================================================= */
+
+.stay-section::before {
+  content: "STAY";
+  position: absolute;
+  right: -70px;
+  top: 20px;
+
+  font-size: 150px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -10px;
+
+  color: rgba(61, 133, 157, 0.035);
+
+  pointer-events: none;
+}
+
+.stay-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  pointer-events: none;
+}
+
+.stay-glow-one {
+  width: 180px;
+  height: 180px;
+  left: -90px;
+  top: 180px;
+  background: rgba(79, 174, 208, 0.12);
+}
+
+.stay-glow-two {
+  width: 160px;
+  height: 160px;
+  right: -70px;
+  bottom: 50px;
+  background: rgba(214, 180, 125, 0.08);
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.stay-header {
+  position: relative;
+  z-index: 2;
+
+  max-width: 1180px;
+  margin: 0 auto 27px;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+
+  gap: 20px;
+}
+
+
+/* =========================================================
+   EYEBROW
+========================================================= */
+
+.stay-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-bottom: 10px;
+
+  color: #4d9bb7;
+
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.stay-line {
+  width: 22px;
+  height: 1px;
+  background: #61aac2;
+}
+
+
+/* =========================================================
+   HEADING
+========================================================= */
+
+.stay-header h2 {
+  margin: 0;
+
+  font-size: clamp(38px, 4.5vw, 58px);
+  line-height: 0.95;
+
+  letter-spacing: -2.8px;
+
+  font-weight: 400;
+
+  color: #183d4e;
+}
+
+.stay-header h2 em {
+  color: #55a3bf;
+  font-style: italic;
+  font-weight: 300;
+}
+
+
+/* =========================================================
+   HEADER RIGHT
+========================================================= */
+
+.stay-header-right {
+  max-width: 280px;
+  margin-bottom: 2px;
+}
+
+.stay-header-right p {
+  margin: 0 0 10px;
+
+  color: #8299a3;
+
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.stay-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 8px 12px;
+
+  border: 1px solid rgba(42, 101, 121, 0.14);
+  border-radius: 100px;
+
+  background: rgba(255, 255, 255, 0.65);
+
+  color: #315e70;
+
+  font-family: inherit;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition: 0.3s ease;
+}
+
+.stay-all-btn svg {
+  font-size: 13px;
+}
+
+.stay-all-btn:hover {
+  background: #fff;
+  transform: translateY(-2px);
+}
+
+
+/* =========================================================
+   MAIN GRID
+========================================================= */
+
+.stay-layout {
+  position: relative;
+  z-index: 2;
+
+  max-width: 1180px;
+  margin: 0 auto;
+
+  display: grid;
+
+  grid-template-columns: 1.35fr 0.95fr;
+
+  gap: 12px;
+}
+
+
+/* =========================================================
+   FEATURED HOTEL
+========================================================= */
+
+.stay-featured {
+  position: relative;
+
+  height: 365px;
+
+  overflow: hidden;
+
+  border-radius: 20px;
+
+  background: #dce9eb;
+
+  box-shadow:
+    0 14px 40px rgba(35, 82, 98, 0.08);
+}
+
+.stay-featured > img {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+
+  transition: transform 0.8s ease;
+}
+
+.stay-featured:hover > img {
+  transform: scale(1.035);
+}
+
+
+/* =========================================================
+   FEATURED OVERLAY
+========================================================= */
+
+.stay-featured-overlay {
+  position: absolute;
+  inset: 0;
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(9, 35, 46, 0.05),
+      transparent 42%,
+      rgba(7, 30, 40, 0.82)
+    );
+}
+
+
+/* =========================================================
+   TOP INFO
+========================================================= */
+
+.stay-featured-top {
+  position: absolute;
+
+  top: 14px;
+  left: 15px;
+  right: 15px;
+
+  display: flex;
+  justify-content: space-between;
+}
+
+.stay-number {
+  width: 28px;
+  height: 28px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+
+  background: rgba(255, 255, 255, 0.13);
+
+  backdrop-filter: blur(8px);
+
+  color: white;
+
+  font-size: 12px;
+}
+
+.stay-rating {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  padding: 6px 8px;
+
+  border: 1px solid rgba(255, 255, 255, 0.23);
+  border-radius: 100px;
+
+  background: rgba(255, 255, 255, 0.13);
+
+  backdrop-filter: blur(8px);
+
+  color: white;
+
+  font-size: 12px;
+}
+
+.stay-rating svg {
+  color: #f0cf8b;
+  fill: #f0cf8b;
+  font-size: 12px;
+}
+
+
+/* =========================================================
+   FEATURED CONTENT
+========================================================= */
+
+.stay-featured-content {
+  position: absolute;
+
+  left: 22px;
+  right: 22px;
+  bottom: 19px;
+
+  color: white;
+}
+
+.stay-type {
+  display: inline-flex;
+
+  margin-bottom: 7px;
+
+  padding: 5px 8px;
+
+  border: 1px solid rgba(255, 255, 255, 0.23);
+  border-radius: 100px;
+
+  background: rgba(255, 255, 255, 0.10);
+
+  backdrop-filter: blur(8px);
+
+  font-size: 12px;
+  letter-spacing: 1.4px;
+  font-weight: 800;
+}
+
+.stay-featured-content h3 {
+  margin: 0 0 5px;
+
+  font-size: 32px;
+  line-height: 1;
+
+  letter-spacing: -1.4px;
+
+  font-weight: 400;
+}
+
+.stay-location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  color: rgba(255, 255, 255, 0.72);
+
+  font-size: 15px;
+}
+
+.stay-location svg {
+  font-size: 13px;
+}
+
+
+/* =========================================================
+   FEATURED BOTTOM
+========================================================= */
+
+.stay-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-top: 12px;
+}
+
+.stay-bottom > div {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.stay-bottom small {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.stay-bottom strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.stay-bottom > div span {
+  color: rgba(255, 255, 255, 0.60);
+  font-size: 15px;
+}
+
+
+/* =========================================================
+   EXPLORE BUTTON
+========================================================= */
+
+.stay-explore {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  height: 34px;
+
+  padding: 0 5px 0 12px;
+
+  border: none;
+  border-radius: 100px;
+
+  background: white;
+
+  color: #2e6073;
+
+  font-family: inherit;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.stay-explore span {
+  width: 24px;
+  height: 24px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+
+  background: #eaf6f8;
+}
+
+.stay-explore svg {
+  font-size: 12px;
+}
+
+
+/* =========================================================
+   SIDE HOTELS
+========================================================= */
+
+.stay-side {
+  display: grid;
+
+  grid-template-rows: 1fr 1fr;
+
+  gap: 12px;
+}
+
+
+/* =========================================================
+   HOTEL CARD
+========================================================= */
+
+.stay-card {
+  display: grid;
+
+  grid-template-columns: 41% 59%;
+
+  min-height: 176px;
+
+  overflow: hidden;
+
+  border: 1px solid rgba(48, 105, 124, 0.10);
+  border-radius: 17px;
+
+  background: rgba(255, 255, 255, 0.76);
+
+  box-shadow:
+    0 10px 30px rgba(42, 78, 91, 0.055);
+
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.stay-card:hover {
+  transform: translateY(-3px);
+
+  box-shadow:
+    0 16px 35px rgba(42, 78, 91, 0.10);
+}
+
+
+/* =========================================================
+   CARD IMAGE
+========================================================= */
+
+.stay-card-image {
+  position: relative;
+  overflow: hidden;
+}
+
+.stay-card-image img {
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+
+  transition: transform 0.65s ease;
+}
+
+.stay-card:hover .stay-card-image img {
+  transform: scale(1.06);
+}
+
+.stay-card-number {
+  position: absolute;
+
+  top: 9px;
+  left: 9px;
+
+  width: 24px;
+  height: 24px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+
+  background: rgba(255, 255, 255, 0.78);
+
+  color: #426b7a;
+
+  font-size: 12px;
+}
+
+.stay-card-rating {
+  position: absolute;
+
+  left: 9px;
+  bottom: 9px;
+
+  display: flex;
+  align-items: center;
+  gap: 3px;
+
+  padding: 4px 6px;
+
+  border-radius: 100px;
+
+  background: rgba(17, 49, 61, 0.68);
+
+  color: white;
+
+  font-size: 12px;
+}
+
+.stay-card-rating svg {
+  color: #efd08e;
+  fill: #efd08e;
+
+  font-size: 12px;
+}
+
+
+/* =========================================================
+   CARD CONTENT
+========================================================= */
+
+.stay-card-content {
+  padding: 17px 15px;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.stay-card-content > span {
+  color: #66a5bb;
+
+  font-size: 12px;
+  letter-spacing: 1.3px;
+  font-weight: 800;
+}
+
+.stay-card-content h3 {
+  margin: 6px 0 7px;
+
+  color: #294f60;
+
+  font-size: 18px;
+  line-height: 1.05;
+
+  letter-spacing: -0.6px;
+
+  font-weight: 500;
+}
+
+.stay-card-location {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  color: #91a3aa;
+
+  font-size: 15px;
+}
+
+.stay-card-location svg {
+  color: #5fa4bc;
+  font-size: 12px;
+}
+
+
+/* =========================================================
+   CARD BOTTOM
+========================================================= */
+
+.stay-card-bottom {
+  margin-top: auto;
+
+  padding-top: 9px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stay-card-bottom > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+
+  gap: 3px;
+}
+
+.stay-card-bottom small {
+  width: 100%;
+
+  color: #9aabb0;
+
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.stay-card-bottom strong {
+  color: #315e70;
+
+  font-size: 15px;
+}
+
+.stay-card-bottom span {
+  color: #9aa9ae;
+
+  font-size: 15px;
+}
+
+.stay-card-bottom button {
+  width: 29px;
+  height: 29px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid rgba(55, 112, 132, 0.13);
+  border-radius: 50%;
+
+  background: #f1f8f9;
+
+  color: #438ca6;
+
+  cursor: pointer;
+
+  transition: 0.3s ease;
+}
+
+.stay-card-bottom button:hover {
+  background: #438ca6;
+  color: white;
+
+  transform: rotate(8deg);
+}
+
+
+/* =========================================================
+   BOTTOM INFORMATION STRIP
+========================================================= */
+
+.stay-strip {
+  position: relative;
+  z-index: 2;
+
+  max-width: 1180px;
+
+  margin: 17px auto 0;
+
+  padding-top: 12px;
+
+  border-top: 1px solid rgba(62, 121, 142, 0.11);
+
+  display: grid;
+
+  grid-template-columns:
+    1fr 1fr 1fr 1fr;
+
+  color: #91a2a8;
+
+  font-size: 15px;
+  font-weight: 800;
+
+  letter-spacing: 1.2px;
+}
+
+.stay-strip > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.strip-dot {
+  width: 5px;
+  height: 5px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: #65abc2;
+}
+
+.strip-message {
+  justify-content: flex-end;
+
+  color: #668997;
+
+  font-size: 15px;
+  font-style: italic;
+
+  letter-spacing: 0;
+}
+
+
+/* =========================================================
+   TABLET
+========================================================= */
+
+@media (max-width: 900px) {
+
+  .stay-section {
+    padding: 38px 4% 34px;
+  }
+
+  .stay-header {
+    gap: 15px;
+  }
+
+  .stay-header-right {
+    max-width: 260px;
+  }
+
+  .stay-header-right p {
+    font-size: 15px;
+  }
+
+  .stay-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .stay-featured {
+    height: 340px;
+  }
+
+  .stay-side {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+  }
+
+  .stay-card {
+    min-height: 170px;
+  }
+
+  .stay-card-location {
+    font-size: 15px;
+  }
+
+  .stay-card-bottom small,
+  .stay-card-bottom strong,
+  .stay-card-bottom span {
+    font-size: 15px;
+  }
+
+  .stay-strip {
+    font-size: 15px;
+  }
+
+  .strip-message {
+    font-size: 15px;
+  }
+}
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 650px) {
+
+  .stay-section {
+    width: 100%;
+    padding: 35px 16px 30px;
+    box-sizing: border-box;
+  }
+
+  /* HEADER */
+
+  .stay-header {
+    width: 100%;
+
+    flex-direction: column;
+    align-items: flex-start;
+
+    gap: 15px;
+
+    margin-bottom: 22px;
+  }
+
+  .stay-eyebrow {
+    font-size: 11px;
+    letter-spacing: 1.7px;
+    margin-bottom: 10px;
+  }
+
+  .stay-header h2 {
+    font-size: 39px;
+    line-height: 0.98;
+    letter-spacing: -2px;
+  }
+
+  .stay-header-right {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .stay-header-right p {
+    font-size: 15px;
+    line-height: 1.55;
+    margin-bottom: 10px;
+  }
+
+  .stay-all-btn {
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+
+  /* MAIN */
+
+  .stay-layout {
+    width: 100%;
+    gap: 10px;
+  }
+
+
+  /* FEATURED */
+
+  .stay-featured {
+    width: 100%;
+    height: 330px;
+    border-radius: 18px;
+  }
+
+  .stay-featured-content {
+    left: 17px;
+    right: 17px;
+    bottom: 17px;
+  }
+
+  .stay-type {
+    font-size: 11px;
+  }
+
+  .stay-featured-content h3 {
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .stay-location {
+    font-size: 15px;
+  }
+
+  .stay-bottom {
+    margin-top: 12px;
+  }
+
+  .stay-bottom small,
+  .stay-bottom strong,
+  .stay-bottom > div span {
+    font-size: 15px;
+  }
+
+
+  /* SIDE CARDS */
+
+  .stay-side {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    gap: 10px;
+  }
+
+  .stay-card {
+    width: 100%;
+    min-height: 155px;
+
+    grid-template-columns: 40% 60%;
+
+    border-radius: 15px;
+  }
+
+  .stay-card-content {
+    padding: 14px 13px;
+  }
+
+  .stay-card-content > span {
+    font-size: 11px;
+  }
+
+  .stay-card-content h3 {
+    font-size: 16px;
+    line-height: 1.1;
+  }
+
+  .stay-card-location {
+    font-size: 15px;
+  }
+
+  .stay-card-bottom {
+    padding-top: 8px;
+  }
+
+  .stay-card-bottom small,
+  .stay-card-bottom strong,
+  .stay-card-bottom span {
+    font-size: 15px;
+  }
+
+
+  /* STRIP */
+
+  .stay-strip {
+    grid-template-columns: 1fr 1fr;
+
+    gap: 10px;
+
+    margin-top: 15px;
+
+    font-size: 15px;
+
+    line-height: 1.4;
+  }
+
+  .strip-message {
+    justify-content: flex-start;
+    font-size: 15px;
+  }
+}
+
+
+/* =========================================================
+   SMALL MOBILE
+========================================================= */
+
+@media (max-width: 420px) {
+
+  .stay-section {
+    padding: 30px 13px 30px;
+  }
+
+  .stay-header {
+    gap: 13px;
+  }
+
+  .stay-eyebrow {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+
+  .stay-header h2 {
+    font-size: 35px;
+    line-height: 1;
+    letter-spacing: -1.8px;
+  }
+
+  .stay-header-right p {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+
+  /* FEATURED */
+
+  .stay-featured {
+    height: 315px;
+    border-radius: 16px;
+  }
+
+  .stay-featured-content {
+    left: 15px;
+    right: 15px;
+    bottom: 15px;
+  }
+
+  .stay-featured-content h3 {
+    font-size: 26px;
+  }
+
+  .stay-location {
+    font-size: 15px;
+  }
+
+
+  /* CARDS */
+
+  .stay-card {
+    min-height: 145px;
+    grid-template-columns: 38% 62%;
+    border-radius: 13px;
+  }
+
+  .stay-card-content {
+    padding: 12px;
+  }
+
+  .stay-card-content > span {
+    font-size: 10px;
+  }
+
+  .stay-card-content h3 {
+    font-size: 15px;
+  }
+
+  .stay-card-location {
+    font-size: 15px;
+  }
+
+  .stay-card-bottom small,
+  .stay-card-bottom strong,
+  .stay-card-bottom span {
+    font-size: 15px;
+  }
+
+  .stay-card-bottom button {
+    width: 26px;
+    height: 26px;
+  }
+
+
+  /* STRIP */
+
+  .stay-strip {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    display:none;
+    font-size: 13px;
+  }
+
+  .strip-message {
+    font-size: 15px;
+  }
+}
+
+
+/* =========================================================
+   VERY SMALL MOBILE
+========================================================= */
+
+@media (max-width: 360px) {
+
+  .stay-section {
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+
+  .stay-header h2 {
+    font-size: 31px;
+    letter-spacing: -1.7px;
+  }
+
+  .stay-featured {
+    height: 300px;
+  }
+
+  .stay-card {
+    grid-template-columns: 37% 63%;
+    min-height: 140px;
+  }
+
+  .stay-card-content {
+    padding: 10px;
+  }
+
+  .stay-card-content h3 {
+    font-size: 15px;
+  }
+
+  .stay-card-location {
+    font-size: 15px;
+  }
+
+  .stay-card-bottom small,
+  .stay-card-bottom strong,
+  .stay-card-bottom span {
+    font-size: 15px;
+  }
+
+  .stay-strip {
+    font-size: 15px;
+  }
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .stay-featured > img,
+  .stay-card-image img,
+  .stay-card,
+  .stay-all-btn,
+  .stay-card-bottom button {
+    transition: none;
+  }
+}
+
+/* =========================================================
+   AUTOMATIC ROTATION
+   The large hotel leaves, the next one slides into its place, the third moves up
+   and a new hotel enters the last slot. No controls: it simply moves on by itself.
+========================================================= */
+
+.stay-layout.is-leaving .stay-featured {
+  animation: stayFeaturedOut 0.55s cubic-bezier(0.55, 0, 0.8, 0.4) forwards;
+  pointer-events: none;
+}
+
+.stay-layout.is-leaving .stay-card {
+  animation: stayCardOut 0.45s ease-in forwards;
+  pointer-events: none;
+}
+
+.stay-layout.is-leaving .stay-card:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.stay-featured.stay-enter {
+  animation: stayFeaturedIn 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.stay-featured.stay-enter > img {
+  animation: stayImageSettle 1.6s ease-out backwards;
+}
+
+.stay-card.stay-enter {
+  animation: stayCardIn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.stay-side .stay-card.stay-enter:nth-child(1) {
+  animation-delay: 0.12s;
+}
+
+.stay-side .stay-card.stay-enter:nth-child(2) {
+  animation-delay: 0.26s;
+}
+
+@keyframes stayFeaturedOut {
+  to {
+    opacity: 0;
+    transform: translateX(-7%) scale(0.97);
+  }
+}
+
+@keyframes stayFeaturedIn {
+  from {
+    opacity: 0;
+    transform: translateX(7%) scale(0.97);
+  }
+}
+
+@keyframes stayImageSettle {
+  from {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes stayCardOut {
+  to {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.98);
+  }
+}
+
+@keyframes stayCardIn {
+  from {
+    opacity: 0;
+    transform: translateX(46px);
+  }
+}
+
+
+/* =========================================================
+   ALL STAYS POPUP
+========================================================= */
+
+.stay-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 24px;
+  box-sizing: border-box;
+
+  background: rgba(9, 35, 46, 0.55);
+  backdrop-filter: blur(6px);
+
+  animation: stayModalFade 0.25s ease both;
+}
+
+.stay-modal-dialog {
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  max-width: 1080px;
+  max-height: min(86vh, 860px);
+
+  overflow: hidden;
+
+  border-radius: 22px;
+
+  background: #f6faf9;
+  color: #173d4e;
+
+  box-shadow: 0 30px 80px rgba(7, 30, 40, 0.35);
+
+  animation: stayModalRise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.stay-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+
+  padding: 24px 28px 14px;
+}
+
+.stay-modal-head h3 {
+  margin: 0;
+
+  color: #173d4e;
+
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.stay-modal-head p {
+  margin: 6px 0 0;
+
+  color: #6f8a95;
+
+  font-size: 15px;
+}
+
+.stay-modal-close {
+  flex: none;
+
+  display: grid;
+  place-items: center;
+
+  width: 40px;
+  height: 40px;
+
+  border: 1px solid rgba(42, 101, 121, 0.16);
+  border-radius: 50%;
+
+  background: #fff;
+  color: #315e70;
+
+  font-size: 20px;
+
+  cursor: pointer;
+
+  transition: 0.25s ease;
+}
+
+.stay-modal-close:hover {
+  background: #173d4e;
+  color: #fff;
+}
+
+.stay-modal-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  padding: 4px 28px 16px;
+}
+
+.stay-modal-filters button {
+  padding: 8px 14px;
+
+  border: 1px solid rgba(42, 101, 121, 0.16);
+  border-radius: 100px;
+
+  background: #fff;
+  color: #315e70;
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition: 0.25s ease;
+}
+
+.stay-modal-filters button span {
+  margin-left: 4px;
+  opacity: 0.6;
+}
+
+.stay-modal-filters button:hover {
+  border-color: rgba(42, 101, 121, 0.4);
+}
+
+.stay-modal-filters button.active {
+  border-color: #173d4e;
+
+  background: #173d4e;
+  color: #fff;
+}
+
+/* the list scrolls with the wheel or by touch; no scrollbar is drawn */
+.stay-modal-body {
+  flex: 1;
+  min-height: 0;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  padding: 4px 28px 28px;
+}
+
+.stay-modal-body::-webkit-scrollbar {
+  display: none;
+}
+
+.stay-modal-group + .stay-modal-group {
+  margin-top: 28px;
+}
+
+.stay-modal-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+
+  border-bottom: 1px solid rgba(48, 105, 124, 0.12);
+}
+
+.stay-modal-group-head h4 {
+  margin: 0;
+
+  color: #173d4e;
+
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.stay-modal-group-head h4 small {
+  margin-left: 10px;
+
+  color: #8299a3;
+
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.stay-modal-group-head a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  flex: none;
+
+  color: #2f7893;
+
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.stay-modal-group-head a:hover {
+  text-decoration: underline;
+}
+
+.stay-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.stay-modal-card {
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  border: 1px solid rgba(48, 105, 124, 0.1);
+  border-radius: 16px;
+
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+
+  box-shadow: 0 8px 24px rgba(42, 78, 91, 0.05);
+
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.stay-modal-card:hover {
+  transform: translateY(-3px);
+
+  box-shadow: 0 16px 34px rgba(42, 78, 91, 0.12);
+}
+
+.stay-modal-card-image {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  aspect-ratio: 4 / 3;
+
+  overflow: hidden;
+
+  background: linear-gradient(135deg, #dce9eb, #eaf3f4);
+
+  font-size: 34px;
+}
+
+.stay-modal-card-image img {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+
+  transition: transform 0.6s ease;
+}
+
+.stay-modal-card:hover .stay-modal-card-image img {
+  transform: scale(1.06);
+}
+
+.stay-modal-card-rating {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  padding: 4px 9px;
+
+  border-radius: 100px;
+
+  background: rgba(7, 30, 40, 0.62);
+  backdrop-filter: blur(6px);
+  color: #fff;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stay-modal-card-rating svg {
+  color: #f7c35b;
+  fill: #f7c35b;
+}
+
+.stay-modal-card-info {
+  display: grid;
+  gap: 4px;
+
+  padding: 12px 14px 14px;
+}
+
+.stay-modal-card-info span {
+  color: #4f8fa8;
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.stay-modal-card-info h5 {
+  margin: 0;
+
+  color: #173d4e;
+
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.stay-modal-card-info p {
+  margin: 4px 0 0;
+
+  color: #8299a3;
+
+  font-size: 14px;
+}
+
+.stay-modal-card-info p strong {
+  color: #173d4e;
+
+  font-size: 16px;
+}
+
+.stay-modal-close:focus-visible,
+.stay-modal-filters button:focus-visible,
+.stay-modal-group-head a:focus-visible,
+.stay-modal-card:focus-visible {
+  outline: 2px solid #2f7893;
+  outline-offset: 2px;
+}
+
+@keyframes stayModalFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes stayModalRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+}
+
+@media (max-width: 650px) {
+
+  .stay-modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .stay-modal-dialog {
+    max-height: 92vh;
+
+    border-radius: 20px 20px 0 0;
+  }
+
+  .stay-modal-head {
+    padding: 18px 16px 10px;
+  }
+
+  .stay-modal-head h3 {
+    font-size: 23px;
+  }
+
+  .stay-modal-filters {
+    max-height: 96px;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    padding: 2px 16px 12px;
+  }
+
+  .stay-modal-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .stay-modal-body {
+    padding: 4px 16px 22px;
+  }
+
+  .stay-modal-group-head h4 {
+    font-size: 19px;
+  }
+
+  .stay-modal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stay-modal-card-info {
+    padding: 10px 11px 12px;
+  }
+
+  .stay-modal-card-info h5 {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .stay-layout.is-leaving .stay-featured,
+  .stay-layout.is-leaving .stay-card,
+  .stay-featured.stay-enter,
+  .stay-featured.stay-enter > img,
+  .stay-card.stay-enter,
+  .stay-modal,
+  .stay-modal-dialog {
+    animation: none;
+  }
+
+  .stay-modal-card,
+  .stay-modal-card-image img,
+  .stay-modal-close,
+  .stay-modal-filters button {
+    transition: none;
+  }
+}

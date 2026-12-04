@@ -1,0 +1,6 @@
+/* Notes under the itinerary header: Day 1 explanation, soft capacity note, warnings, meal rows. */
+.plan-notes { display: grid; gap: 8px; margin: 12px 0; }
+.plan-note { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: #f1f5f9; color: #334155; font-size: 14px; line-height: 1.45; }
+.plan-note-warning { background: #fff7ed; color: #9a3412; }
+.schedule-row-meal .schedule-content > span { font-weight: 500; }
+.schedule-row-meal { opacity: 0.9; }

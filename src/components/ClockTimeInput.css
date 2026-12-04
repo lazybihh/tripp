@@ -1,0 +1,7 @@
+.clock-time-input { display: block; width: 100%; }
+.clock-time-input input[type="time"] {
+  width: 100%; min-width: 0; height: 38px; padding: 0 10px;
+  border: 1px solid #dfe3e8; border-radius: 7px; background: #fff;
+  color: #252c38; font: inherit;
+}
+.clock-time-input input[type="time"]:focus { outline: 2px solid #9cc8ec; outline-offset: 1px; }

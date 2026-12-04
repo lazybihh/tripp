@@ -1,0 +1,1616 @@
+// TripOptions.jsx - Stay and ticket selection: option/budget logic (useTripOptions) plus the option components.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  FiAlertCircle, FiArrowLeft, FiArrowRight, FiCalendar, FiCheck, FiClock, FiCoffee, FiCompass,
+  FiHome, FiLock, FiMapPin, FiMinus, FiMoon, FiNavigation, FiPlus, FiSearch, FiSliders, FiStar, FiSun,
+  FiSunrise, FiSunset, FiTag, FiUsers,
+} from "react-icons/fi";
+import { FaBus, FaCar, FaPlane, FaShip, FaTrain } from "react-icons/fa";
+
+import "./TripOptions.css";
+
+import { useDestinations } from "../services/destinationService";
+import { usePlannerRules } from "../hooks/useAsync";
+import { useAuth } from "../context/AuthContext";
+import { tripDraftService } from "../services/tripService";
+import {
+  getBudgetCap,
+  getBestMatchTripSelection,
+  generateTripSchedule,
+  tripScheduleContext,
+  getHotelRoomTypes,
+  getPartyUnits,
+  hotelMealMenu,
+  mealPlanOf,
+  mealsCoveredOf,
+  dietForFoodSelections,
+  getTripCostBreakdown,
+  isBudgetTierAvailable,
+  isPlannable,
+  hotelImages,
+  hotelStars,
+  STAR_LEVELS,
+  transportForPickup,
+  transportOptionKey,
+  transportOptions,
+} from "../services/plannerService.js";
+import { describePartyText, formatTripDate } from "../services/format";
+import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import {
+  createEmptyPickup,
+  findManagedDestination,
+  toPlannableDestination,
+  FALLBACK_HOTEL_IMAGE,
+} from "../services/createTripModel.js";
+
+const DEFAULT_BUDGET = "₹10,000 – ₹25,000";
+
+// Rounds to whole rupees; differs from createTripModel.js formatCurrency, so it stays local.
+const formatCurrency = (value) =>
+  `₹${Math.round(Number(value) || 0).toLocaleString("en-IN")}`;
+const optionFare = (ticket, isReturn = false) => optionalNumber(isReturn ? ticket?.returnPrice : ticket?.price) ?? optionalNumber(ticket?.price) ?? 0;
+// The saved diet when it is still valid for this hotel, else Veg (the first generated item).
+const dietSelectionFor = (hotel, selected = [], rules) => {
+  const menu = hotelMealMenu(hotel, rules);
+  if (!menu.length) return [];
+  const ids = Array.isArray(selected) ? selected : [];
+  const valid = menu.filter((item) => ids.includes(item.id)).map((item) => item.id);
+  return valid.length ? valid : [menu[0].id];
+};
+
+const datePlusDays = (value, offset) => {
+  if (!value) return "";
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  date.setDate(date.getDate() + Math.max(0, optionalNumber(offset) ?? 0));
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+// The budget tier label to show: the saved one when it exists in the rules, else the first tier.
+const resolveBudgetPreference = (tripData, budgetTiers) => {
+  const requestedBudget = tripData?.budgetPreference || tripData?.budget || DEFAULT_BUDGET;
+  return budgetTiers.some((tier) => tier.label === requestedBudget)
+    ? requestedBudget
+    : budgetTiers[0]?.label || requestedBudget;
+};
+
+function useTripOptions() {
+  const navigate = useNavigate();
+  const { publishedDestinations } = useDestinations();
+  const { customer, loading: authLoading } = useAuth();
+  const { rules } = usePlannerRules();
+  const [tripData, setTripData] = useState(null);
+  const [selectedHotelId, setSelectedHotelId] = useState("");
+  const [selectedTicketKey, setSelectedTicketKey] = useState("");
+  const [selectedReturnKey, setSelectedReturnKey] = useState("");
+  const [selectedRoomTypeId, setSelectedRoomTypeId] = useState("");
+  const [roomsCount, setRoomsCount] = useState(0);
+  const [foodSelections, setFoodSelections] = useState(null);
+  const [bestMatchActivityKeys, setBestMatchActivityKeys] = useState(null);
+  const [pickupState, setPickupState] = useState(null);
+  const [pickupTouched, setPickupTouched] = useState(false);
+  const [draftError, setDraftError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (authLoading) return undefined;
+    let active = true;
+    tripDraftService
+      .get(customer?.id)
+      .then((savedTrip) => {
+        if (!active) return;
+        if (!savedTrip) {
+          navigate("/trip-plan");
+          return;
+        }
+        setTripData(savedTrip);
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setDraftError(cause.message || "Could not load your saved trip.");
+        const localTrip = tripDraftService.getLocal(customer?.id);
+        if (localTrip) setTripData(localTrip);
+        else navigate("/trip-plan");
+      });
+    return () => {
+      active = false;
+    };
+  }, [authLoading, customer?.id, navigate]);
+
+  const managedDestination = findManagedDestination(publishedDestinations, tripData);
+  const destination = useMemo(() => {
+    if (!isPlannable(managedDestination)) return null;
+    return toPlannableDestination(managedDestination);
+  }, [managedDestination]);
+
+  useEffect(() => {
+    if (tripData && !isPlannable(managedDestination)) navigate("/trip-plan");
+  }, [managedDestination, navigate, tripData]);
+
+  const hotels = useMemo(
+    () => destination?.planner?.hotels || [],
+    [destination]
+  );
+  const budgetTiers = Array.isArray(rules.budgetTiers) ? rules.budgetTiers : [];
+  const budgetPreference = resolveBudgetPreference(tripData, budgetTiers);
+  const adults = Math.max(1, Number(tripData?.adults ?? tripData?.travellers) || 1);
+  const kids = Math.max(0, Number(tripData?.kids) || 0);
+  const kidAges = Array.isArray(tripData?.kidAges) ? tripData.kidAges : [];
+  const partyLabel = describePartyText(adults, kids, kidAges);
+  const pickupCities = useMemo(
+    () => (Array.isArray(rules.pickupCities) ? rules.pickupCities : []),
+    [rules.pickupCities]
+  );
+  const pickup = useMemo(() => {
+    const base = createEmptyPickup(pickupState || tripData?.pickup);
+    const matchedCity = pickupCities.find((city) => city.id === base.cityId);
+    return {
+      ...base,
+      cityName: base.ownTransport ? "" : (base.cityName || matchedCity?.name || ""),
+      contactPhone: base.contactPhone || customer?.phone || "",
+    };
+  }, [pickupState, tripData?.pickup, pickupCities, customer?.phone]);
+  const ownTransport = Boolean(pickup.ownTransport);
+  const pickupCityId = ownTransport ? "" : String(pickup.cityId || "");
+  const pickupCityName = ownTransport ? "" : String(pickup.cityName || "");
+  const updatePickup = (patch) => {
+    setPickupTouched(true);
+    setPickupState((current) => {
+      const base = createEmptyPickup(current || tripData?.pickup);
+      return createEmptyPickup({
+        ...base,
+        ...patch,
+        address: { ...base.address, ...(patch?.address || {}) },
+      });
+    });
+  };
+
+  const eligibleTransport = useMemo(
+    () => transportForPickup(destination?.planner?.transport || [], pickupCityId, ownTransport),
+    [destination, pickupCityId, ownTransport]
+  );
+  const tickets = useMemo(
+    () =>
+      eligibleTransport
+        .filter((item) => !item.direction || ["both", "checkin"].includes(item.direction))
+        .flatMap(transportOptions),
+    [eligibleTransport]
+  );
+  const returnTickets = useMemo(
+    () =>
+      eligibleTransport
+        .filter((item) => !item.direction || ["both", "checkout"].includes(item.direction))
+        .flatMap(transportOptions),
+    [eligibleTransport]
+  );
+  const ticketCost = (option) => {
+    const price = optionalNumber(option?.price) ?? 0;
+    const party = getPartyUnits(tripData || {}, rules);
+    return price * (party?.totalUnits ?? 0);
+  };
+  const initialPair = useMemo(() => destination
+    ? getBestMatchTripSelection(destination, {
+        ...tripData,
+        activities: tripData?.activities || [],
+        foodSelections: tripData?.foodSelections || [],
+      }, getBudgetCap(budgetPreference, rules), rules)
+    : null, [budgetPreference, destination, rules, tripData]);
+
+  // Lock the initially suggested choices into state once. Changing the budget later must not
+  // silently swap the customer's hotel, room or transport selections.
+  useEffect(() => {
+    if (!tripData || !destination) return;
+    setSelectedHotelId((current) => current || String(tripData.hotel?.id || tripData.hotel || initialPair?.hotel?.id || ""));
+    setSelectedTicketKey((current) => current || tripData.outbound?.transportOption || tripData.transportOption || (initialPair?.outbound ? transportOptionKey(initialPair.outbound) : ""));
+    setSelectedReturnKey((current) => current || tripData.return?.transportOption || (initialPair?.returnLeg ? transportOptionKey(initialPair.returnLeg) : ""));
+    setSelectedRoomTypeId((current) => current || tripData.roomTypeId || initialPair?.room?.id || "");
+    setRoomsCount((current) => current || optionalNumber(tripData.rooms) || initialPair?.rooms || 0);
+    const targetHotel = hotels.find((hotel) => String(hotel.id) === String(tripData.hotel?.id || tripData.hotel || initialPair?.hotel?.id)) || initialPair?.hotel;
+    setFoodSelections((current) => current ?? dietSelectionFor(targetHotel, tripData.foodSelections || [], rules));
+    setBestMatchActivityKeys((current) => current ?? resolvePlaceActivityKeys(destination, tripData.activities || []));
+  }, [destination, hotels, initialPair, tripData, rules]);
+
+  const selectedHotel =
+    hotels.find((hotel) => String(hotel.id) === String(selectedHotelId)) ||
+    initialPair?.hotel ||
+    null;
+  const selectedTicket = ownTransport
+    ? null
+    : tickets.find((ticket) => transportOptionKey(ticket) === selectedTicketKey) ||
+      initialPair?.outbound ||
+      null;
+  const selectedReturnTicket = ownTransport
+    ? null
+    : returnTickets.find((ticket) => transportOptionKey(ticket) === selectedReturnKey) ||
+      initialPair?.returnLeg ||
+      null;
+  const needsDoorPickup = !ownTransport && (selectedTicket?.pickupType === "door" || selectedReturnTicket?.pickupType === "door");
+  const needsPickupDetails = !ownTransport && (needsDoorPickup ||
+    [selectedTicket, selectedReturnTicket].some((ticket) => ticket?.pickupType === "point") && !pickup.pointId);
+  const pickupErrors = useMemo(() => {
+    if (!needsPickupDetails) return {};
+    const errors = {};
+    if (needsDoorPickup) {
+      const line = String(pickup.address?.line || "").trim();
+      const landmark = String(pickup.address?.landmark || "").trim();
+      const pincode = String(pickup.address?.pincode || "").trim();
+      const phone = String(pickup.contactPhone || "").trim();
+      if (line.length < 10 || line.length > 200) errors.line = "Enter a full address (10–200 characters).";
+      if (landmark.length > 100) errors.landmark = "Landmark must be 100 characters or less.";
+      if (!/^\d{6}$/.test(pincode)) errors.pincode = "Enter a valid 6-digit PIN code.";
+      if (!/^[+\d][\d\s()-]{6,20}$/.test(phone)) errors.contactPhone = "Enter a valid contact phone number.";
+    }
+    if ([selectedTicket, selectedReturnTicket].some((ticket) => ticket?.pickupType === "point") && !pickup.pointId) errors.pointId = "Choose a pickup point.";
+    return errors;
+  }, [needsPickupDetails, needsDoorPickup, pickup, selectedTicket, selectedReturnTicket]);
+  const pickupValid = !needsPickupDetails || Object.keys(pickupErrors).length === 0;
+  const activeRooms = getHotelRoomTypes(selectedHotel);
+  const selectedRoom = activeRooms.find((room) => room.id === selectedRoomTypeId) ||
+    activeRooms.find((room) => room.id === tripData?.roomTypeId) || initialPair?.room || activeRooms[0] || null;
+  const needsOvernightRoom = Number(tripData?.days) > 1;
+  const partyForRooms = getPartyUnits(tripData || {}, rules);
+  const minimumRooms = !needsOvernightRoom ? 0 : selectedRoom && partyForRooms
+    ? Math.max(1, Math.ceil(partyForRooms.countedGuests / Number(selectedRoom.capacity || 2)))
+    : 1;
+  const partySignature = `${adults}:${kids}:${kidAges.join(",")}`;
+  const lastPartyRef = useRef("");
+  useEffect(() => {
+    if (!tripData) return;
+    if (lastPartyRef.current && lastPartyRef.current !== partySignature) {
+      setRoomsCount(minimumRooms);
+    }
+    lastPartyRef.current = partySignature;
+  }, [partySignature, minimumRooms, tripData]);
+  const activeRoomsCount = needsOvernightRoom ? Math.max(minimumRooms, optionalNumber(roomsCount || tripData?.rooms) || initialPair?.rooms || minimumRooms) : 0;
+  // Always a valid diet id for the selected hotel: old drafts that stored a removed
+  // food-menu id resolve to Veg instead of failing the trip validation.
+  const activeFoodSelections = useMemo(
+    () => dietSelectionFor(selectedHotel, foodSelections ?? tripData?.foodSelections ?? [], rules),
+    [selectedHotel, foodSelections, tripData?.foodSelections, rules]
+  );
+  const currentHotelId = selectedHotel?.id;
+  const currentTicketKey = selectedTicket ? transportOptionKey(selectedTicket) : "";
+  const breakdown =
+    destination && currentHotelId && selectedRoom && (ownTransport || (currentTicketKey && selectedReturnTicket))
+      ? getTripCostBreakdown(
+          destination,
+          {
+            ...tripData,
+            pickup,
+            hotel: currentHotelId,
+            transport: ownTransport ? "Any" : selectedTicket.mode,
+            roomTypeId: selectedRoom?.id,
+            rooms: activeRoomsCount,
+            foodSelections: activeFoodSelections,
+            // With own travel, drop any transport leg left over from an earlier draft or
+            // package booking, so no intercity fare is charged.
+            ...(ownTransport ? {
+              transportOption: "",
+              outbound: undefined,
+              return: undefined,
+            } : {
+              outbound: { transportOption: currentTicketKey },
+              return: { transportOption: transportOptionKey(selectedReturnTicket) },
+            }),
+          },
+          rules
+        )
+      : null;
+  const total = breakdown?.total ?? Infinity;
+  const selectedBudget = budgetPreference;
+  const budgetCap = getBudgetCap(selectedBudget, rules);
+  const canContinue = Boolean(selectedHotel && (ownTransport || (selectedTicket && selectedReturnTicket)) && (!needsOvernightRoom || selectedRoom)) && Number.isFinite(total) && total <= budgetCap;
+  const starsAvailable = STAR_LEVELS.filter((stars) =>
+    hotels.some((hotel) => hotelStars(hotel) === stars)
+  );
+  const [starFilter, setStarFilter] = useState(0);
+  const [stayTypeFilter, setStayTypeFilter] = useState("All");
+  const [mealFilter, setMealFilter] = useState("All");
+  const [amenityFilter, setAmenityFilter] = useState("All");
+  const [minimumRating, setMinimumRating] = useState(0);
+  const [staySort, setStaySort] = useState("best");
+  const amenityOptions = [...new Set(hotels.flatMap((hotel) => hotel.inclusions || []))].sort();
+  const hotelEstimateMap = useMemo(() => new Map(hotels.map((hotel) => {
+    const estimate = getHotelRoomTypes(hotel).map((room) => {
+      const minimum = Math.max(1, Math.ceil((partyForRooms?.countedGuests || adults + kids) / Number(room.capacity || 2)));
+      const roomCount = String(hotel.id) === String(currentHotelId) && room.id === selectedRoom?.id
+        ? Math.max(minimum, activeRoomsCount) : minimum;
+      const foodSelections = dietSelectionFor(
+        hotel,
+        String(hotel.id) === String(currentHotelId) ? activeFoodSelections : [],
+        rules
+      );
+      return getTripCostBreakdown(destination, {
+        ...tripData, hotel: hotel.id, roomTypeId: room.id, rooms: roomCount,
+        foodSelections,
+        outbound: { transportOption: currentTicketKey || (initialPair?.outbound ? transportOptionKey(initialPair.outbound) : "") },
+        return: { transportOption: selectedReturnKey || (initialPair?.returnLeg ? transportOptionKey(initialPair.returnLeg) : "") },
+      }, rules)?.total ?? Infinity;
+    }).sort((a, b) => a - b)[0] ?? Infinity;
+    return [String(hotel.id), estimate];
+  })), [hotels, destination, tripData, activeFoodSelections, currentHotelId, selectedRoom?.id, activeRoomsCount,
+    currentTicketKey, selectedReturnKey, initialPair, rules, partyForRooms?.countedGuests, adults, kids]);
+  const hotelEstimate = (hotel) => hotelEstimateMap.get(String(hotel.id)) ?? Infinity;
+  const stayPriceMax = { all: Infinity, 10000: 10000, 25000: 25000, 50000: 50000 };
+  const [stayPriceFilter, setStayPriceFilter] = useState("all");
+
+  useEffect(() => {
+    if (!tripData || !destination || !selectedHotel || (!ownTransport && (!selectedTicket || !selectedReturnTicket))) return undefined;
+    const timer = window.setTimeout(() => {
+      const draft = {
+        ...tripData,
+        pickup,
+        hotel: { id: selectedHotel.id },
+        roomTypeId: selectedRoom?.id || "",
+        rooms: needsOvernightRoom ? activeRoomsCount : 0,
+        mealPlan: selectedHotel.mealPlan || "Room only",
+        foodSelections: activeFoodSelections,
+        ...(ownTransport ? {
+          transport: "Any",
+          transportOption: "",
+          outbound: undefined,
+          return: undefined,
+        } : {
+          outbound: { transportOption: currentTicketKey },
+          return: { transportOption: transportOptionKey(selectedReturnTicket) },
+        }),
+        totalBudget: Number.isFinite(total) ? total : tripData.totalBudget,
+      };
+      tripDraftService.set(draft, customer?.id).catch((cause) => setDraftError(cause.message || "Could not save your trip choices."));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [tripData, destination, pickup, ownTransport, selectedHotel, selectedTicket, selectedReturnTicket, selectedRoom?.id,
+    needsOvernightRoom, activeRoomsCount, activeFoodSelections, currentTicketKey, total, customer?.id]);
+
+  const visibleHotels = hotels
+    .filter((hotel) => (!starFilter || hotelStars(hotel) === starFilter) &&
+      (stayTypeFilter === "All" || hotel.type === stayTypeFilter) &&
+      (mealFilter === "All" || (hotel.mealPlan || "Room only") === mealFilter) &&
+      (!amenityFilter || amenityFilter === "All" || (hotel.inclusions || []).includes(amenityFilter)) &&
+      (Number(hotel.rating) || 0) >= minimumRating &&
+      hotelEstimate(hotel) <= stayPriceMax[stayPriceFilter])
+    .sort((a, b) => staySort === "rating"
+      ? Number(b.rating || 0) - Number(a.rating || 0)
+      : staySort === "cheapest" ? hotelEstimate(a) - hotelEstimate(b)
+        : (String(a.id) === String(initialPair?.hotel?.id) ? -1 : 0) - (String(b.id) === String(initialPair?.hotel?.id) ? -1 : 0));
+  const selectHotel = (hotelId) => {
+    const nextHotel = hotels.find((hotel) => String(hotel.id) === String(hotelId));
+    setSelectedHotelId(String(hotelId));
+    const firstRoom = getHotelRoomTypes(nextHotel)[0];
+    setSelectedRoomTypeId(firstRoom?.id || "");
+    setRoomsCount(firstRoom
+      ? Math.max(1, Math.ceil((partyForRooms?.countedGuests || adults + kids) / Number(firstRoom.capacity || 2)))
+      : 1);
+    // Keep the traveller's veg / non-veg choice when they switch hotels.
+    const diet = selectedHotel ? dietForFoodSelections(selectedHotel, foodSelections || []) : "veg";
+    setFoodSelections(dietSelectionFor(nextHotel, [`${nextHotel?.id}-${diet}`], rules));
+  };
+  const selectOutboundTicket = (key) => {
+    setSelectedTicketKey(key);
+    if (returnTickets.some((ticket) => transportOptionKey(ticket) === key)) {
+      setSelectedReturnKey(key);
+      return;
+    }
+    const defaultReturn = [...returnTickets].sort((a, b) =>
+      optionFare(a, true) - optionFare(b, true)
+    )[0];
+    setSelectedReturnKey(defaultReturn ? transportOptionKey(defaultReturn) : "");
+  };
+  const tripPlanPath = "/trip-plan?edit=1";
+
+  const updateBudget = async (tier) => {
+    if (saving || !isBudgetTierAvailable(tier.label, Number.isFinite(total) ? total : 0, rules)) return;
+    setSaving(true);
+    try {
+      const updatedTrip = {
+        ...tripData,
+        budget: tier.label,
+        budgetPreference: tier.label,
+        totalBudget: Number.isFinite(total) ? total : tripData.totalBudget,
+      };
+      await tripDraftService.set(updatedTrip, customer?.id);
+      setTripData(updatedTrip);
+      setDraftError("");
+    } catch (cause) {
+      setDraftError(cause.message || "Could not update your trip budget.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const raiseBudget = () => {
+    const index = budgetTiers.findIndex((tier) => tier.label === selectedBudget);
+    const nextTier = index >= 0 ? budgetTiers[index + 1] : null;
+    if (nextTier) updateBudget(nextTier);
+  };
+
+  const updateActivities = (activities) => {
+    const resolved = resolvePlaceActivityKeys(destination, activities);
+    const places = destination?.planner?.places || [];
+    const interests = [...new Set(places.filter((place) => resolved.includes(String(place.id || place.name || "")) ||
+      (place.activities || []).some((activity) => resolved.includes(`${place.id}:${activity.id}`)))
+      .map((place) => place.interest).filter(Boolean))];
+    setTripData((previous) => ({ ...previous, activities: resolved, interests }));
+  };
+
+  const continueToReview = async () => {
+    if (!canContinue || saving) return;
+    setSaving(true);
+    try {
+      await tripDraftService.set(
+        {
+          ...tripData,
+          pickup,
+          stay: selectedHotel.type,
+          transport: ownTransport ? "Any" : selectedTicket.mode,
+          budget: selectedBudget,
+          budgetPreference: selectedBudget,
+          hotel: { id: selectedHotel.id },
+          roomTypeId: needsOvernightRoom ? selectedRoom?.id || "" : "",
+          rooms: needsOvernightRoom ? activeRoomsCount : 0,
+          mealPlan: selectedHotel.mealPlan || "Room only",
+          foodSelections: activeFoodSelections,
+          ...(ownTransport ? {
+            outbound: undefined,
+            return: undefined,
+            transportOption: "",
+            transportName: "",
+            transportClass: "",
+            transportPrice: 0,
+          } : {
+            outbound: {
+              transportOption: currentTicketKey,
+              date: tripData.date,
+              name: selectedTicket.name || "",
+              mode: selectedTicket.mode || "",
+              className: selectedTicket.className || "",
+              departTime: selectedTicket.departTime || "",
+              arriveTime: selectedTicket.arriveTime || "",
+              arriveDayOffset: optionalNumber(selectedTicket.arriveDayOffset) ?? 0,
+              price: optionalNumber(selectedTicket.price) ?? 0,
+            },
+            return: {
+              transportOption: transportOptionKey(selectedReturnTicket),
+              date: datePlusDays(tripData.date, Math.max(0, Number(tripData.days || 1) - 1)),
+              name: selectedReturnTicket.name || "",
+              mode: selectedReturnTicket.mode || "",
+              className: selectedReturnTicket.className || "",
+              departTime: selectedReturnTicket.returnDepartTime || selectedReturnTicket.departTime || "",
+              arriveTime: selectedReturnTicket.returnArriveTime || selectedReturnTicket.arriveTime || "",
+              arriveDayOffset: optionalNumber(selectedReturnTicket.returnArriveDayOffset) ?? 0,
+              price: optionFare(selectedReturnTicket, true),
+            },
+            transportOption: currentTicketKey,
+            transportName: selectedTicket.name || "",
+            transportClass: selectedTicket.className || "",
+            transportPrice: ticketCost(selectedTicket),
+          }),
+          totalBudget: total,
+        },
+        customer?.id
+      );
+      setDraftError("");
+      navigate("/create-trip");
+    } catch (cause) {
+      setDraftError(cause.message || "Could not save your trip choices.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // The same trip context the review page builds, so the activity lock and the final itinerary agree.
+  const scheduleContext = tripScheduleContext({
+    outbound: ownTransport || !selectedTicket ? null : {
+      mode: selectedTicket.mode || "",
+      arriveTime: selectedTicket.arriveTime || "",
+      arriveDayOffset: optionalNumber(selectedTicket.arriveDayOffset) ?? 0,
+    },
+    returnLeg: ownTransport || !selectedReturnTicket ? null : {
+      mode: selectedReturnTicket.mode || "",
+      departTime: selectedReturnTicket.returnDepartTime || selectedReturnTicket.departTime || "",
+    },
+    ownTransport,
+    tripData,
+  });
+
+  return {
+    navigate, tripPlanPath, tripData, destination, draftError, saving, hotels, tickets, returnTickets, rules, kids, partyLabel, ticketCost,
+    scheduleContext,
+    pickup, ownTransport, pickupCityId, pickupCityName, updatePickup, needsDoorPickup, needsPickupDetails, pickupErrors, pickupValid, pickupTouched,
+    selectedHotel, selectedTicket, currentHotelId, currentTicketKey, breakdown, total, selectedBudget,
+    initialPair, hotelEstimate,
+    bestMatchActivityKeys,
+    selectedReturnTicket, selectedReturnKey, setSelectedReturnKey, selectedRoom, activeRooms, minimumRooms,
+    activeRoomsCount, setRoomsCount, setSelectedRoomTypeId, activeFoodSelections, setFoodSelections,
+    budgetTiers, canContinue, starsAvailable, starFilter, setStarFilter, visibleHotels,
+    setSelectedHotelId: selectHotel, setSelectedTicketKey, selectOutboundTicket, updateBudget, continueToReview,
+    raiseBudget, updateActivities,
+    stayTypeFilter, setStayTypeFilter, mealFilter, setMealFilter, amenityFilter, setAmenityFilter,
+    amenityOptions, minimumRating, setMinimumRating, staySort, setStaySort, stayPriceFilter, setStayPriceFilter,
+  };
+}
+
+/* ---------------------------------------------------------
+   SMALL HELPERS FOR THE PAGE DESIGN
+--------------------------------------------------------- */
+
+const modeIcon = (mode = "") => {
+  const value = String(mode).toLowerCase();
+  if (/flight|air|plane/.test(value)) return FaPlane;
+  if (/train|rail/.test(value)) return FaTrain;
+  if (/bus|coach/.test(value)) return FaBus;
+  if (/car|cab|taxi|rental|drive/.test(value)) return FaCar;
+  if (/ship|ferry|boat|cruise/.test(value)) return FaShip;
+  return FiNavigation;
+};
+
+// The icon element for a transport mode. Kept as a plain render helper (not a component
+// created during render), which keeps the React lint rules happy.
+const modeIconElement = (mode = "") => {
+  const value = String(mode).toLowerCase();
+  const Icon = /flight|air|plane/.test(value) ? FaPlane
+    : /train|rail/.test(value) ? FaTrain
+    : /bus|coach/.test(value) ? FaBus
+    : /car|cab|taxi|rental|drive/.test(value) ? FaCar
+    : /ship|ferry|boat|cruise/.test(value) ? FaShip
+    : FiNavigation;
+  return <Icon aria-hidden="true" />;
+};
+
+const ratingWord = (rating) => {
+  const value = Number(rating);
+  if (value >= 4.5) return "Excellent";
+  if (value >= 4) return "Very good";
+  if (value >= 3.5) return "Good";
+  return "Pleasant";
+};
+
+const TIME_FILTERS = [
+  ["All", null],
+  ["Morning", FiSunrise],
+  ["Afternoon", FiSun],
+  ["Evening", FiSunset],
+  ["Night", FiMoon],
+];
+
+const TRIP_STEPS = ["Details", "Choose", "Review"];
+
+function TripSteps() {
+  return (
+    <ol className="to-steps" aria-label="Trip planning steps">
+      {TRIP_STEPS.map((label, index) => (
+        <li
+          key={label}
+          className={index < 1 ? "is-done" : index === 1 ? "is-current" : ""}
+          aria-current={index === 1 ? "step" : undefined}
+        >
+          <span>{index < 1 ? <FiCheck aria-hidden="true" /> : index + 1}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/* ---------------------------------------------------------
+   PAGE
+--------------------------------------------------------- */
+
+const TripOptions = () => {
+  const options = useTripOptions();
+  const [activeTab, setActiveTab] = useState("stays");
+  const [transportDirection, setTransportDirection] = useState("going");
+  const [pickupModalOpen, setPickupModalOpen] = useState(false);
+  const tabsRef = useRef(null);
+  const { navigate, tripPlanPath, tripData, destination, draftError } = options;
+  const closePickupModal = useCallback(() => setPickupModalOpen(false), []);
+
+  if (!tripData || !destination) {
+    return (
+      <main className="to-page">
+        <div className="to-loading" role="status">
+          <span className="to-loading-plane" aria-hidden="true"><FiNavigation /></span>
+          <strong>Getting your trip ready</strong>
+          <small>Finding stays, transport and things to do…</small>
+        </div>
+      </main>
+    );
+  }
+
+  const days = Math.max(1, Number(tripData.days) || 1);
+  const dayTrip = days === 1;
+  const returnDate = datePlusDays(tripData.date, days - 1);
+  const noOptions = options.hotels.length === 0 || (!options.ownTransport && (options.tickets.length === 0 || options.returnTickets.length === 0));
+  const missingTransportForCity = options.hotels.length > 0 && !options.ownTransport && (options.tickets.length === 0 || options.returnTickets.length === 0);
+  const budgetCap = getBudgetCap(options.selectedBudget, options.rules);
+  const selectedActivityKeys = tripData.activities || [];
+  const heroImage = destination.image || FALLBACK_HOTEL_IMAGE;
+  const dateText = dayTrip
+    ? formatTripDate(tripData.date)
+    : `${formatTripDate(tripData.date)} → ${formatTripDate(returnDate)}`;
+  const hotelPhoto = options.selectedHotel ? hotelImages(options.selectedHotel)[0] || FALLBACK_HOTEL_IMAGE : "";
+  const activityNames = activityLabels(destination, selectedActivityKeys);
+  const transportIcon = modeIconElement(options.selectedTicket?.mode);
+
+  // "Change" buttons jump to the right tab and bring it into view
+  const openTab = (id) => {
+    setActiveTab(id);
+    window.requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const startReview = () => {
+    if (!options.canContinue || options.saving) return;
+    if (options.needsPickupDetails) setPickupModalOpen(true);
+    else options.continueToReview();
+  };
+  const savePickupAndContinue = () => {
+    if (!options.pickupValid) {
+      options.setPickupTouched(true);
+      window.requestAnimationFrame(() => document.querySelector(".to-pickup-err")?.closest("label")?.querySelector("input, select")?.focus());
+      return;
+    }
+    setPickupModalOpen(false);
+    options.continueToReview();
+  };
+  const continueDisabledReason = !options.selectedHotel
+    ? "Choose a stay to continue."
+    : (!options.ownTransport && !options.selectedTicket)
+      ? "Choose outbound transport to continue."
+      : (!options.ownTransport && !options.selectedReturnTicket)
+        ? "Choose return transport to continue."
+        : !dayTrip && !options.selectedRoom
+          ? "Choose a room to continue."
+          : "Choose options within your budget to continue.";
+
+  const tabs = [
+    ["stays", "Stays", FiHome, `${options.hotels.length}`],
+    ["transport", "Transport", FiNavigation, options.ownTransport ? "Own travel" : `${options.tickets.length}`],
+    ["activities", "Places & Activities", FiMapPin, selectedActivityKeys.length ? `${selectedActivityKeys.length} picked` : "Optional"],
+  ];
+
+  const staySummary = dayTrip
+    ? { title: "Day trip", detail: "No overnight stay" }
+    : { title: options.selectedHotel?.name || "Choose a stay", detail: `${options.activeRoomsCount} room${options.activeRoomsCount === 1 ? "" : "s"}${options.selectedRoom ? ` · ${options.selectedRoom.label}` : ""}` };
+
+  return (
+    <main className="to-page">
+      {/* ---------- HERO ---------- */}
+      <header className="to-hero">
+        <img className="to-hero-img" src={heroImage} alt="" onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
+        <div className="to-hero-shade" aria-hidden="true" />
+        <div className="to-hero-inner">
+          <div className="to-hero-top">
+            <button type="button" className="to-back" onClick={() => navigate(tripPlanPath)}>
+              <FiArrowLeft aria-hidden="true" /> Edit trip details
+            </button>
+            <TripSteps />
+          </div>
+
+          <p className="to-kicker"><FiCompass aria-hidden="true" /> STEP 2 OF 3 · CHOOSE</p>
+          <h1>Build your trip to <em>{destination.name}</em></h1>
+          <p className="to-lede">
+            {options.initialPair
+              ? "We preselected the best stay and two-way transport that fit your chosen budget. Adjust them below."
+              : "No complete stay and two-way transport combination fits this budget yet. Choose a higher budget to see available matches."}
+          </p>
+
+          <ul className="to-facts" aria-label="Your trip details">
+            {(options.ownTransport || options.pickupCityName) && (
+              <li><FiNavigation aria-hidden="true" />{options.ownTransport ? "Own travel" : `From ${options.pickupCityName}`}</li>
+            )}
+            <li><FiMapPin aria-hidden="true" />{destination.name}{destination.state ? `, ${destination.state}` : ""}</li>
+            <li><FiCalendar aria-hidden="true" />{dateText}</li>
+            <li><FiClock aria-hidden="true" />{days} day{days === 1 ? "" : "s"}</li>
+            <li><FiUsers aria-hidden="true" />{options.partyLabel}</li>
+          </ul>
+        </div>
+      </header>
+
+      <div className="to-shell">
+        {/* ---------- WHAT YOU'RE GETTING ---------- */}
+        <section className="to-strip" aria-label="What you're getting">
+          <button type="button" className="to-strip-card" onClick={() => openTab("stays")} aria-label="Change stay">
+            <span className="to-strip-thumb">
+              {hotelPhoto && !dayTrip ? <img src={hotelPhoto} alt="" onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} /> : <FiHome aria-hidden="true" />}
+            </span>
+            <span className="to-strip-text">
+              <small>Stay</small>
+              <strong>{staySummary.title}</strong>
+              <span>{staySummary.detail}</span>
+            </span>
+            <span className="to-strip-change">Change</span>
+          </button>
+
+          <button type="button" className="to-strip-card" onClick={() => openTab("transport")} aria-label="Change transport">
+            <span className="to-strip-thumb is-icon">
+              {transportIcon}
+            </span>
+            <span className="to-strip-text">
+              <small>Transport</small>
+              {options.ownTransport ? (
+                <>
+                  <strong>Own travel</strong>
+                  <span>No intercity transport</span>
+                </>
+              ) : (
+                <>
+                  <strong>{options.selectedTicket?.name || "Going not selected"}</strong>
+                  <span>↩ {options.selectedReturnTicket?.name || "Return not selected"}</span>
+                </>
+              )}
+            </span>
+            <span className="to-strip-change">Change</span>
+          </button>
+
+          <button type="button" className="to-strip-card" onClick={() => openTab("activities")} aria-label="Change activities">
+            <span className="to-strip-thumb is-icon"><FiMapPin aria-hidden="true" /></span>
+            <span className="to-strip-text">
+              <small>Activities</small>
+              <strong>{selectedActivityKeys.length ? `${selectedActivityKeys.length} selected` : "None yet"}</strong>
+              <span>{activityNames.length ? activityNames.slice(0, 2).join(" · ") : "Add places to your plan"}</span>
+            </span>
+            <span className="to-strip-change">Change</span>
+          </button>
+        </section>
+
+        {draftError && <p role="alert" className="to-error"><FiAlertCircle aria-hidden="true" /> {draftError}</p>}
+
+        {noOptions ? (
+          <section className="to-empty">
+            <span aria-hidden="true"><FiHome /></span>
+            <h2>No options for this combination</h2>
+            <p>
+              {missingTransportForCity
+                ? `No transport from ${options.pickupCityName || "this city"} yet. Go back and try another pickup city, or choose your own travel.`
+                : "No options available for your choice. Go back and change your trip form"}
+            </p>
+            <button type="button" onClick={() => navigate(tripPlanPath)}>Back to form</button>
+          </section>
+        ) : (
+          <div className="to-layout">
+            <div className="to-main">
+              {/* ---------- BUDGET ---------- */}
+              <section className="to-budget" aria-label="Budget">
+                <div className="to-budget-head">
+                  <div>
+                    <small>Your budget</small>
+                    <strong>{options.selectedBudget}</strong>
+                  </div>
+                  <p>A higher budget unlocks pricier stays, transport and activities.</p>
+                </div>
+                <div className="to-budget-tiers" role="group" aria-label="Budget range">
+                  {options.budgetTiers.map((tier) => (
+                    <button
+                      type="button"
+                      key={tier.label}
+                      className={tier.label === options.selectedBudget ? "active" : ""}
+                      aria-pressed={tier.label === options.selectedBudget}
+                      disabled={options.saving || !isBudgetTierAvailable(tier.label, Number.isFinite(options.total) ? options.total : 0, options.rules)}
+                      onClick={() => options.updateBudget(tier)}
+                    >
+                      {tier.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {/* ---------- TABS ---------- */}
+              <nav ref={tabsRef} className="to-tabs" role="tablist" aria-label="Trip options">
+                {tabs.map(([id, label, Icon, note]) => (
+                  <button
+                    type="button"
+                    key={id}
+                    role="tab"
+                    aria-selected={activeTab === id}
+                    className={activeTab === id ? "active" : ""}
+                    onClick={() => setActiveTab(id)}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span>{label}</span>
+                    <em>{note}</em>
+                  </button>
+                ))}
+              </nav>
+
+              {activeTab === "stays" && (
+                <StaySection
+                  starsAvailable={options.starsAvailable}
+                  starFilter={options.starFilter}
+                  onStarFilter={options.setStarFilter}
+                  visibleHotels={options.visibleHotels}
+                  currentHotelId={options.currentHotelId}
+                  onSelectHotel={options.setSelectedHotelId}
+                  bestMatchHotelId={options.initialPair?.hotel?.id}
+                  recommendedHotelId={destination.planner?.recommendedPackage?.hotelId || ""}
+                  stayTypeFilter={options.stayTypeFilter}
+                  onStayTypeFilter={options.setStayTypeFilter}
+                  mealFilter={options.mealFilter}
+                  onMealFilter={options.setMealFilter}
+                  mealOptions={[...new Set(options.hotels.map((hotel) => hotel.mealPlan || "Room only"))]}
+                  amenityFilter={options.amenityFilter}
+                  onAmenityFilter={options.setAmenityFilter}
+                  amenityOptions={options.amenityOptions}
+                  minimumRating={options.minimumRating}
+                  onMinimumRating={options.setMinimumRating}
+                  staySort={options.staySort}
+                  onStaySort={options.setStaySort}
+                  stayPriceFilter={options.stayPriceFilter}
+                  onStayPriceFilter={options.setStayPriceFilter}
+                  hotelEstimate={options.hotelEstimate}
+                  budgetCap={budgetCap}
+                  totalHotels={options.hotels.length}
+                  renderDetails={() => (
+                    <StaySelectionDetails
+                      hotel={options.selectedHotel}
+                      dayTrip={dayTrip}
+                      rooms={options.activeRooms}
+                      selectedRoom={options.selectedRoom}
+                      roomCount={options.activeRoomsCount}
+                      minimumRooms={options.minimumRooms}
+                      foodSelections={options.activeFoodSelections}
+                      onSelectRoom={options.setSelectedRoomTypeId}
+                      onRoomsChange={options.setRoomsCount}
+                      onFoodChange={options.setFoodSelections}
+                      rules={options.rules}
+                    />
+                  )}
+                />
+              )}
+
+              {activeTab === "transport" && (
+                <section className="to-panel">
+                  {options.ownTransport ? (
+                    <div className="to-own-travel">
+                      <FiNavigation aria-hidden="true" />
+                      <div>
+                        <strong>You&apos;re arranging your own travel.</strong>
+                        <p>Stay and activities are unchanged.</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="to-legs" role="tablist" aria-label="Transport direction">
+                        <button type="button" role="tab" aria-selected={transportDirection === "going"} className={transportDirection === "going" ? "active" : ""} onClick={() => setTransportDirection("going")}>
+                          <small>{options.pickupCityName ? `${options.pickupCityName} → ${destination.name}` : "Check-in · Going"}</small>
+                          <strong>{formatTripDate(tripData.date)}</strong>
+                          <span>{options.selectedTicket ? options.selectedTicket.name : "Not selected"}</span>
+                        </button>
+                        <FiArrowRight className="to-legs-arrow" aria-hidden="true" />
+                        <button type="button" role="tab" aria-selected={transportDirection === "return"} className={transportDirection === "return" ? "active" : ""} onClick={() => setTransportDirection("return")}>
+                          <small>{options.pickupCityName ? `${destination.name} → ${options.pickupCityName}` : "Check-out · Return"}</small>
+                          <strong>{formatTripDate(returnDate)}</strong>
+                          <span>{options.selectedReturnTicket ? options.selectedReturnTicket.name : "Not selected"}</span>
+                        </button>
+                      </div>
+                      {transportDirection === "going" ? (
+                        <TicketSection
+                          key="going"
+                          tickets={options.tickets}
+                          currentTicketKey={options.currentTicketKey}
+                          onSelectTicket={options.selectOutboundTicket}
+                          tripDate={tripData.date}
+                          isReturn={false}
+                          bestMatchKey={options.initialPair?.outbound ? transportOptionKey(options.initialPair.outbound) : ""}
+                          pickupCityName={options.pickupCityName}
+                          destinationName={destination.name}
+                        />
+                      ) : (
+                        <TicketSection
+                          key="return"
+                          tickets={options.returnTickets}
+                          currentTicketKey={options.selectedReturnTicket ? transportOptionKey(options.selectedReturnTicket) : ""}
+                          onSelectTicket={options.setSelectedReturnKey}
+                          tripDate={returnDate}
+                          isReturn
+                          bestMatchKey={options.initialPair?.returnLeg ? transportOptionKey(options.initialPair.returnLeg) : ""}
+                          pickupCityName={options.pickupCityName}
+                          destinationName={destination.name}
+                        />
+                      )}
+                    </>
+                  )}
+                </section>
+              )}
+
+              {activeTab === "activities" && (
+                <ActivityOptionsSection
+                  destination={destination}
+                  tripData={tripData}
+                  rules={options.rules}
+                  scheduleContext={options.scheduleContext}
+                  budgetCap={budgetCap}
+                  currentTotal={options.total}
+                  onChange={options.updateActivities}
+                  onRaiseBudget={options.raiseBudget}
+                  bestMatchActivityKeys={options.bestMatchActivityKeys || []}
+                />
+              )}
+            </div>
+
+          </div>
+        )}
+      </div>
+
+      {/* Keep the live total and next step reachable at every viewport size. */}
+      {!noOptions && (
+        <div className="to-mobilebar">
+          <div>
+            <small>Trip total</small>
+            <strong>{Number.isFinite(options.total) ? formatCurrency(options.total) : "Unavailable"}</strong>
+            {Number.isFinite(options.total) && options.total > budgetCap && <span className="to-over-budget-note">Over your budget</span>}
+          </div>
+          <button type="button" disabled={!options.canContinue || options.saving} title={!options.canContinue ? continueDisabledReason : undefined} onClick={startReview}>
+            {options.saving ? "Saving..." : "Continue to review"} <FiArrowRight aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {pickupModalOpen && <PickupDetailsModal pickup={options.pickup} pickupCityName={options.pickupCityName}
+        pickupErrors={options.pickupTouched ? options.pickupErrors : {}} tickets={[options.selectedTicket, options.selectedReturnTicket].filter((ticket) => ticket?.pickupType === "point")}
+        onChange={options.updatePickup} onClose={closePickupModal} onContinue={savePickupAndContinue} saving={options.saving} />}
+    </main>
+  );
+};
+
+export default TripOptions;
+
+// The names of the chosen places and activities, for the "Activities" summary card.
+function activityLabels(destination, keys = []) {
+  const places = destination?.planner?.places || [];
+  return resolvePlaceActivityKeys(destination, keys).map((key) => {
+    const separator = key.indexOf(":");
+    const placeId = separator < 0 ? key : key.slice(0, separator);
+    const place = places.find((item) => String(item.id || item.name || "") === placeId);
+    if (!place) return "";
+    const activity = separator < 0 ? null : (place.activities || []).find((item) => `${placeId}:${item.id}` === key);
+    return activity?.name || place.name;
+  }).filter(Boolean);
+}
+
+/* ---------------------------------------------------------
+   STAYS
+--------------------------------------------------------- */
+
+// One hotel listing. The selected hotel opens its room and meal choices right underneath.
+function HotelOptionCard({ hotel, selected, onSelect, bestMatch = false, recommended = false, overBudget = 0, estimate, children }) {
+  const photos = hotelImages(hotel);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const image = photos[photoIndex] || FALLBACK_HOTEL_IMAGE;
+  const stars = hotelStars(hotel);
+  const rooms = getHotelRoomTypes(hotel).filter((room) => room.available !== false);
+  const cheapestRoom = rooms.length ? Math.min(...rooms.map((room) => Number(room.pricePerRoomPerNight) || 0)) : 0;
+  const inclusions = Array.isArray(hotel.inclusions) ? hotel.inclusions : [];
+  const rating = Number(hotel.rating) > 0 ? Number(hotel.rating).toFixed(1) : "";
+
+  return (
+    <article className={`to-hotel${selected ? " is-selected" : ""}${overBudget > 0 ? " is-over" : ""}`}>
+      <div className="to-hotel-main">
+        <div className="to-hotel-media">
+          <img
+            src={image}
+            alt={hotel.name}
+            loading="lazy"
+            onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }}
+          />
+          {bestMatch && <span className="to-ribbon"><FiStar aria-hidden="true" /> Best match</span>}
+          {recommended && <span className="to-ribbon is-recommended"><FiStar aria-hidden="true" /> In recommended package</span>}
+          <span className="to-hotel-type">{hotel.type || "Hotel"}</span>
+          {photos.length > 1 && (
+            <div className="to-thumbs" aria-label={`${hotel.name} photos`}>
+              {photos.slice(0, 5).map((src, index) => (
+                <button
+                  type="button"
+                  key={src}
+                  className={index === photoIndex ? "active" : ""}
+                  aria-label={`Show photo ${index + 1}`}
+                  aria-pressed={index === photoIndex}
+                  onClick={() => setPhotoIndex(index)}
+                >
+                  <img src={src} alt="" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="to-hotel-body">
+          <div className="to-hotel-top">
+            <div>
+              <span className="to-stars" aria-label={`${stars} stars`}>{"★".repeat(stars)}<small>{stars}-star</small></span>
+              <h3>{hotel.name}</h3>
+            </div>
+            {rating && (
+              <div className="to-score" aria-label={`Guest rating ${rating}`}>
+                <b>{rating}</b>
+                <span>{ratingWord(rating)}</span>
+              </div>
+            )}
+          </div>
+
+          <p className="to-hotel-rooms">
+            {rooms.length
+              ? <>{rooms.length} room type{rooms.length === 1 ? "" : "s"} · from <strong>{formatCurrency(cheapestRoom)}</strong> / room / night</>
+              : "Standard 2-person room"}
+          </p>
+
+          <ul className="to-chips">
+            <li><FiCoffee aria-hidden="true" />{hotel.mealPlan || "Room only"}</li>
+            {inclusions.slice(0, 4).map((item) => <li key={item}><FiCheck aria-hidden="true" />{item}</li>)}
+            {inclusions.length > 4 && <li className="is-more">+{inclusions.length - 4} more</li>}
+          </ul>
+
+          <div className="to-hotel-foot">
+            <div className="to-price">
+              <small>Trip total with this stay</small>
+              <strong>{Number.isFinite(estimate) ? formatCurrency(estimate) : "—"}</strong>
+              {overBudget > 0 && <span className="to-over"><FiAlertCircle aria-hidden="true" /> +{formatCurrency(overBudget)} over budget</span>}
+            </div>
+            <button
+              type="button"
+              className="to-select"
+              aria-pressed={selected}
+              disabled={overBudget > 0 && !selected}
+              onClick={onSelect}
+            >
+              {selected ? <><FiCheck aria-hidden="true" /> Selected</> : "Select stay"}
+            </button>
+          </div>
+        </div>
+      </div>
+      {selected && children}
+    </article>
+  );
+}
+
+function StaySection({
+  starsAvailable, starFilter, onStarFilter, visibleHotels, currentHotelId, onSelectHotel, bestMatchHotelId, recommendedHotelId,
+  stayTypeFilter, onStayTypeFilter, mealFilter, onMealFilter, mealOptions = [], amenityFilter, onAmenityFilter, amenityOptions,
+  minimumRating, onMinimumRating, staySort, onStaySort, stayPriceFilter, onStayPriceFilter, hotelEstimate, budgetCap,
+  totalHotels, renderDetails,
+}) {
+  return (
+    <section className="to-panel">
+      <div className="to-panel-head">
+        <div>
+          <span>STAY</span>
+          <h2>Choose your stay</h2>
+        </div>
+        <p>{visibleHotels.length} of {totalHotels} stays</p>
+      </div>
+
+      <div className="to-filterbar">
+        <div className="to-chiprow" role="group" aria-label="Hotel star rating">
+          <button type="button" aria-pressed={starFilter === 0} className={starFilter === 0 ? "active" : ""} onClick={() => onStarFilter(0)}>All stars</button>
+          {starsAvailable.map((stars) => (
+            <button type="button" key={stars} aria-pressed={starFilter === stars} className={starFilter === stars ? "active" : ""} onClick={() => onStarFilter(stars)}>
+              {stars} ★
+            </button>
+          ))}
+        </div>
+        <div className="to-chiprow" role="group" aria-label="Stay type">
+          {["All", "Hotel", "Villa", "Resort", "Hostel"].map((type) => (
+            <button type="button" key={type} aria-pressed={stayTypeFilter === type} className={stayTypeFilter === type ? "active" : ""} onClick={() => onStayTypeFilter(type)}>{type}</button>
+          ))}
+        </div>
+        <label className="to-sort">
+          <span>Sort</span>
+          <select value={staySort} onChange={(event) => onStaySort(event.target.value)}>
+            <option value="best">Best match</option>
+            <option value="cheapest">Cheapest</option>
+            <option value="rating">Rating</option>
+          </select>
+        </label>
+        <details className="to-more-filters">
+          <summary><FiSliders aria-hidden="true" /> More filters</summary>
+          <div className="to-more-grid">
+            <label>Meal plan<select value={mealFilter} onChange={(event) => onMealFilter(event.target.value)}><option>All</option>{mealOptions.map((meal) => <option key={meal}>{meal}</option>)}</select></label>
+            <label>Amenity<select value={amenityFilter} onChange={(event) => onAmenityFilter(event.target.value)}><option>All</option>{amenityOptions.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label>Guest rating<select value={minimumRating} onChange={(event) => onMinimumRating(Number(event.target.value))}><option value="0">Any rating</option>{[3, 4, 4.5].map((rating) => <option key={rating} value={rating}>{rating}+ stars</option>)}</select></label>
+            <label>Price<select value={stayPriceFilter} onChange={(event) => onStayPriceFilter(event.target.value)}><option value="all">Any price</option><option value="10000">Up to ₹10,000 total</option><option value="25000">Up to ₹25,000 total</option><option value="50000">Up to ₹50,000 total</option></select></label>
+          </div>
+        </details>
+      </div>
+
+      <div className="to-list to-stays-list">
+        {visibleHotels.map((hotel) => (
+          <HotelOptionCard
+            key={hotel.id}
+            hotel={hotel}
+            selected={String(hotel.id) === String(currentHotelId)}
+            bestMatch={String(hotel.id) === String(bestMatchHotelId)}
+            recommended={Boolean(recommendedHotelId) && String(hotel.id) === String(recommendedHotelId)}
+            overBudget={Math.max(0, hotelEstimate(hotel) - budgetCap)}
+            estimate={hotelEstimate(hotel)}
+            onSelect={() => onSelectHotel(hotel.id)}
+          />
+        ))}
+        {visibleHotels.length === 0 && (
+          <p className="to-nothing"><FiSearch aria-hidden="true" /> No stays match these filters. Try clearing one.</p>
+        )}
+      </div>
+      {currentHotelId && <div className="to-selected-custom">{renderDetails()}</div>}
+    </section>
+  );
+}
+
+// The room, number of rooms and meals for the selected hotel (shown inside its card).
+function StaySelectionDetails({ hotel, dayTrip = false, rooms, selectedRoom, roomCount, minimumRooms, foodSelections, onSelectRoom, onRoomsChange, onFoodChange, rules }) {
+  if (!hotel) return null;
+  const menu = hotelMealMenu(hotel, rules);
+  const mealPlan = mealPlanOf(hotel);
+  const mealsCovered = mealsCoveredOf(hotel);
+  const veg = menu.find((item) => item.diet === "veg");
+  const nonVeg = menu.find((item) => item.diet === "nonveg");
+  const nonVegDifference = nonVeg && veg
+    ? Math.round(Number(nonVeg.pricePerPersonPerDay) || 0) - Math.round(Number(veg.pricePerPersonPerDay) || 0)
+    : 0;
+  const setRooms = (value) => onRoomsChange(Math.max(minimumRooms, Math.min(50, Number(value) || minimumRooms)));
+
+  return (
+    <div className="to-custom">
+      <h4>{dayTrip ? "Day trip, no overnight stay" : "Your room and meal choices"}</h4>
+
+      <div className="to-custom-grid">
+        <fieldset className="to-rooms" disabled={dayTrip}>
+          <legend>Room type</legend>
+          {rooms.map((room) => (
+            <label key={room.id} className={`to-room${selectedRoom?.id === room.id ? " is-on" : ""}${room.available === false ? " is-off" : ""}`}>
+              <input
+                type="radio"
+                name={`room-${hotel.id}`}
+                checked={selectedRoom?.id === room.id}
+                disabled={room.available === false}
+                onChange={() => onSelectRoom(room.id)}
+              />
+              <span className="to-room-text">
+                <b>{room.label}</b>
+                <small><FiUsers aria-hidden="true" /> Up to {room.capacity} guests{room.available === false ? " · unavailable" : ""}</small>
+              </span>
+              <span className="to-room-price">{formatCurrency(room.pricePerRoomPerNight)}<small>/ room / night</small></span>
+            </label>
+          ))}
+        </fieldset>
+
+        <div className="to-stepper-box">
+          <span className="to-legend">{dayTrip ? "Rooms" : "Number of rooms"}</span>
+          <div className="to-stepper">
+            <button type="button" aria-label="Fewer rooms" disabled={dayTrip || roomCount <= minimumRooms} onClick={() => setRooms(roomCount - 1)}><FiMinus aria-hidden="true" /></button>
+            <output aria-live="polite">{roomCount}</output>
+            <button type="button" aria-label="More rooms" disabled={dayTrip || roomCount >= 50} onClick={() => setRooms(roomCount + 1)}><FiPlus aria-hidden="true" /></button>
+          </div>
+          {!dayTrip && <small>Your group needs at least {minimumRooms} room{minimumRooms === 1 ? "" : "s"}.</small>}
+        </div>
+      </div>
+
+      <p className="to-mealplan">
+        <FiCoffee aria-hidden="true" /> Meal plan: <strong>{mealPlan}</strong>
+        {mealsCovered && mealsCovered.toLowerCase() !== mealPlan.toLowerCase() && <span> · {mealsCovered}</span>}
+        <span>{hotel.inclusions?.length ? ` · Includes ${hotel.inclusions.join(", ")}` : ""}</span>
+      </p>
+
+      {menu.length > 0 && (
+        <div className="to-diet">
+          <span className="to-legend">Meal preference <em>· prices are per person per day</em></span>
+          <div className="to-diet-toggle" role="radiogroup" aria-label="Meal preference">
+            {menu.map((item) => {
+              const chosen = foodSelections.includes(item.id);
+              return (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={chosen}
+                  key={item.id}
+                  className={`to-diet-option${chosen ? " is-on" : ""}`}
+                  onClick={() => onFoodChange([item.id])}
+                >
+                  <span>{item.name}</span>
+                  <small>{formatCurrency(item.pricePerPersonPerDay)} / person / day</small>
+                </button>
+              );
+            })}
+          </div>
+          {nonVegDifference !== 0 && (
+            <small className="to-diet-note">
+              {nonVegDifference > 0
+                ? `Non-veg +${formatCurrency(nonVegDifference)}`
+                : `Non-veg −${formatCurrency(Math.abs(nonVegDifference))}`} / person / day
+            </small>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   TRANSPORT
+--------------------------------------------------------- */
+
+function TicketSection({
+  tickets, currentTicketKey, onSelectTicket, tripDate, isReturn = false, bestMatchKey = "",
+  pickupCityName = "", destinationName = "",
+}) {
+  const [modeFilter, setModeFilter] = useState("All");
+  const [timeFilter, setTimeFilter] = useState("All");
+  const [sort, setSort] = useState("price");
+  const modes = [...new Set(tickets.map((ticket) => ticket.mode).filter(Boolean))];
+  const getTime = (ticket, arrival = false) => {
+    const value = isReturn
+      ? arrival ? ticket.returnArriveTime || ticket.arriveTime : ticket.returnDepartTime || ticket.departTime
+      : arrival ? ticket.arriveTime : ticket.departTime;
+    const [hour = 0, minute = 0] = String(value || "").split(":").map(Number);
+    return hour * 60 + minute;
+  };
+  const getDuration = (ticket) => {
+    const depart = getTime(ticket);
+    const arrive = getTime(ticket, true) + (optionalNumber(isReturn ? ticket.returnArriveDayOffset : ticket.arriveDayOffset) ?? 0) * 1440;
+    return arrive > depart ? arrive - depart : Infinity;
+  };
+  const visibleTickets = tickets.filter((ticket) => {
+    if (modeFilter !== "All" && ticket.mode !== modeFilter) return false;
+    if (timeFilter === "All") return true;
+    if (!(isReturn ? ticket.returnDepartTime || ticket.departTime : ticket.departTime)) return true;
+    const hour = Math.floor(getTime(ticket) / 60);
+    return timeFilter === "Morning" ? hour >= 5 && hour < 12 : timeFilter === "Afternoon" ? hour >= 12 && hour < 17 : timeFilter === "Evening" ? hour >= 17 && hour < 21 : hour >= 21 || hour < 5;
+  }).sort((a, b) => sort === "duration" ? getDuration(a) - getDuration(b)
+    : sort === "time" ? getTime(a) - getTime(b)
+      : optionFare(a, isReturn) - optionFare(b, isReturn));
+
+  return (
+    <>
+      <div className="to-panel-head">
+        <div>
+          <span>TRANSPORT</span>
+          <h2>{isReturn ? "Pick your ride home" : "Pick how you get there"}</h2>
+        </div>
+        <p>{visibleTickets.length} option{visibleTickets.length === 1 ? "" : "s"}</p>
+      </div>
+
+      <div className="to-filterbar">
+        {modes.length > 1 && (
+          <div className="to-chiprow" role="group" aria-label="Transport mode">
+            {["All", ...modes].map((mode) => (
+              <button type="button" key={mode} aria-pressed={modeFilter === mode} className={modeFilter === mode ? "active" : ""} onClick={() => setModeFilter(mode)}>{mode}</button>
+            ))}
+          </div>
+        )}
+        <div className="to-chiprow" role="group" aria-label="Departure time">
+          {TIME_FILTERS.map(([time, Icon]) => (
+            <button type="button" key={time} aria-pressed={timeFilter === time} className={timeFilter === time ? "active" : ""} onClick={() => setTimeFilter(time)}>
+              {Icon && <Icon aria-hidden="true" />}{time === "All" ? "Any time" : time}
+            </button>
+          ))}
+        </div>
+        <label className="to-sort">
+          <span>Sort</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="price">Price</option>
+            <option value="duration">Duration</option>
+            <option value="time">Departure time</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="to-list to-transport-list">
+        {visibleTickets.map((ticket) => {
+          const key = transportOptionKey(ticket);
+          const selected = key === currentTicketKey;
+          const depart = isReturn ? ticket.returnDepartTime || ticket.departTime : ticket.departTime;
+          const arrive = isReturn ? ticket.returnArriveTime || ticket.arriveTime : ticket.arriveTime;
+          const dayOffset = optionalNumber(isReturn ? ticket.returnArriveDayOffset : ticket.arriveDayOffset) ?? 0;
+          const duration = getDuration(ticket);
+          const Icon = modeIcon(ticket.mode);
+          return (
+            <button
+              type="button"
+              key={key}
+              className={`to-ticket${selected ? " is-selected" : ""}`}
+              aria-pressed={selected}
+              onClick={() => onSelectTicket(key)}
+            >
+              <span className="to-ticket-main">
+                <span className="to-ticket-head">
+                  <span className="to-ticket-icon"><Icon aria-hidden="true" /></span>
+                  <span className="to-ticket-name">
+                    <strong>{ticket.name}</strong>
+                    <small>{ticket.className || "Standard"} · {ticket.mode}</small>
+                    {(ticket.pickupType === "door") && (
+                      <span className="to-ticket-badges">
+                        <span className="to-ticket-badge">Door pickup available</span>
+                        {optionalNumber(ticket.doorPickupFee) > 0 && (
+                          <span className="to-ticket-fee">+{formatCurrency(ticket.doorPickupFee)}</span>
+                        )}
+                      </span>
+                    )}
+                    {(isReturn ? ticket.returnReportPoint : ticket.reportPoint) && (
+                      <span className="to-ticket-place">Report at {isReturn ? ticket.returnReportPoint : ticket.reportPoint}</span>
+                    )}
+                  </span>
+                  {key === bestMatchKey && <span className="to-ribbon is-inline"><FiStar aria-hidden="true" /> Best match</span>}
+                </span>
+
+                {(depart || arrive) ? (
+                  <span className="to-ticket-route">
+                    <span className="to-stop"><b>{depart || "—"}</b><small>Depart</small></span>
+                    <span className="to-track" aria-hidden="true">
+                      <i />
+                      <em>{Number.isFinite(duration) ? `${Math.floor(duration / 60)}h ${duration % 60}m` : ""}</em>
+                      <i />
+                    </span>
+                    <span className="to-stop is-end"><b>{arrive || "—"}</b><small>{dayOffset > 0 ? `Arrive +${dayOffset}d` : "Arrive"}</small></span>
+                  </span>
+                ) : (
+                  <span className="to-ticket-date">{tripDate ? formatTripDate(tripDate) : "Date not set"}</span>
+                )}
+
+                {(depart || arrive) && (
+                  <small className="to-ticket-date">
+                    {tripDate ? formatTripDate(tripDate) : "Date not set"}
+                    {dayOffset > 0 ? ` · Arrives ${formatTripDate(datePlusDays(tripDate, dayOffset))}` : ""}
+                  </small>
+                )}
+              </span>
+
+              <span className="to-ticket-side">
+                <small>
+                  {!ticket.pickupId
+                    ? "Local transport, per traveller"
+                    : pickupCityName && destinationName
+                      ? (isReturn ? `${destinationName} → ${pickupCityName}, per traveller` : `${pickupCityName} → ${destinationName}, per traveller`)
+                      : "per traveller"}
+                </small>
+                <strong>{formatCurrency(optionFare(ticket, isReturn))}</strong>
+                <span className="to-ticket-cta">{selected ? <><FiCheck aria-hidden="true" /> Selected</> : "Select"}</span>
+              </span>
+            </button>
+          );
+        })}
+        {visibleTickets.length === 0 && (
+          <p className="to-nothing"><FiSearch aria-hidden="true" /> No transport matches these filters. Try another time or mode.</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function PickupDetailsCard({ pickup, pickupCityName, errors = {}, onChange }) {
+  return (
+    <div className="to-pickup-card">
+      <div className="to-pickup-head">
+        <div>
+          <strong>Pickup details</strong>
+          <small>Required for door pickup · City: {pickupCityName || "Selected city"}</small>
+        </div>
+      </div>
+      <div className="to-pickup-grid">
+        <label className="to-pickup-field to-pickup-full">
+          <span>Address line *</span>
+          <input
+            type="text"
+            value={pickup.address?.line || ""}
+            maxLength={200}
+            placeholder="House/flat no., building, street"
+            onChange={(event) => onChange({ address: { line: event.target.value } })}
+          />
+          {errors.line && <small className="to-pickup-err" role="alert">{errors.line}</small>}
+        </label>
+        <label className="to-pickup-field">
+          <span>Landmark / entrance (optional)</span>
+          <input
+            type="text"
+            value={pickup.address?.landmark || ""}
+            maxLength={100}
+            placeholder="Near metro gate, hotel lobby, etc."
+            onChange={(event) => onChange({ address: { landmark: event.target.value } })}
+          />
+          {errors.landmark && <small className="to-pickup-err" role="alert">{errors.landmark}</small>}
+        </label>
+        <label className="to-pickup-field">
+          <span>PIN code *</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={6}
+            value={pickup.address?.pincode || ""}
+            placeholder="6-digit PIN"
+            onChange={(event) => onChange({ address: { pincode: event.target.value.replace(/\D/g, "").slice(0, 6) } })}
+          />
+          {errors.pincode && <small className="to-pickup-err" role="alert">{errors.pincode}</small>}
+        </label>
+        <label className="to-pickup-field">
+          <span>Contact phone *</span>
+          <input
+            type="tel"
+            value={pickup.contactPhone || ""}
+            maxLength={20}
+            placeholder="+91 9876543210"
+            onChange={(event) => onChange({ contactPhone: event.target.value })}
+          />
+          {errors.contactPhone && <small className="to-pickup-err" role="alert">{errors.contactPhone}</small>}
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function PickupDetailsModal({ pickup, pickupCityName, pickupErrors, tickets, onChange, onClose, onContinue, saving }) {
+  const dialogRef = useRef(null);
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement;
+    document.body.style.overflow = "hidden";
+    const initialFocus = dialogRef.current?.querySelector(".to-pickup-field input, .to-pickup-field select") ||
+      dialogRef.current?.querySelector("button");
+    initialFocus?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const controls = [...dialogRef.current.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex='-1'])")];
+      if (!controls.length) return;
+      const first = controls[0]; const last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, [onClose]);
+  const pickupPoints = [...new Map(tickets.flatMap((ticket) => (ticket.pickupPoints || []).map((point) => [point.id, point]))).values()];
+  return (
+    <div className="to-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="to-pickup-modal" role="dialog" aria-modal="true" aria-labelledby="to-pickup-title" ref={dialogRef}>
+        <header><div><small>Transport pickup</small><h2 id="to-pickup-title">Pickup details</h2></div><button type="button" aria-label="Close pickup details" onClick={onClose}>×</button></header>
+        <p className="to-pickup-confirmed">Pickup city confirmed: <strong>{pickupCityName || "Selected city"}</strong></p>
+        {pickupPoints.length > 0 && <label className="to-pickup-field to-pickup-point"><span>Pickup point *</span>
+          <select value={pickup.pointId || ""} onChange={(event) => onChange({ pointId: event.target.value })}>
+            <option value="">Choose a pickup point</option>{pickupPoints.map((point) => <option key={point.id} value={point.id}>{point.name}</option>)}
+          </select>{pickupErrors.pointId && <small className="to-pickup-err" role="alert">{pickupErrors.pointId}</small>}
+        </label>}
+        {(tickets.some((ticket) => ticket.pickupType === "door") || pickupPoints.length === 0) && <PickupDetailsCard pickup={pickup} pickupCityName={pickupCityName} errors={pickupErrors} onChange={onChange} />}
+        <footer><button type="button" className="to-modal-back" onClick={onClose}>Back to plan</button><button type="button" className="to-modal-save" disabled={saving} onClick={onContinue}>{saving ? "Saving…" : "Save & continue"} <FiArrowRight aria-hidden="true" /></button></footer>
+      </section>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   PLACES AND ACTIVITIES
+--------------------------------------------------------- */
+
+function ActivityOptionsSection({ destination, tripData, rules, budgetCap, currentTotal, onChange, onRaiseBudget, bestMatchActivityKeys = [], scheduleContext }) {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("All");
+  const places = destination?.planner?.places || [];
+  const activities = resolvePlaceActivityKeys(destination, tripData?.activities || []);
+  const categories = ["All", ...(destination?.planner?.interests || []).map((interest) => interest.name)];
+  const partyUnits = getPartyUnits(tripData || {}, rules)?.totalUnits || 0;
+  const activityOverBudget = (place, activity) => Number.isFinite(currentTotal) ? Math.max(0,
+    currentTotal + (Number(activity?.costPerPerson ?? place.entryCostPerPerson) || 0) * partyUnits - budgetCap) : 0;
+  // The slot the traveller picked on the form, exactly like the review page.
+  const timeOfDay = rules.timeSlots?.find((slot) => slot.enabled && slot.id === tripData?.timeOfDay)?.id ||
+    rules.timeSlots?.find((slot) => slot.enabled)?.id || "";
+  const selectedPlaces = (keys) => places.filter((place) => {
+    const key = String(place.id || place.name || "");
+    return keys.includes(key) || (place.activities || []).some((item) => keys.includes(`${key}:${item.id}`));
+  });
+  const canSchedule = (keys) => {
+    const selected = selectedPlaces(keys);
+    const interests = [...new Set(selected.map((place) => place.interest).filter(Boolean))];
+    const result = generateTripSchedule(destination, Number(tripData?.days) || 1, interests, rules, timeOfDay, keys,
+      scheduleContext || tripScheduleContext({ tripData }));
+    const unscheduled = new Set((result.unscheduled || []).map((place) => String(place.id || place.name || "")));
+    return selected.every((place) => !unscheduled.has(String(place.id || place.name || "")));
+  };
+  const hasBudgetLocked = places.some((place) => (place.activities?.length ? place.activities : [null]).some((activity) => {
+    const placeId = String(place.id || place.name || "");
+    const key = activity ? `${placeId}:${activity.id}` : placeId;
+    if (activities.includes(key) || activities.includes(placeId)) return false;
+    const proposed = [...activities, key];
+    if (!canSchedule(proposed)) return false;
+    return activityOverBudget(place, activity) > 0;
+  }));
+  const toggle = (key) => {
+    const next = activities.includes(key) ? activities.filter((item) => item !== key) : [...activities, key];
+    if (activities.includes(key) || canSchedule(next)) onChange(next);
+  };
+  const visiblePlaces = places.filter((place) => (!place.activities?.length ? filter === "All" || place.interest === filter : place.activities.some((activity) => filter === "All" || activity.interest === filter)) &&
+    `${place.name} ${place.description || ""} ${(place.activities || []).map((activity) => `${activity.name} ${activity.description || ""}`).join(" ")}`.toLowerCase().includes(search.trim().toLowerCase()));
+
+  return (
+    <section className="to-panel">
+      <div className="to-panel-head">
+        <div>
+          <span>PLACES & ACTIVITIES</span>
+          <h2>Choose what to do</h2>
+        </div>
+        <p>{activities.length} selected</p>
+      </div>
+
+      <div className="to-filterbar">
+        <label className="to-search">
+          <FiSearch aria-hidden="true" />
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search places or activities" aria-label="Search places or activities" />
+        </label>
+        <div className="to-chiprow" role="group" aria-label="Interest">
+          {categories.map((category) => (
+            <button type="button" key={category} aria-pressed={filter === category} className={filter === category ? "active" : ""} onClick={() => setFilter(category)}>{category}</button>
+          ))}
+        </div>
+      </div>
+
+      {hasBudgetLocked && (
+        <div className="to-upsell">
+          <span><FiTag aria-hidden="true" /></span>
+          <div>
+            <strong>Raise your budget to unlock more experiences</strong>
+            <small>Some activities are just over your current budget.</small>
+          </div>
+          <button type="button" onClick={onRaiseBudget}>Raise budget</button>
+        </div>
+      )}
+
+      <div className="to-places">
+        {visiblePlaces.map((place) => {
+          const placeId = String(place.id || place.name || "");
+          const rows = place.activities?.length ? place.activities.filter((activity) => filter === "All" || activity.interest === filter) : [null];
+          const pickedHere = rows.filter((activity) => activities.includes(activity ? `${placeId}:${activity.id}` : placeId)).length;
+          return (
+            <article key={placeId} className={`to-place${pickedHere ? " has-picks" : ""}`}>
+              <div className="to-place-media">
+                {place.image
+                  ? <img src={place.image} alt={place.name} loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  : <span aria-hidden="true"><FiMapPin /></span>}
+                {place.interest && <em>{place.interest}</em>}
+                {pickedHere > 0 && <b><FiCheck aria-hidden="true" /> {pickedHere} added</b>}
+              </div>
+              <div className="to-place-body">
+                <h3>{place.name}</h3>
+                {place.description && <p>{place.description}</p>}
+                {Number(place.durationHours) > 0 && <small className="to-place-time"><FiClock aria-hidden="true" /> About {place.durationHours} hour{Number(place.durationHours) === 1 ? "" : "s"}</small>}
+
+                <div className="to-acts">
+                  {rows.map((activity) => {
+                    const key = activity ? `${placeId}:${activity.id}` : placeId;
+                    const checked = activities.includes(key);
+                    const scheduleFits = checked || canSchedule([...activities, key]);
+                    const overBy = activityOverBudget(place, activity);
+                    const budgetLocked = !checked && scheduleFits && overBy > 0;
+                    const locked = !checked && (!scheduleFits || budgetLocked);
+                    const cost = Number(activity?.costPerPerson || place.entryCostPerPerson || 0);
+                    return (
+                      <div className={`to-act${checked ? " is-on" : ""}${locked ? " is-locked" : ""}`} key={key}>
+                        <label>
+                          <input type="checkbox" checked={checked} disabled={locked} onChange={() => toggle(key)} />
+                          <span className="to-act-check" aria-hidden="true"><FiCheck /></span>
+                          <span className="to-act-name">
+                            {activity?.name || `Visit ${place.name}`}
+                            {bestMatchActivityKeys.includes(key) && <em>Best match</em>}
+                          </span>
+                          <span className="to-act-price">{cost > 0 ? <>{formatCurrency(cost)}<small> / person</small></> : "Free"}</span>
+                        </label>
+                        {locked && (
+                          <p className="to-act-lock">
+                            <FiLock aria-hidden="true" />
+                            {budgetLocked ? `+${formatCurrency(overBy)} over your budget` : "Does not fit this schedule"}
+                            {budgetLocked && <button type="button" onClick={onRaiseBudget}>Raise budget to unlock</button>}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+        {visiblePlaces.length === 0 && (
+          <p className="to-nothing"><FiSearch aria-hidden="true" /> {places.length ? "No places match your search." : "No places have been added for this destination yet."}</p>
+        )}
+      </div>
+    </section>
+  );
+}
+

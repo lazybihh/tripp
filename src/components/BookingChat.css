@@ -1,0 +1,134 @@
+/* BookingChat: Styles for components/BookingChat.css. */
+.booking-chat {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #e0dfd8;
+    border-radius: 14px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.booking-chat-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    background: #f6f4ee;
+    border-bottom: 1px solid #e0dfd8;
+}
+
+.booking-chat-head small {
+    color: #7b8494;
+    font-size: 12px;
+}
+
+.booking-chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 280px;
+    overflow-y: auto;
+    padding: 14px;
+    background: #fbfaf7;
+}
+
+.booking-chat-row {
+    display: flex;
+}
+
+.booking-chat-row.mine {
+    justify-content: flex-end;
+}
+
+.booking-chat-bubble {
+    max-width: 78%;
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: #fff;
+    border: 1px solid #e6e3da;
+}
+
+.booking-chat-row.mine .booking-chat-bubble {
+    background: #2f3a2f;
+    border-color: #2f3a2f;
+    color: #fff;
+}
+
+.booking-chat-name {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    opacity: .7;
+}
+
+.booking-chat-bubble p {
+    margin: 2px 0 4px;
+    font-size: 14px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.booking-chat-bubble small {
+    font-size: 10px;
+    opacity: .6;
+}
+
+.booking-chat-note {
+    margin: auto;
+    color: #7b8494;
+    font-size: 13px;
+    text-align: center;
+}
+
+.booking-chat-error {
+    margin: 0;
+    padding: 8px 14px;
+    color: #c0392b;
+    font-size: 13px;
+}
+
+.booking-chat-form {
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+    border-top: 1px solid #e0dfd8;
+}
+
+.booking-chat-form textarea {
+    flex: 1;
+    resize: none;
+    padding: 8px 10px;
+    border: 1px solid #d9d6cc;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 14px;
+}
+
+.booking-chat-form button {
+    padding: 0 18px;
+    border: 0;
+    border-radius: 10px;
+    background: #b79a68;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.booking-chat-form button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.chat-badge {
+    display: inline-block;
+    min-width: 18px;
+    padding: 1px 6px;
+    margin-left: 6px;
+    border-radius: 999px;
+    background: #d64545;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+}
