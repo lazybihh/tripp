@@ -2,7 +2,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { FiCalendar, FiCreditCard, FiHeart, FiHome, FiLifeBuoy, FiLogOut, FiUser } from "react-icons/fi";
 import { useAuth } from "../context/AuthContext";
-import "../pages/Account.css";
+import "../pages/account/Account.css";
 import "../pages/account/AccountPages.css";
 import "./AccountLayout.css";
 

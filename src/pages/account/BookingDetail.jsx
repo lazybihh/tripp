@@ -10,7 +10,7 @@ import { accountService, bookingActions } from "../../services/accountService";
 import { PROGRESS_STEPS, canCancel, formatRupees, statusInfo } from "../../services/bookingStatus";
 import { describePartyText, formatTripDate } from "../../services/format";
 import { useApiData } from "../../hooks/useApiData";
-import "../Account.css";
+import "./Account.css";
 import "./AccountPages.css";
 
 const stamp = (value) => (value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "");
