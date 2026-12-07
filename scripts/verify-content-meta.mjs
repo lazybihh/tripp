@@ -24,10 +24,6 @@ const PAGES = [
   ["about", "aboutMeta"],
   ["faqs", "faqsMeta"],
   ["guides", "guidesMeta"],
-  ["login", "loginMeta"],
-  ["signup", "signupMeta"],
-  ["navbar", "navbarMeta"],
-  ["footer", "footerMeta"],
   ["wishlist", "wishlistMeta"],
   ["contact", "contactMeta"],
 ];
@@ -46,17 +42,29 @@ for (const [page, file] of PAGES) {
   }
 }
 
-// 2. Merging the page files reproduces the original default export: same keys, same order, same values.
+// 2. Merging the page files reproduces the original default export for every page an editor uses:
+// same keys, same order, same values. login/signup/navbar/footer have no editor page.
+const DROPPED_PAGES = ["login", "signup", "navbar", "footer"];
+const EXPECTED_TOTAL = 391;
 const merged = (await import(pathToFileURL(path.join(root, "src/pages/admin/content/index.js")).href)).default;
 const oldKeys = Object.keys(oldMeta);
+const expectedKeys = oldKeys.filter((key) => !DROPPED_PAGES.includes(oldMeta[key].page));
 const newKeys = Object.keys(merged);
-check(JSON.stringify(oldKeys) === JSON.stringify(newKeys), "merged keys or their order differ from the original");
-for (const key of oldKeys) {
+check(JSON.stringify(expectedKeys) === JSON.stringify(newKeys), "merged keys or their order differ from the original (after dropping pages with no editor)");
+for (const key of expectedKeys) {
   check(JSON.stringify(merged[key]) === JSON.stringify(oldMeta[key]), `merged "${key}" differs from the original`);
 }
-check(Object.keys(merged).length === oldKeys.length, `merged has ${Object.keys(merged).length} keys, original has ${oldKeys.length}`);
+check(newKeys.length === EXPECTED_TOTAL, `merged has ${newKeys.length} keys, expected ${EXPECTED_TOTAL}`);
+check(newKeys.every((key) => !DROPPED_PAGES.includes(merged[key].page)), "a page with no editor still has editor entries");
 
-// 3. contentPages now lives in AdminLayout and still lists the same pages.
+// 3. Dropping the editor metadata must not touch the content itself: every removed key is still
+// a default in sharedDefaults.js.
+const sharedDefaults = (await import(pathToFileURL(path.join(root, "src/services/sharedDefaults.js")).href)).default;
+for (const key of oldKeys.filter((key) => DROPPED_PAGES.includes(oldMeta[key].page))) {
+  check(key in sharedDefaults, `"${key}" has no editor entry but is also missing from sharedDefaults.js`);
+}
+
+// 4. contentPages now lives in AdminLayout and still lists the same pages.
 const layout = read("src/pages/admin/AdminLayout.jsx");
 const pagesMatch = layout.match(/export const contentPages = (\[[\s\S]*?\n\]);/);
 check(Boolean(pagesMatch), "AdminLayout.jsx does not export contentPages");
@@ -65,7 +73,7 @@ if (pagesMatch) {
   check(JSON.stringify(pages) === JSON.stringify(oldModule.contentPages), "contentPages differ from the original");
 }
 
-// 4. Each list limit is exported by the component that enforces it, with the original number.
+// 5. Each list limit is exported by the component that enforces it, with the original number.
 const LIMITS = [
   ["src/components/TravelMood.jsx", "MOOD_LIMIT", "home.mood.moods"],
   ["src/components/PopularDestinations.jsx", "POPULAR_DESTINATIONS_LIMIT", "home.popular.destinations"],
@@ -89,4 +97,5 @@ if (failures.length) {
 }
 
 console.log(`Content meta verification passed: ${newKeys.length} fields across ${PAGES.length} files, identical to the original and in the same order.`);
+console.log(`Dropped with no admin editor: ${oldKeys.length - expectedKeys.length} fields (${DROPPED_PAGES.join(", ")}); all still present in sharedDefaults.js.`);
 console.log("Per page: " + PAGES.map(([page]) => `${page} ${counts[page]}`).join(", "));
