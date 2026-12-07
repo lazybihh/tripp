@@ -351,8 +351,12 @@ let memberBooking;
   // production refuses weak secrets and fake providers
   const { spawnSync } = await import("node:child_process");
   const { fileURLToPath } = await import("node:url");
+  // Point dotenv at a file that does not exist so these probes see only the env passed here.
+  // Otherwise backend/.env supplies missing secrets and hides the validation being tested.
   const probe = (env) => spawnSync(process.execPath, ["--input-type=module", "-e", 'import("./config/env.js").then(()=>console.log("LOADED"))'], {
-    cwd: fileURLToPath(new URL("..", import.meta.url)), env: { PATH: process.env.PATH, MONGODB_URI: "x", ...env }, encoding: "utf8" });
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    env: { PATH: process.env.PATH, MONGODB_URI: "x", DOTENV_CONFIG_PATH: fileURLToPath(new URL("./no-dotenv-file", import.meta.url)), ...env },
+    encoding: "utf8" });
   const prodBase = { NODE_ENV: "production", SMS_PROVIDER: "msg91", MSG91_AUTH_KEY: "k", MSG91_OTP_TEMPLATE_ID: "t", PAYMENT_PROVIDER: "razorpay", RAZORPAY_KEY_ID: "a", RAZORPAY_KEY_SECRET: "b", EMAIL_PROVIDER: "smtp", SMTP_HOST: "h", SMTP_USER: "u", SMTP_PASS: "p", EMAIL_FROM: "a@b.co" };
   const strong1 = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8", strong2 = "z9y8x7w6v5u4t3s2r1q0p9o8n7m6l5k4j3i2";
   assert.match(probe({ ...prodBase, JWT_SECRET: "change-me", ADMIN_JWT_SECRET: strong2 }).stderr, /JWT_SECRET must be a random string/);
