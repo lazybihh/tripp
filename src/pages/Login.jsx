@@ -1,9 +1,10 @@
 // Login: customers sign in with their mobile number and a one-time code (OTP). No password.
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FiArrowRight } from "react-icons/fi";
+import { useLocation, useNavigate } from "react-router-dom";
+import { FiMap, FiShield, FiHeart } from "react-icons/fi";
 
 import "./Login.css";
 import sharedDefaults from "../services/sharedDefaults";
+import AuthShell from "../components/AuthShell";
 import OtpVerify from "../components/OtpVerify";
 import { useAuth } from "../context/AuthContext";
 
@@ -26,48 +27,33 @@ const Login = () => {
   };
 
   return (
-    <main className="login-page">
-      <div className="login-wrapper">
-        <section className="login-visual">
-          <div className="login-overlay"></div>
-          <div className="login-visual-content">
-            <span className="login-kicker">{t("login.page.text1")}</span>
-            <h1>
-              {t("login.page.text2")}
-              <br />
-              <em>{t("login.page.text3")}</em>
-            </h1>
-            <p>{t("login.page.text4")}</p>
-            <div className="login-quote">
-              <span>“</span>
-              <p>
-                {t("login.page.text5")}
-                <br />
-                {t("login.page.text6")}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="login-form-section">
-          <div className="login-form-box">
-            <div className="login-heading">
-              <span>WELCOME BACK</span>
-              <h2>Log in with your <em>mobile number</em></h2>
-              <p>We will text you a 6-digit code. No password needed.</p>
-            </div>
-
-            <OtpVerify purpose="login" sendLabel="Send OTP" verifyLabel="Verify and log in" onVerified={onVerified} />
-
-            <div className="login-divider"><span>New to us?</span></div>
-            <div className="login-signup">
-              <span>Booking without an account is fine too: you can continue as a guest at checkout.</span>
-              <Link to="/signup" state={location.state}>Create an account <FiArrowRight /></Link>
-            </div>
-          </div>
-        </section>
-      </div>
-    </main>
+    <AuthShell
+      className="login-page"
+      kicker={t("login.page.text1")}
+      title={t("login.page.text2")}
+      accent={t("login.page.text3")}
+      text={t("login.page.text4")}
+      points={[
+        [FiMap, "Pick up your trip plans where you left off"],
+        [FiHeart, "Your wishlist and bookings in one place"],
+        [FiShield, "Secure one-time code, no password to remember"],
+      ]}
+      heading={{
+        label: "Welcome back",
+        title: "Log in with your",
+        accent: "mobile number",
+        text: "We will text you a 6-digit code. No password needed.",
+      }}
+      footer={{
+        label: "New to us?",
+        linkText: "Create an account",
+        to: "/signup",
+        state: location.state,
+        note: "Prefer not to register? You can also continue as a guest at checkout.",
+      }}
+    >
+      <OtpVerify purpose="login" sendLabel="Send OTP" verifyLabel="Verify and log in" onVerified={onVerified} />
+    </AuthShell>
   );
 };
 

@@ -84,5 +84,59 @@ export const defaultAboutContent = {
   "about.page.text41": "go next?",
   "about.page.text42": "Your next unforgettable journey could be closer than you think.",
   "about.page.link3": "/create-trip",
-  "about.page.text43": "Start Planning"
+  "about.page.text43": "Start Planning",
+
+  // ---- Stats (numbers are editable; replace with your real figures) ----
+  "about.page.stat1": "50+",
+  "about.page.stat3": "100+",
+  "about.page.stat4": "4.9",
+
+  // ---- How it works ----
+  "about.page.sec8": true,
+  "about.page.proc_label": "HOW IT WORKS",
+  "about.page.proc_title1": "Planning, without the",
+  "about.page.proc_title2": "chaos.",
+  "about.page.proc_intro": "Three simple steps from “someday” to a trip you can actually book.",
+  "about.page.step1_title": "Tell us what you love",
+  "about.page.step1_text": "Pick a destination, your dates, budget and the kind of trip you want: slow, adventurous, family or romantic.",
+  "about.page.step2_title": "Get a plan that fits",
+  "about.page.step2_text": "We shape an itinerary with places to stay, things to see and travel options that match your pace.",
+  "about.page.step3_title": "Book and go",
+  "about.page.step3_text": "Adjust anything you like, confirm your booking and travel with everything in one place.",
+
+  // ---- Team members (a card is hidden when its name is empty) ----
+  "about.page.m1_img": "",
+  "about.page.m1_name": "Founder name",
+  "about.page.m1_role": "Founder & Head of Trips",
+  "about.page.m1_bio": "Replace this with one or two lines about who they are and why they love travel.",
+  "about.page.m2_img": "",
+  "about.page.m2_name": "Team member name",
+  "about.page.m2_role": "Destination Specialist",
+  "about.page.m2_bio": "Replace this with a short line about their expertise or favourite place.",
+  "about.page.m3_img": "",
+  "about.page.m3_name": "Team member name",
+  "about.page.m3_role": "Customer Support Lead",
+  "about.page.m3_bio": "Replace this with a short line about how they help travellers.",
+  "about.page.m4_img": "",
+  "about.page.m4_name": "",
+  "about.page.m4_role": "",
+  "about.page.m4_bio": "",
+
+  // ---- Traveller stories (hidden until you add real ones) ----
+  "about.page.sec9": false,
+  "about.page.story_label": "TRAVELLER STORIES",
+  "about.page.story_title": "What travellers say",
+  "about.page.q1_text": "",
+  "about.page.q1_name": "",
+  "about.page.q1_trip": "",
+  "about.page.q2_text": "",
+  "about.page.q2_name": "",
+  "about.page.q2_trip": "",
+  "about.page.q3_text": "",
+  "about.page.q3_name": "",
+  "about.page.q3_trip": "",
+
+  // ---- Closing call-to-action: second button ----
+  "about.page.cta2_text": "Talk to our team",
+  "about.page.cta2_link": "/contact"
 };

@@ -128,6 +128,9 @@ export default function AdminAboutContent() {
 function AboutPageEditor({ page, info }) {
   const [draft, setDraft] = useState({}); // unsaved edits  { key: value }
   const [query, setQuery] = useState("");
+  const [, setVersion] = useState(() => aboutService.getVersion());
+
+  useEffect(() => aboutService.subscribe(() => setVersion(aboutService.getVersion())), []);
   // group name -> true/false (the first group of the page starts open)
   const [open, setOpen] = useState(() => {
     const first = Object.values(contentMeta)

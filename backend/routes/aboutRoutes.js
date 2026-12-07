@@ -10,7 +10,7 @@
 import { Router } from "express";
 import { wrap } from "../middleware/errors.js";
 import { adminOnly } from "../middleware/adminAuth.js";
-import AboutContent from "../models/AboutContent.js";
+import AboutContent, { defaultAboutContent } from "../models/AboutContent.js";
 import { HttpError } from "../middleware/errors.js";
 
 
@@ -28,6 +28,37 @@ async function findPage() {
   if (!page) {
     throw new HttpError(503, "The About Us page content is missing from the database. Restart the backend to create the default content.");
   }
+
+  let changed = false;
+  const content = { ...(page.content || {}) };
+  const saved = { ...(page.saved || {}) };
+  const original = { ...(page.original || {}) };
+
+  for (const [key, value] of Object.entries(defaultAboutContent)) {
+    if (!(key in original)) {
+      original[key] = value;
+      changed = true;
+    }
+    if (!(key in saved)) {
+      saved[key] = value;
+      changed = true;
+    }
+    if (!(key in content)) {
+      content[key] = value;
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    page.content = content;
+    page.saved = saved;
+    page.original = original;
+    page.markModified("content");
+    page.markModified("saved");
+    page.markModified("original");
+    await page.save();
+  }
+
   return page;
 }
 

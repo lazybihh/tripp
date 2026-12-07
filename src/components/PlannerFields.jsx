@@ -209,12 +209,18 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
       (optionalNumber(second.pricePerPersonPerDay ?? second.pricePerNight) ?? Infinity)
     );
     const middleHotel = sortedHotels[Math.floor(sortedHotels.length / 2)];
-    const cheapestTransport = outboundChoices.reduce(
+    const intercityOutbound = outboundChoices.filter((option) => Boolean(option.pickupId));
+    const outboundPool = intercityOutbound.length ? intercityOutbound : outboundChoices;
+    const cheapestTransport = outboundPool.reduce(
       (cheapest, option) => !cheapest || (optionalNumber(option.price) ?? Infinity) < (optionalNumber(cheapest.price) ?? Infinity) ? option : cheapest,
       null
     );
     const sameReturn = cheapestTransport && returnChoices.find((option) => transportOptionKey(option) === transportOptionKey(cheapestTransport));
-    const cheapestReturn = sameReturn || returnChoices.reduce(
+    const matchingCityReturn = cheapestTransport?.pickupId
+      ? returnChoices.filter((option) => option.pickupId === cheapestTransport.pickupId)
+      : returnChoices;
+    const returnPool = matchingCityReturn.length ? matchingCityReturn : returnChoices;
+    const cheapestReturn = sameReturn || returnPool.reduce(
       (cheapest, option) => !cheapest || (optionalNumber(option.returnPrice) ?? optionalNumber(option.price) ?? 0) < (optionalNumber(cheapest.returnPrice) ?? optionalNumber(cheapest.price) ?? 0) ? option : cheapest,
       null
     );
@@ -230,6 +236,20 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
       timeOfDay: enabledTimeSlots[0]?.id || "",
     });
   };
+
+  const pickupCities = Array.isArray(rules?.pickupCities) && rules.pickupCities.length
+    ? rules.pickupCities
+    : DEFAULT_PLANNER_RULES.pickupCities;
+  const cityLabelFor = (option) => {
+    if (!option?.pickupId) return "Local at destination";
+    const city = pickupCities.find((item) => item.id === option.pickupId);
+    if (!city) return option.pickupId;
+    return city.state && city.state.toLowerCase() !== city.name.toLowerCase()
+      ? `${city.name}, ${city.state}`
+      : city.name;
+  };
+  const selectedOutboundOption = outboundChoices.find((option) => transportOptionKey(option) === recommendedPackage.transportOption) || null;
+  const selectedRouteOrigin = selectedOutboundOption?.pickupId ? cityLabelFor(selectedOutboundOption) : "";
 
   return (
     <div className="planner-fields-group planner-recommended-package">
@@ -253,6 +273,16 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
           </select>
         </label>
         <label>
+          Going date (optional)
+          <input
+            type="date"
+            value={recommendedPackage.date || ""}
+            min={getMinDate(rules)}
+            max={getMaxDate(rules)}
+            onChange={(event) => updatePackage({ date: event.target.value })}
+          />
+        </label>
+        <label>
           Hotel
           <select
             value={recommendedPackage.hotelId || ""}
@@ -269,7 +299,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
           </select>
         </label>
         <label>
-          Transport
+          Transport{selectedRouteOrigin ? ` (From ${selectedRouteOrigin})` : ""}
           <select
             value={recommendedPackage.transportOption || ""}
             onChange={(event) => updatePackage({ transportOption: event.target.value })}
@@ -282,7 +312,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
               const key = transportOptionKey(option);
               return (
                 <option key={key} value={key}>
-                  {option.mode} · {option.name}{option.className ? ` · ${option.className}` : ""} · {packagePrice(option.price)}
+                  {option.mode} · {option.name}{option.className ? ` · ${option.className}` : ""} · {cityLabelFor(option)} · {packagePrice(option.price)}
                 </option>
               );
             })}
@@ -294,7 +324,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
             <option value="">Same as going (when available)</option>
             {returnChoices.map((option) => {
               const key = transportOptionKey(option);
-              return <option key={key} value={key}>{option.mode} · {option.name}{option.className ? ` · ${option.className}` : ""} · {packagePrice(optionalNumber(option.returnPrice) ?? optionalNumber(option.price) ?? 0)}</option>;
+              return <option key={key} value={key}>{option.mode} · {option.name}{option.className ? ` · ${option.className}` : ""} · {cityLabelFor(option)} · {packagePrice(optionalNumber(option.returnPrice) ?? optionalNumber(option.price) ?? 0)}</option>;
             })}
           </select>
         </label>

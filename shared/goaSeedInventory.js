@@ -307,16 +307,125 @@ const goaStaySamples = {
 };
 
 const goaTransportSamples = {
-  "transport-scooter-local-bus-1": { departTime: "06:30", arriveTime: "10:30", returnDepartTime: "14:00", returnArriveTime: "18:00", classes: { "goa-bus-non-ac": 500, "goa-bus-ac-seater": 900, "goa-bus-ac-sleeper": 1400 } },
+  "transport-scooter-local-bus-1": { departTime: "06:30", arriveTime: "10:30", returnDepartTime: "14:00", returnArriveTime: "18:00", reportPoint: "Swargate Bus Stand, Pune", returnReportPoint: "Mapusa Bus Stand, Goa", classes: { "goa-bus-non-ac": 500, "goa-bus-ac-seater": 900, "goa-bus-ac-sleeper": 1400 } },
   "transport-rental-car-cab-2": { departTime: "07:00", arriveTime: "10:00", returnDepartTime: "15:00", returnArriveTime: "18:00", classes: { "goa-car-hatchback": 1800, "goa-car-sedan": 2600, "goa-car-suv": 3800 } },
   "transport-private-cab-3": { departTime: "07:00", arriveTime: "10:00", returnDepartTime: "15:00", returnArriveTime: "18:00", classes: { "goa-cab-standard": 3000, "goa-cab-comfort": 4200, "goa-cab-suv": 6000 } },
-  "transport-goa-flight": { departTime: "08:00", arriveTime: "10:00", returnDepartTime: "17:00", returnArriveTime: "19:00", classes: { "goa-flight-economy": 5500, "goa-flight-premium-economy": 9000, "goa-flight-business": 22000 } },
-  "transport-goa-flight-mumbai": { departTime: "07:15", arriveTime: "08:30", returnDepartTime: "19:30", returnArriveTime: "20:45", classes: { "goa-flight-bom-economy": 3800, "goa-flight-bom-business": 14500 } },
-  "transport-goa-flight-bengaluru": { departTime: "09:10", arriveTime: "10:25", returnDepartTime: "18:00", returnArriveTime: "19:15", classes: { "goa-flight-blr-economy": 3400 } },
-  "transport-goa-train": { departTime: "06:00", arriveTime: "14:00", returnDepartTime: "15:00", returnArriveTime: "23:00", classes: { "goa-train-sleeper": 700, "goa-train-3a": 1400, "goa-train-2a": 2100 } },
+  "transport-goa-flight": { departTime: "08:00", arriveTime: "10:00", returnDepartTime: "17:00", returnArriveTime: "19:00", reportPoint: "Terminal 3, IGI Airport, Delhi", returnReportPoint: "Dabolim Airport (GOI), Goa", classes: { "goa-flight-economy": 5500, "goa-flight-premium-economy": 9000, "goa-flight-business": 22000 } },
+  "transport-goa-flight-mumbai": { departTime: "07:15", arriveTime: "08:30", returnDepartTime: "19:30", returnArriveTime: "20:45", reportPoint: "Terminal 2, CSMI Airport, Mumbai", returnReportPoint: "Dabolim Airport (GOI), Goa", classes: { "goa-flight-bom-economy": 3800, "goa-flight-bom-business": 14500 } },
+  "transport-goa-flight-bengaluru": { departTime: "09:10", arriveTime: "10:25", returnDepartTime: "18:00", returnArriveTime: "19:15", reportPoint: "Terminal 1, Kempegowda Airport, Bengaluru", returnReportPoint: "Mopa Airport (GOX), Goa", classes: { "goa-flight-blr-economy": 3400 } },
+  "transport-goa-train": { departTime: "06:00", arriveTime: "14:00", returnDepartTime: "15:00", returnArriveTime: "23:00", reportPoint: "CSMT Railway Station, Platform 12, Mumbai", returnReportPoint: "Madgaon Junction (MAO), Goa", classes: { "goa-train-sleeper": 700, "goa-train-3a": 1400, "goa-train-2a": 2100 } },
   "transport-goa-bike": { departTime: "09:00", arriveTime: "09:30", returnDepartTime: "18:00", returnArriveTime: "18:30", classes: { "goa-bike-scooter": 600, "goa-bike-standard": 1000, "goa-bike-premium": 1800 } },
   "transport-goa-local": { departTime: "08:00", arriveTime: "09:00", returnDepartTime: "17:00", returnArriveTime: "18:00", classes: { "goa-local-bus": 150, "goa-local-auto": 350, "goa-local-ferry": 100 } },
+  "transport-goa-flight-delhi-aft": { departTime: "13:30", arriveTime: "15:50", returnDepartTime: "16:40", returnArriveTime: "19:00", reportPoint: "Terminal 3, IGI Airport, Delhi", returnReportPoint: "Dabolim Airport (GOI), Goa", classes: { "goa-flight-del-aft-eco": 5800 } },
+  "transport-goa-flight-delhi-eve": { departTime: "18:45", arriveTime: "21:05", returnDepartTime: "21:50", returnArriveTime: "00:10", reportPoint: "Terminal 3, IGI Airport, Delhi", returnReportPoint: "Mopa Airport (GOX), Goa", classes: { "goa-flight-del-eve-eco": 6200, "goa-flight-del-eve-prem": 9400 } },
+  "transport-goa-flight-mumbai-eve": { departTime: "19:15", arriveTime: "20:30", returnDepartTime: "21:15", returnArriveTime: "22:30", reportPoint: "Terminal 2, CSMI Airport, Mumbai", returnReportPoint: "Dabolim Airport (GOI), Goa", classes: { "goa-flight-bom-eve-eco": 4100 } },
+  "transport-goa-train-konkan-night": { departTime: "23:05", arriveTime: "10:45", returnDepartTime: "18:00", returnArriveTime: "05:50", reportPoint: "CSMT Railway Station, Platform 14, Mumbai", returnReportPoint: "Madgaon Junction (MAO), Goa", classes: { "goa-train-konkan-3a": 1550, "goa-train-konkan-2a": 2250 } },
 };
+
+const goaExtraScheduledTransport = [
+  {
+    id: "transport-goa-flight-delhi-aft",
+    mode: "Flight",
+    name: "Delhi to Goa Afternoon Flight",
+    price: 5800,
+    returnPrice: 5800,
+    priceType: "perPerson",
+    pickupId: "delhi",
+    pickupType: "none",
+    pickupPoints: [],
+    doorPickupFee: 0,
+    active: true,
+    departTime: "13:30",
+    arriveTime: "15:50",
+    arriveDayOffset: 0,
+    returnDepartTime: "16:40",
+    returnArriveTime: "19:00",
+    returnArriveDayOffset: 0,
+    reportPoint: "Terminal 3, IGI Airport, Delhi",
+    returnReportPoint: "Dabolim Airport (GOI), Goa",
+    daysOfWeek: [0, 1, 3, 5],
+    classes: [
+      { id: "goa-flight-del-aft-eco", name: "Economy", price: 5800, returnPrice: 5800, priceType: "perPerson" },
+    ],
+  },
+  {
+    id: "transport-goa-flight-delhi-eve",
+    mode: "Flight",
+    name: "Delhi to Goa Evening Flight",
+    price: 6200,
+    returnPrice: 6200,
+    priceType: "perPerson",
+    pickupId: "delhi",
+    pickupType: "none",
+    pickupPoints: [],
+    doorPickupFee: 0,
+    active: true,
+    departTime: "18:45",
+    arriveTime: "21:05",
+    arriveDayOffset: 0,
+    returnDepartTime: "21:50",
+    returnArriveTime: "00:10",
+    returnArriveDayOffset: 1,
+    reportPoint: "Terminal 3, IGI Airport, Delhi",
+    returnReportPoint: "Mopa Airport (GOX), Goa",
+    daysOfWeek: [2, 4, 6],
+    classes: [
+      { id: "goa-flight-del-eve-eco", name: "Economy", price: 6200, returnPrice: 6200, priceType: "perPerson" },
+      { id: "goa-flight-del-eve-prem", name: "Premium Economy", price: 9400, returnPrice: 9400, priceType: "perPerson" },
+    ],
+  },
+  {
+    id: "transport-goa-flight-mumbai-eve",
+    mode: "Flight",
+    name: "Mumbai to Goa Evening Flight",
+    price: 4100,
+    returnPrice: 4100,
+    priceType: "perPerson",
+    pickupId: "mumbai",
+    pickupType: "none",
+    pickupPoints: [],
+    doorPickupFee: 0,
+    active: true,
+    departTime: "19:15",
+    arriveTime: "20:30",
+    arriveDayOffset: 0,
+    returnDepartTime: "21:15",
+    returnArriveTime: "22:30",
+    returnArriveDayOffset: 0,
+    reportPoint: "Terminal 2, CSMI Airport, Mumbai",
+    returnReportPoint: "Dabolim Airport (GOI), Goa",
+    daysOfWeek: [2, 4, 6],
+    classes: [
+      { id: "goa-flight-bom-eve-eco", name: "Economy", price: 4100, returnPrice: 4100, priceType: "perPerson" },
+    ],
+  },
+  {
+    id: "transport-goa-train-konkan-night",
+    mode: "Train",
+    name: "Konkan Kanya Express",
+    price: 1550,
+    returnPrice: 1550,
+    priceType: "perPerson",
+    pickupId: "mumbai",
+    pickupType: "none",
+    pickupPoints: [],
+    doorPickupFee: 0,
+    active: true,
+    departTime: "23:05",
+    arriveTime: "10:45",
+    arriveDayOffset: 1,
+    returnDepartTime: "18:00",
+    returnArriveTime: "05:50",
+    returnArriveDayOffset: 1,
+    reportPoint: "CSMT Railway Station, Platform 14, Mumbai",
+    returnReportPoint: "Madgaon Junction (MAO), Goa",
+    daysOfWeek: [0, 1, 3, 5],
+    classes: [
+      { id: "goa-train-konkan-3a", name: "AC 3-Tier (3A)", price: 1550, returnPrice: 1550, priceType: "perPerson" },
+      { id: "goa-train-konkan-2a", name: "AC 2-Tier (2A)", price: 2250, returnPrice: 2250, priceType: "perPerson" },
+    ],
+  },
+];
 
 const samplePackage = {
   days: 2,
@@ -372,12 +481,18 @@ function addGoaPlannerSamples(planner) {
       returnDepartTime: sample.returnDepartTime,
       returnArriveTime: sample.returnArriveTime,
       returnArriveDayOffset: 0,
+      ...(sample.reportPoint ? { reportPoint: sample.reportPoint } : {}),
+      ...(sample.returnReportPoint ? { returnReportPoint: sample.returnReportPoint } : {}),
     });
     const classes = (item.classes || []).map((cls) => {
       const returnPrice = sample.classes[cls.id];
       return returnPrice === undefined || !isBlank(cls.returnPrice) ? cls : { ...cls, returnPrice };
     });
     return { ...next, returnPrice: isBlank(item.returnPrice) ? item.price : item.returnPrice, classes };
+  });
+  const existingTransportIds = new Set(transport.map((item) => item.id));
+  goaExtraScheduledTransport.forEach((extra) => {
+    if (!existingTransportIds.has(extra.id)) transport.push(extra);
   });
   const defaultActivities = ["Baga Beach", "Tito’s Lane", "Dona Paula Promenade"]
     .map((name) => (planner.places || []).find((place) => slug(place.name) === slug(name)))

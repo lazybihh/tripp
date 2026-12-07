@@ -193,7 +193,7 @@ export const DEFAULT_PLANNER_RULES = {
   foodPerPersonPerDay: 600,
   mealPrices: DEFAULT_MEAL_PRICES,
   minDaysAhead: 2,
-  maxAdvanceDays: 365,
+  maxAdvanceDays: 730,
   maxTravellers: 10,
   timeSlots: DEFAULT_TIME_SLOTS,
   transportBuffers: DEFAULT_TRANSPORT_BUFFERS,
@@ -682,10 +682,33 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
   const packageInterests = activities
     ? [...new Set(activityPlaces.map((place) => place.interest).filter(Boolean))]
     : Array.isArray(recommended.interests) ? [...recommended.interests] : [];
+  const pickupId = transport?.pickupId || returnTransport?.pickupId || "";
+  const pickupCity = settings.pickupCities.find((city) => city.id === pickupId) || null;
+  const pickup = pickupCity
+    ? { ownTransport: false, cityId: pickupCity.id, cityName: pickupCity.name }
+    : { ownTransport: true, cityId: "", cityName: "" };
+
+  const minDate = getMinDate(settings);
+  const maxDate = getMaxDate(settings);
+  const rawPackageDate = typeof recommended.date === "string" ? recommended.date.trim() : "";
+  const destKey = String(destination?.id || destination?.name || "trip");
+  const hash = [...destKey].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) % 997, 7);
+  const maxAdv = Math.max(settings.minDaysAhead, Number(settings.maxAdvanceDays) || 365);
+  const defaultOffsetDays = maxAdv >= 380
+    ? Math.min(maxAdv, 370 + (hash % 30))
+    : Math.max(settings.minDaysAhead, maxAdv - (hash % 15));
+  const futureDate = new Date();
+  futureDate.setHours(0, 0, 0, 0);
+  futureDate.setDate(futureDate.getDate() + defaultOffsetDays);
+  const fallbackPackageDate = localDateString(futureDate);
+  const packageDate = /^\d{4}-\d{2}-\d{2}$/.test(rawPackageDate) && rawPackageDate >= minDate && rawPackageDate <= maxDate
+    ? rawPackageDate
+    : fallbackPackageDate;
+
   const trip = {
     destinationId: destination?.id || "",
     destination: destination?.name || "",
-    date: getMinDate(settings),
+    date: packageDate,
     days,
     adults: 1,
     kids: 0,
@@ -694,6 +717,7 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
     travelType: "Solo",
     stay: hotel?.type || "",
     transport: transport?.mode || "Any",
+    pickup,
     interests: packageInterests,
     activities,
     timeOfDay,
@@ -1265,15 +1289,15 @@ export function validatePlannerData(planner = {}) {
   }
   if (planner.recommendedPackage !== undefined && planner.recommendedPackage !== null) {
     const recommended = planner.recommendedPackage;
-    const fields = ["days", "hotelId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
+    const fields = ["days", "date", "hotelId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
     if (!recommended || typeof recommended !== "object" || Array.isArray(recommended) ||
       Object.keys(recommended).some((key) => !fields.includes(key))) {
-      return "Recommended package must contain only days, hotel, transport, return transport, activities and time of day.";
+      return "Recommended package must contain only days, date, hotel, transport, return transport, activities and time of day.";
     }
     if (recommended.days !== undefined && !Number.isInteger(recommended.days)) {
       return "Recommended package days must be a whole number.";
     }
-    if (["hotelId", "transportOption", "returnTransportOption", "timeOfDay"].some((key) =>
+    if (["date", "hotelId", "transportOption", "returnTransportOption", "timeOfDay"].some((key) =>
       recommended[key] !== undefined && typeof recommended[key] !== "string"
     )) {
       return "Recommended package hotel, transport and time selections must be text.";

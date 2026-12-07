@@ -59,6 +59,7 @@ export function SearchSelect({
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const box = useRef(null);
+  const wasOpenOnMouseDown = useRef(false);
 
   const shownText = open ? query : selected ? selected.label : allowCustom ? value || "" : "";
   const q = query.trim().toLowerCase();
@@ -115,13 +116,19 @@ export function SearchSelect({
         className={`ss-input ${icon ? "ss-has-icon" : ""}`}
         placeholder={selected ? selected.label : placeholder}
         value={shownText}
+        onMouseDown={() => {
+          wasOpenOnMouseDown.current = open;
+        }}
         onFocus={() => { setOpen(true); setQuery(allowCustom && !selected ? value || "" : ""); setCursor(0); }}
         onClick={() => {
-          if (!open) {
+          if (wasOpenOnMouseDown.current) {
+            setOpen(false);
+          } else if (!open) {
             setOpen(true);
-            setQuery("");
+            setQuery(allowCustom && !selected ? value || "" : "");
             setCursor(0);
           }
+          wasOpenOnMouseDown.current = false;
         }}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -132,11 +139,29 @@ export function SearchSelect({
         onKeyDown={onKeyDown}
       />
       {allowClear && value && !disabled && (
-        <button type="button" className="ss-clear" aria-label="Clear" onClick={() => onChange("")}>✕</button>
+        <button
+          type="button"
+          className="ss-clear"
+          aria-label="Clear"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onChange("");
+          }}
+        >
+          ✕
+        </button>
       )}
       <span className="ss-arrow" aria-hidden="true">▾</span>
       {open && (
-        <ul className="ss-list" role="listbox">
+        <ul
+          className="ss-list"
+          role="listbox"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
           {filtered.length === 0 && <li className="ss-empty">{allowCustom ? "Press Enter to use your text" : emptyLabel}</li>}
           {filtered.map((option, index) => (
             <li
@@ -146,7 +171,15 @@ export function SearchSelect({
               aria-disabled={Boolean(option.disabled)}
               className={`ss-option ${index === cursor ? "ss-active" : ""} ${option.value === value ? "ss-selected" : ""} ${option.disabled ? "ss-disabled" : ""}`}
               onMouseEnter={() => { if (!option.disabled) setCursor(index); }}
-              onMouseDown={(event) => { event.preventDefault(); choose(option); }}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                choose(option);
+              }}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
             >
               {option.label}
             </li>

@@ -2,8 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
+  FiArrowRight,
   FiCalendar,
   FiCheck,
+  FiClock,
+  FiCoffee,
+  FiCompass,
   FiHeart,
   FiHome,
   FiMapPin,
@@ -12,13 +16,16 @@ import {
   FiTag,
   FiUser,
   FiUsers,
+  FiX,
 } from "react-icons/fi";
+import { FaBus, FaCar, FaPlane, FaShip, FaTrain } from "react-icons/fa";
 import { SearchSelect } from "../components/SharedUi";
 import { useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
 import { useAuth } from "../context/AuthContext";
 import { pickupCityStorage, tripDraftService } from "../services/tripService";
-import { createEmptyPickup } from "../services/createTripModel.js";
+import { createEmptyPickup, FALLBACK_HOTEL_IMAGE } from "../services/createTripModel.js";
+import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import {
   DEFAULT_PLANNER_RULES,
   checkTrip,
@@ -111,116 +118,518 @@ const defaultAdultCountForTravelType = (type) => {
   }
 };
 
-// Names of the package's activities (stored as place keys or place:activity keys).
-const packageActivityNames = (planner, keys = []) => {
-  const places = Array.isArray(planner?.places) ? planner.places : [];
-  return keys.map((key) => {
-    const [placeId, activityId = ""] = String(key).split(":");
-    const place = places.find((item) => String(item.id || item.name || "") === placeId);
-    if (!place) return "";
-    if (!activityId) return place.name || "";
-    const activity = (place.activities || []).find((item) => String(item.id) === activityId);
-    return activity?.name || place.name || "";
-  }).filter(Boolean);
+const modeIconElement = (mode = "") => {
+  const value = String(mode).toLowerCase();
+  const Icon = /flight|air|plane/.test(value) ? FaPlane
+    : /train|rail/.test(value) ? FaTrain
+    : /bus|coach/.test(value) ? FaBus
+    : /car|cab|taxi|rental|drive/.test(value) ? FaCar
+    : /ship|ferry|boat|cruise/.test(value) ? FaShip
+    : FiNavigation;
+  return <Icon aria-hidden="true" />;
 };
 
-// Read-only preview of the destination's recommended package. Nothing on the form changes
-// until the customer presses one of its buttons.
-function RecommendedPackageCard({ destination, estimate, rules, busy, onBook, onCustomise }) {
+const ratingWord = (rating) => {
+  const value = Number(rating);
+  if (value >= 4.5) return "Excellent";
+  if (value >= 4) return "Very good";
+  if (value >= 3.5) return "Good";
+  return "Rated";
+};
+
+const legDurationLabel = (depart, arrive, dayOffset = 0) => {
+  if (!depart || !arrive) return "";
+  const [dh = 0, dm = 0] = String(depart).split(":").map(Number);
+  const [ah = 0, am = 0] = String(arrive).split(":").map(Number);
+  const diff = ah * 60 + am + (optionalNumber(dayOffset) ?? 0) * 1440 - (dh * 60 + dm);
+  if (!Number.isFinite(diff) || diff <= 0) return "";
+  return `${Math.floor(diff / 60)}h ${diff % 60}m`;
+};
+
+const addDaysIso = (isoDate, offset) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate || "")) return "";
+  const d = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setDate(d.getDate() + Math.max(0, Number(offset) || 0));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const formatReadableDate = (isoDate) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate || "")) return "";
+  const d = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+};
+
+function buildPackageDetails(destination, estimate, rules) {
+  if (!destination || !estimate?.ok) return null;
   const { trip, breakdown, total } = estimate;
-  const planner = destination?.planner || {};
+  const planner = destination.planner || {};
   const hotels = Array.isArray(planner.hotels) ? planner.hotels : [];
   const hotel = hotels.find((item) => item.id === trip.hotel?.id) || null;
   const hotelRooms = hotel ? getHotelRoomTypes(hotel) : [];
   const room = hotelRooms.find((item) => item.id === trip.roomTypeId) || hotelRooms[0] || null;
+  const photos = hotel ? hotelImages(hotel) : [];
   const options = (Array.isArray(planner.transport) ? planner.transport : [])
     .filter((item) => item && item.active !== false)
     .flatMap(transportOptions);
   const outbound = options.find((option) => transportOptionKey(option) === trip.outbound?.transportOption) || null;
   const returnLeg = options.find((option) => transportOptionKey(option) === trip.return?.transportOption) || null;
-  const mealPlan = mealPlanOf(hotel);
-  const mealsCovered = mealsCoveredOf(hotel);
-  const menu = hotelMealMenu(hotel, rules);
-  const diet = menu.find((item) => item.diet === "veg") || menu[0] || null;
-  const activityNames = packageActivityNames(planner, trip.activities || []);
-  const inclusions = Array.isArray(hotel?.inclusions) ? hotel.inclusions : [];
-  const rooms = Number(breakdown?.rooms) || 0;
-  const adults = Number(trip.adults) || 1;
+  const pickupCities = Array.isArray(rules?.pickupCities) && rules.pickupCities.length
+    ? rules.pickupCities
+    : DEFAULT_PLANNER_RULES.pickupCities;
+  const intercityRoute = (Array.isArray(planner.transport) ? planner.transport : [])
+    .find((item) => item && item.active !== false && item.pickupId);
+  const defaultOriginCity = pickupCities.find(
+    (city) => city.id === intercityRoute?.pickupId && city.name.toLowerCase() !== String(destination.name || "").toLowerCase()
+  ) || pickupCities.find(
+    (city) => city.name.toLowerCase() !== String(destination.name || "").toLowerCase()
+  ) || null;
+  const pickupId = outbound?.pickupId || returnLeg?.pickupId || trip.pickup?.cityId || defaultOriginCity?.id || "";
+  const pickupCity = pickupCities.find((city) => city.id === pickupId) || defaultOriginCity || null;
+  const rawOriginCity = pickupCity?.name || "";
+  const isSameCity = Boolean(rawOriginCity && rawOriginCity.toLowerCase() === String(destination.name || "").toLowerCase());
+  const resolvedOrigin = isSameCity ? defaultOriginCity : pickupCity;
+  const originCityId = resolvedOrigin?.id || "";
+  const originCity = resolvedOrigin?.name || "";
+  const originState = resolvedOrigin?.state || "";
+  const originDisplay = originCity
+    ? (originState && originState.toLowerCase() !== originCity.toLowerCase() ? `${originCity}, ${originState}` : originCity)
+    : "";
+  const destState = destination.state || "";
+  const destDisplay = destState && !destState.toLowerCase().includes(destination.name.toLowerCase())
+    ? `${destination.name}, ${destState}`
+    : destState || destination.name;
+
+  const places = Array.isArray(planner.places) ? planner.places : [];
+  const resolvedKeys = resolvePlaceActivityKeys(destination, trip.activities || []);
+  const placeMap = new Map();
+  resolvedKeys.forEach((key) => {
+    const [placeId, actId = ""] = String(key).split(":");
+    const place = places.find((item) => String(item.id || item.name || "") === placeId);
+    if (!place) return;
+    if (!placeMap.has(placeId)) {
+      placeMap.set(placeId, {
+        id: placeId,
+        name: place.name || "",
+        image: place.image || "",
+        interest: place.interest || "",
+        description: place.description || "",
+        durationHours: Number(place.durationHours) || 0,
+        activities: [],
+      });
+    }
+    const entry = placeMap.get(placeId);
+    if (actId) {
+      const activity = (place.activities || []).find((item) => String(item.id) === actId);
+      if (activity?.name && !entry.activities.includes(activity.name)) entry.activities.push(activity.name);
+    } else if (!entry.activities.includes(`Visit ${place.name}`)) {
+      entry.activities.push(`Visit ${place.name}`);
+    }
+  });
+
   const days = Number(trip.days) || 1;
-  const transportLabel = (option) => (option
-    ? [option.name, option.className].filter(Boolean).join(" · ")
-    : "");
-  const photo = hotel ? hotelImages(hotel)[0] : "";
+  const goingDate = trip.date || "";
+  const returnDate = addDaysIso(goingDate, Math.max(0, days - 1));
+  const goingDateLabel = formatReadableDate(goingDate);
+  const returnDateLabel = formatReadableDate(returnDate);
+
+  return {
+    trip,
+    total,
+    days,
+    goingDate,
+    returnDate,
+    goingDateLabel,
+    returnDateLabel,
+    adults: Number(trip.adults) || 1,
+    rooms: Number(breakdown?.rooms) || 0,
+    hotel,
+    hotelPhotos: photos,
+    room,
+    mealPlan: mealPlanOf(hotel),
+    mealsCovered: mealsCoveredOf(hotel),
+    diet: hotelMealMenu(hotel, rules).find((item) => item.diet === "veg") || hotelMealMenu(hotel, rules)[0] || null,
+    inclusions: Array.isArray(hotel?.inclusions) ? hotel.inclusions : [],
+    outbound,
+    returnLeg,
+    originCityId,
+    originCity,
+    originDisplay,
+    destDisplay,
+    placeCards: [...placeMap.values()],
+  };
+}
+
+// Popup 1: asks whether the customer wants to inspect the destination's recommended package.
+function RecommendedPromptModal({ destination, pkg, onNo, onYes }) {
+  const dialogRef = useRef(null);
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.querySelector(".tp-pkg-yes")?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); onNo(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, [onNo]);
+
+  const cover = pkg.hotelPhotos[0] || destination.image || FALLBACK_HOTEL_IMAGE;
+  const routeHeadline = pkg.originCity
+    ? `Recommended package from ${pkg.originDisplay} to ${destination.name}`
+    : `Recommended package for ${destination.name}`;
 
   return (
-    <aside className="trip-package-card" aria-label="Recommended package">
-      <div className="trip-package-media">
-        {photo
-          ? <img src={photo} alt="" />
-          : <span aria-hidden="true"><FiMapPin /></span>}
-        <span className="trip-package-tag"><FiCheck aria-hidden="true" /> Recommended</span>
-      </div>
-      <div className="trip-package-body">
-        <h3>{destination.name} · {days} day{days === 1 ? "" : "s"}</h3>
-        <p className="trip-package-lede">A ready-made trip. Book it exactly as configured, or customise the details.</p>
+    <div className="tp-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onNo(); }}>
+      <section className="tp-ask-modal" role="dialog" aria-modal="true" aria-labelledby="tp-ask-title" ref={dialogRef}>
+        <button type="button" className="tp-modal-close" aria-label="Close" onClick={onNo}>
+          <FiX aria-hidden="true" />
+        </button>
 
-        <dl className="trip-package-facts">
-          {hotel && (
-            <div>
-              <dt>Hotel</dt>
-              <dd>{hotel.name}<span> · {hotelStars(hotel)}-star {hotel.type || "Hotel"}</span></dd>
-            </div>
-          )}
-          {room && (
-            <div>
-              <dt>Room</dt>
-              <dd>{room.label} · {rooms} room{rooms === 1 ? "" : "s"} · up to {room.capacity} guests</dd>
-            </div>
-          )}
-          <div>
-            <dt>Meals</dt>
-            <dd>
-              {mealPlan}
-              {mealsCovered && mealsCovered.toLowerCase() !== mealPlan.toLowerCase() ? ` · ${mealsCovered}` : ""}
-              {diet ? ` · ${diet.name} (${formatCurrency(diet.pricePerPersonPerDay)} / person / day)` : ""}
-            </dd>
-          </div>
-          {outbound && <div><dt>Going</dt><dd>{transportLabel(outbound)}</dd></div>}
-          {returnLeg && <div><dt>Return</dt><dd>{transportLabel(returnLeg)}</dd></div>}
-          {activityNames.length > 0 && (
-            <div>
-              <dt>Activities</dt>
-              <dd>
-                <ul className="trip-package-list">
-                  {activityNames.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
-                </ul>
-              </dd>
-            </div>
-          )}
-          {inclusions.length > 0 && <div><dt>Includes</dt><dd>{inclusions.join(" · ")}</dd></div>}
-        </dl>
-
-        <div className="trip-package-price">
-          <strong>{formatCurrency(total)}</strong>
-          <small>for {adults} adult{adults === 1 ? "" : "s"} · {days} day{days === 1 ? "" : "s"}</small>
+        <div className="tp-ask-media">
+          <img src={cover} alt={destination.name} onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
+          <span className="tp-ask-badge"><FiCompass aria-hidden="true" /> Recommended</span>
+          <span className="tp-ask-route">
+            {pkg.originCity ? `${pkg.originCity} ↔ ${destination.name}` : destination.name} · {pkg.days} day{pkg.days === 1 ? "" : "s"}{pkg.goingDateLabel ? ` · ${pkg.goingDateLabel}` : ""}
+          </span>
         </div>
 
-        {breakdown && (
-          <ul className="trip-package-breakdown">
-            <li><span>Stay</span><b>{formatCurrency(breakdown.stay)}</b></li>
-            <li><span>Food</span><b>{formatCurrency(breakdown.food)}</b></li>
-            <li><span>Transport</span><b>{formatCurrency(breakdown.transport)}</b></li>
-            {breakdown.doorPickup > 0 && <li><span>Door pickup</span><b>{formatCurrency(breakdown.doorPickup)}</b></li>}
-            <li><span>Activities</span><b>{formatCurrency(breakdown.activities)}</b></li>
-          </ul>
+        <div className="tp-ask-body">
+          <span className="tp-ask-kicker">CURATED ROUND-TRIP PACKAGE</span>
+          <h2 id="tp-ask-title">{routeHeadline}</h2>
+          <p>
+            {pkg.originCity
+              ? `Includes going & return travel (${pkg.originCity} → ${destination.name} & ${destination.name} → ${pkg.originCity}), ${pkg.hotel ? `${pkg.hotel.name} stay` : "your stay"}, and ${pkg.placeCards.length} curated place${pkg.placeCards.length === 1 ? "" : "s"}.`
+              : `Includes ${pkg.hotel ? `${pkg.hotel.name} stay` : "your stay"}, going & return transport, and ${pkg.placeCards.length} curated place${pkg.placeCards.length === 1 ? "" : "s"}.`}
+          </p>
+          <p className="tp-ask-question">Would you like to see the stay, transport, and places included in this package?</p>
+
+          <div className="tp-ask-actions">
+            <button type="button" className="tp-pkg-no" onClick={onNo}>No</button>
+            <button type="button" className="tp-pkg-yes" onClick={onYes}>
+              Yes, view package <FiArrowRight aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// Popup 2: detailed preview of Stay, Going & Return Transport, and Places/Beaches with images
+// and a bottom sticky strip showing only the total budget and "Add the recommendation".
+function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
+  const dialogRef = useRef(null);
+  const [tab, setTab] = useState("all");
+  const [photoIndex, setPhotoIndex] = useState(0);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.querySelector(".tp-modal-close")?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); onClose(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, [onClose]);
+
+  const hasBeaches = pkg.placeCards.some((place) => /beach/i.test(`${place.interest} ${place.name}`));
+  const tabs = [
+    ["all", "All included"],
+    ["stay", "Stay"],
+    ["transport", "Transport"],
+    ["places", hasBeaches ? "Places & Beaches" : "Places"],
+  ];
+
+  const hotelCover = pkg.hotelPhotos[photoIndex] || pkg.hotelPhotos[0] || destination.image || FALLBACK_HOTEL_IMAGE;
+  const stars = pkg.hotel ? hotelStars(pkg.hotel) : 3;
+  const hotelScore = Number(pkg.hotel?.rating) > 0 ? Number(pkg.hotel.rating).toFixed(1) : "";
+  const routeTitle = pkg.originCity
+    ? `${pkg.originDisplay} → ${destination.name}`
+    : `${pkg.destDisplay} Package`;
+
+  const renderLegCard = (leg, isReturn) => {
+    if (!leg) return null;
+    const depart = isReturn ? leg.returnDepartTime || leg.departTime : leg.departTime;
+    const arrive = isReturn ? leg.returnArriveTime || leg.arriveTime : leg.arriveTime;
+    const dayOffset = optionalNumber(isReturn ? leg.returnArriveDayOffset : leg.arriveDayOffset) ?? 0;
+    const duration = legDurationLabel(depart, arrive, dayOffset);
+    const reportPoint = isReturn ? leg.returnReportPoint : leg.reportPoint;
+    const routeLabel = pkg.originCity
+      ? (isReturn ? `${destination.name} → ${pkg.originCity}` : `${pkg.originCity} → ${destination.name}`)
+      : (isReturn ? `Return · ${destination.name}` : `Going · ${destination.name}`);
+
+    return (
+      <article className="tp-pkg-ticket">
+        <div className="tp-pkg-ticket-top">
+          <span className="tp-pkg-ticket-icon">{modeIconElement(leg.mode)}</span>
+          <div className="tp-pkg-ticket-title">
+            <span className="tp-pkg-leg-pill">{isReturn ? "Return" : "Going"} · {routeLabel}</span>
+            <h4>{leg.name}</h4>
+            <small>{leg.className || "Standard"} · {leg.mode}</small>
+          </div>
+        </div>
+
+        {(depart || arrive) && (
+          <div className="tp-pkg-route-times">
+            <div><b>{depart || "—"}</b><small>Depart</small></div>
+            <span className="tp-pkg-track" aria-hidden="true">
+              <i />
+              <em>{duration}</em>
+              <i />
+            </span>
+            <div className="is-end"><b>{arrive || "—"}</b><small>{dayOffset > 0 ? `Arrive +${dayOffset}d` : "Arrive"}</small></div>
+          </div>
         )}
 
-        <div className="trip-package-actions">
-          <button type="button" className="trip-package-book" disabled={busy} onClick={onBook}>
-            {busy ? "Opening…" : "Book this package"}
+        <div className="tp-pkg-ticket-tags">
+          {(isReturn ? pkg.returnDateLabel : pkg.goingDateLabel) && (
+            <span><FiCalendar aria-hidden="true" /> {isReturn ? pkg.returnDateLabel : pkg.goingDateLabel}</span>
+          )}
+          <span><FiCheck aria-hidden="true" /> Included for {pkg.adults} adult{pkg.adults === 1 ? "" : "s"}</span>
+          {leg.pickupType === "door" && <span>Door pickup available</span>}
+          {reportPoint && <span>Report at {reportPoint}</span>}
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <div className="tp-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="tp-details-modal" role="dialog" aria-modal="true" aria-labelledby="tp-details-title" ref={dialogRef}>
+        <header className="tp-details-head">
+          <div>
+            <span className="tp-details-kicker">
+              RECOMMENDED PACKAGE · {pkg.days} DAY{pkg.days === 1 ? "" : "S"}{pkg.goingDateLabel ? ` · STARTS ${pkg.goingDateLabel.toUpperCase()}` : ""} · ROUND TRIP
+            </span>
+            <h2 id="tp-details-title">{routeTitle}</h2>
+          </div>
+          <button type="button" className="tp-modal-close" aria-label="Close package details" onClick={onClose}>
+            <FiX aria-hidden="true" />
           </button>
-          <button type="button" className="trip-package-customise" disabled={busy} onClick={onCustomise}>
-            Customise
+        </header>
+
+        <nav className="tp-details-tabs" role="tablist" aria-label="Package sections">
+          {tabs.map(([id, label]) => (
+            <button
+              type="button"
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              className={tab === id ? "active" : ""}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="tp-details-scroll">
+          {(tab === "all" || tab === "stay") && pkg.hotel && (
+            <section className="tp-details-section" aria-label="Stay details">
+              <div className="tp-details-sec-head">
+                <span>STAY</span>
+                <h3>What your hotel gives you</h3>
+              </div>
+
+              <article className="tp-pkg-hotel">
+                <div className="tp-pkg-hotel-media">
+                  <img src={hotelCover} alt={pkg.hotel.name} onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
+                  <span className="tp-pkg-hotel-type">{pkg.hotel.type || "Hotel"}</span>
+                  {pkg.hotelPhotos.length > 1 && (
+                    <div className="tp-pkg-thumbs" aria-label={`${pkg.hotel.name} photos`}>
+                      {pkg.hotelPhotos.slice(0, 5).map((src, index) => (
+                        <button
+                          type="button"
+                          key={src}
+                          className={index === photoIndex ? "active" : ""}
+                          aria-label={`Show hotel photo ${index + 1}`}
+                          onClick={() => setPhotoIndex(index)}
+                        >
+                          <img src={src} alt="" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="tp-pkg-hotel-body">
+                  <div className="tp-pkg-hotel-top">
+                    <div>
+                      <span className="tp-pkg-stars">{"★".repeat(stars)}<small>{stars}-star</small></span>
+                      <h4>{pkg.hotel.name}</h4>
+                    </div>
+                    {hotelScore && (
+                      <div className="tp-pkg-score">
+                        <b>{hotelScore}</b>
+                        <span>{ratingWord(hotelScore)}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {pkg.room && (
+                    <p className="tp-pkg-room">
+                      {pkg.room.label} · {pkg.rooms} room{pkg.rooms === 1 ? "" : "s"} · up to {pkg.room.capacity} guests
+                    </p>
+                  )}
+
+                  <ul className="tp-pkg-inclusions">
+                    <li>
+                      <FiCoffee aria-hidden="true" />
+                      {pkg.mealPlan}
+                      {pkg.mealsCovered && pkg.mealsCovered.toLowerCase() !== pkg.mealPlan.toLowerCase() ? ` (${pkg.mealsCovered})` : ""}
+                      {pkg.diet ? ` · ${pkg.diet.name}` : ""}
+                    </li>
+                    {pkg.inclusions.map((item) => (
+                      <li key={item}><FiCheck aria-hidden="true" /> {item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            </section>
+          )}
+
+          {(tab === "all" || tab === "transport") && (pkg.outbound || pkg.returnLeg) && (
+            <section className="tp-details-section" aria-label="Transport details">
+              <div className="tp-details-sec-head">
+                <span>TRANSPORT · GOING &amp; RETURN</span>
+                <h3>{pkg.originCity ? `${pkg.originCity} ↔ ${destination.name} tickets` : "Your travel tickets"}</h3>
+              </div>
+              <div className="tp-pkg-tickets-grid">
+                {renderLegCard(pkg.outbound, false)}
+                {renderLegCard(pkg.returnLeg, true)}
+              </div>
+            </section>
+          )}
+
+          {(tab === "all" || tab === "places") && pkg.placeCards.length > 0 && (
+            <section className="tp-details-section" aria-label="Places and activities">
+              <div className="tp-details-sec-head">
+                <span>{hasBeaches ? "PLACES & BEACHES" : "PLACES & EXPERIENCES"}</span>
+                <h3>Where you will visit</h3>
+              </div>
+              <div className="tp-pkg-places-grid">
+                {pkg.placeCards.map((place) => (
+                  <article className="tp-pkg-place" key={place.id}>
+                    <div className="tp-pkg-place-media">
+                      {place.image
+                        ? <img src={place.image} alt={place.name} loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                        : <span aria-hidden="true"><FiMapPin /></span>}
+                      {place.interest && <em>{place.interest}</em>}
+                    </div>
+                    <div className="tp-pkg-place-body">
+                      <h4>{place.name}</h4>
+                      {place.description && <p>{place.description}</p>}
+                      {place.durationHours > 0 && (
+                        <small className="tp-pkg-place-time"><FiClock aria-hidden="true" /> About {place.durationHours} hour{place.durationHours === 1 ? "" : "s"}</small>
+                      )}
+                      {place.activities.length > 0 && (
+                        <ul className="tp-pkg-place-acts">
+                          {place.activities.map((name) => (
+                            <li key={name}><FiCheck aria-hidden="true" /> {name}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+
+        <footer className="tp-details-strip">
+          <div className="tp-details-total">
+            <small>Total budget</small>
+            <strong>{formatCurrency(pkg.total)}</strong>
+            <span>for {pkg.adults} adult{pkg.adults === 1 ? "" : "s"} · {pkg.days} day{pkg.days === 1 ? "" : "s"}</span>
+          </div>
+          <button type="button" className="tp-details-add" onClick={onAdd}>
+            <FiCheck aria-hidden="true" /> Add the recommendation
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+// Compact sticky card beside the form so the user can see main details & reopen the package anytime.
+function RecommendedMiniCard({ destination, pkg, onOpen }) {
+  const cover = pkg.hotelPhotos[0] || destination.image || FALLBACK_HOTEL_IMAGE;
+  const title = pkg.originCity
+    ? `${pkg.originCity} ↔ ${destination.name}`
+    : `${destination.name} Package`;
+  const placeNames = pkg.placeCards.map((place) => place.name).filter(Boolean);
+  const transportText = (leg) => (leg ? [leg.name, leg.className].filter(Boolean).join(" · ") : "");
+
+  return (
+    <aside className="tp-mini-card" aria-label="Recommended package summary">
+      <div className="tp-mini-media">
+        <img src={cover} alt={destination.name} onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
+        <span className="tp-mini-tag"><FiCompass aria-hidden="true" /> Recommended</span>
+        <span className="tp-mini-days">{pkg.days} day{pkg.days === 1 ? "" : "s"}</span>
+      </div>
+      <div className="tp-mini-body">
+        <h3>{title}</h3>
+        <dl className="tp-mini-facts">
+          <div>
+            <dt>From</dt>
+            <dd>{pkg.originDisplay || "Local / Own travel"}</dd>
+          </div>
+          <div>
+            <dt>To</dt>
+            <dd>{pkg.destDisplay}</dd>
+          </div>
+          {pkg.goingDateLabel && (
+            <div>
+              <dt>Date</dt>
+              <dd>{pkg.goingDateLabel}</dd>
+            </div>
+          )}
+          {pkg.hotel && (
+            <div>
+              <dt>Stay</dt>
+              <dd>{pkg.hotel.name} · {hotelStars(pkg.hotel)}★ · {pkg.mealPlan}</dd>
+            </div>
+          )}
+          {pkg.outbound && (
+            <div>
+              <dt>Going</dt>
+              <dd>{transportText(pkg.outbound)}</dd>
+            </div>
+          )}
+          {pkg.returnLeg && (
+            <div>
+              <dt>Return</dt>
+              <dd>{transportText(pkg.returnLeg)}</dd>
+            </div>
+          )}
+          {placeNames.length > 0 && (
+            <div>
+              <dt>Places</dt>
+              <dd>{placeNames.slice(0, 3).join(" · ")}{placeNames.length > 3 ? ` +${placeNames.length - 3} more` : ""}</dd>
+            </div>
+          )}
+        </dl>
+        <div className="tp-mini-foot">
+          <div className="tp-mini-price">
+            <small>Total budget</small>
+            <strong>{formatCurrency(pkg.total)}</strong>
+          </div>
+          <button type="button" className="tp-mini-btn" onClick={onOpen}>
+            View package <FiArrowRight aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -280,19 +689,29 @@ const TripPlan = () => {
   const [loadedCustomerId, setLoadedCustomerId] = useState(null);
   const [draftError, setDraftError] = useState("");
   const [partyNotice, setPartyNotice] = useState("");
-  const [bookingPackage, setBookingPackage] = useState(false);
-  const bookingPackageRef = useRef(false);
+  const [modalState, setModalState] = useState({ destId: "", step: "closed" });
   const isLoaded =
     !authLoading && hasLoaded && loadedCustomerId === (customer?.id || null);
   const destination = publishedDestinations.find(
     (item) => item.id === destinationId
   );
   const planner = isPlannable(destination) ? destination.planner : null;
-  // The card is only shown when the package still points at offered hotels, transport and activities.
+  // The popup is shown only when the package still points at offered hotels, transport and activities.
   const packageEstimate = useMemo(
     () => (planner && destination ? getPackageEstimate(destination, rules) : null),
     [destination, planner, rules]
   );
+  const packageDetails = useMemo(
+    () => buildPackageDetails(destination, packageEstimate, rules),
+    [destination, packageEstimate, rules]
+  );
+  const effectiveModal = !packageDetails || !isLoaded
+    ? "closed"
+    : modalState.destId === destinationId
+      ? modalState.step
+      : !isEditReturn && destinationId
+        ? "ask"
+        : "closed";
   // the banner follows the chosen destination (set in Admin > Content > Form)
   const bannerUrl = destination?.tripBanner || DEFAULT_BANNER;
   const banner = { url: bannerUrl, isVideo: isVideoUrl(bannerUrl) };
@@ -572,10 +991,21 @@ const TripPlan = () => {
       }
     }
   };
-  // The package buttons fill the form from packageToTrip; nothing is filled automatically.
+  // Clicking "Add the recommendation" fills the form and stays on this page until the user taps Continue.
   const applyPackageToForm = (packageTrip) => {
     if (!packageTrip) return;
-    setDestinationId(packageTrip.destinationId || destination?.id || "");
+    const nextDestId = packageTrip.destinationId || destination?.id || "";
+    const preferredCityId = packageTrip.pickup?.cityId || packageDetails?.originCityId || "";
+    const validCityId = preferredCityId && pickupCities.some((city) => city.id === preferredCityId)
+      ? preferredCityId
+      : "";
+    const nextOwn = validCityId ? false : Boolean(packageTrip.pickup?.ownTransport);
+    const nextCityId = nextOwn ? "" : validCityId;
+    setDestinationId(nextDestId);
+    setOwnTransport(nextOwn);
+    setPickupCityId(nextCityId);
+    setPickupDetails((prev) => createEmptyPickup({ ...prev, ownTransport: nextOwn, cityId: nextCityId }));
+    if (nextCityId) pickupCityStorage.set(nextCityId, customer?.id);
     setDate(packageTrip.date || "");
     setDateInput(formatDateInput(packageTrip.date || ""));
     setDays(packageTrip.days ? String(packageTrip.days) : "");
@@ -586,32 +1016,11 @@ const TripPlan = () => {
     setBudget(packageTrip.budgetPreference || DEFAULT_TRIP.budget);
     setActivities(Array.isArray(packageTrip.activities) ? packageTrip.activities : []);
     setPartyNotice("");
-  };
-
-  const bookPackage = async () => {
-    if (!packageEstimate?.ok || bookingPackage) return;
-    applyPackageToForm(packageEstimate.trip);
-    bookingPackageRef.current = true;
-    setBookingPackage(true);
-    try {
-      await tripDraftService.set({
-        ...packageEstimate.trip,
-        rooms: packageEstimate.breakdown?.rooms ?? 0,
-        totalBudget: packageEstimate.total,
-      }, customer?.id);
-      setDraftError("");
-      navigate("/trip-options");
-    } catch (cause) {
-      bookingPackageRef.current = false;
-      setDraftError(cause.message || "Could not open the package.");
-    } finally {
-      setBookingPackage(false);
-    }
+    setModalState({ destId: nextDestId, step: "closed" });
   };
 
   useEffect(() => {
     if (!isLoaded) return undefined;
-    if (bookingPackageRef.current) return undefined;
     if (!isEditReturn && !destinationId && !date && !hasDays && !pickupCityId && !ownTransport) return undefined;
     const draft = JSON.parse(tripSignature);
     const savedDraft = tripDraftService.saveLocal(draft, customer?.id);
@@ -700,15 +1109,12 @@ const TripPlan = () => {
       </section>
 
       <section className="trip-planner-section">
-        <div className={`trip-planner-layout${packageEstimate?.ok ? " has-package" : ""}`}>
-          {packageEstimate?.ok && (
-            <RecommendedPackageCard
+        <div className={`trip-planner-layout${packageDetails && effectiveModal !== "ask" ? " has-mini-card" : ""}`}>
+          {packageDetails && effectiveModal !== "ask" && (
+            <RecommendedMiniCard
               destination={destination}
-              estimate={packageEstimate}
-              rules={rules}
-              busy={bookingPackage}
-              onBook={bookPackage}
-              onCustomise={() => applyPackageToForm(packageEstimate.trip)}
+              pkg={packageDetails}
+              onOpen={() => setModalState({ destId: destinationId, step: "details" })}
             />
           )}
           <form className="trip-planner-card" onSubmit={handleSubmit}>
@@ -728,7 +1134,7 @@ const TripPlan = () => {
             </div>
 
             <div className="planner-grid">
-              <label className="planner-field field-large">
+              <div className="planner-field field-large">
                 <span>Destination</span>
                 <div className="input-wrap">
                   <FiMapPin />
@@ -737,13 +1143,14 @@ const TripPlan = () => {
                     onChange={(value) => {
                       setDestinationId(value);
                       setActivities([]);
+                      setModalState({ destId: value, step: "ask" });
                     }}
                     options={destinationOptions}
                     placeholder="Choose a destination"
                     className="trip-ss"
                   />
                 </div>
-              </label>
+              </div>
 
               <div className="planner-field field-large">
                 <span>Starting from</span>
@@ -852,7 +1259,7 @@ const TripPlan = () => {
                 <small className="planner-date-format">Date format: DD / MM / YY</small>
               </div>
 
-              <label className="planner-field">
+              <div className="planner-field">
                 <span>Duration</span>
                 <div className="input-wrap">
                   <FiCalendar />
@@ -873,9 +1280,9 @@ const TripPlan = () => {
                     className="trip-ss"
                   />
                 </div>
-              </label>
+              </div>
 
-              <label className="planner-field">
+              <div className="planner-field">
                 <span>Adults</span>
                 <div className="input-wrap">
                   <FiUsers />
@@ -890,8 +1297,8 @@ const TripPlan = () => {
                     className="trip-ss"
                   />
                 </div>
-              </label>
-              <label className="planner-field">
+              </div>
+              <div className="planner-field">
                 <span>Kids</span>
                 <div className="input-wrap">
                   <FiUsers />
@@ -909,9 +1316,9 @@ const TripPlan = () => {
                     className="trip-ss"
                   />
                 </div>
-              </label>
+              </div>
               {effectiveKidAges.map((age, index) => (
-                <label className="planner-field" key={`kid-age-${index}`}>
+                <div className="planner-field" key={`kid-age-${index}`}>
                   <span>Kid {index + 1} age</span>
                   <div className="input-wrap">
                     <FiUsers />
@@ -935,7 +1342,7 @@ const TripPlan = () => {
                       className="trip-ss"
                     />
                   </div>
-                </label>
+                </div>
               ))}
             </div>
 
@@ -1026,6 +1433,24 @@ const TripPlan = () => {
           </form>
         </div>
       </section>
+
+      {effectiveModal === "ask" && packageDetails && destination && (
+        <RecommendedPromptModal
+          destination={destination}
+          pkg={packageDetails}
+          onNo={() => setModalState({ destId: destinationId, step: "closed" })}
+          onYes={() => setModalState({ destId: destinationId, step: "details" })}
+        />
+      )}
+
+      {effectiveModal === "details" && packageDetails && destination && (
+        <RecommendedDetailsModal
+          destination={destination}
+          pkg={packageDetails}
+          onClose={() => setModalState({ destId: destinationId, step: "closed" })}
+          onAdd={() => applyPackageToForm(packageDetails.trip)}
+        />
+      )}
     </main>
   );
 };

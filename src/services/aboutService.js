@@ -6,7 +6,7 @@ const defaults = {
   "about.page.text2": "We don't just plan",
   "about.page.text3": "trips.",
   "about.page.text4": "We create memories.",
-  "about.page.text5": "Your journey deserves more than a checklist. We help you discover beautiful places, meaningful experiences and unforgettable moments — all in one place.",
+  "about.page.text5": "Tell us where you want to go and how you like to travel. We turn that into a day-by-day plan with places to stay, things to do and how to get there, so you spend less time planning and more time on the trip.",
   "about.page.link1": "/create-trip",
   "about.page.text6": "Plan Your Journey",
   "about.page.link2": "/explore",
@@ -14,14 +14,14 @@ const defaults = {
   "about.page.img1": "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1400&q=90",
   "about.page.alt1": "Travel landscape",
   "about.page.text8": "Travel with purpose",
-  "about.page.text9": "Explore • Experience • Remember",
+  "about.page.text9": "Explore · Experience · Remember",
   "about.page.sec2": true,
   "about.page.text10": "OUR STORY",
   "about.page.text11": "Every journey",
   "about.page.text12": "starts with a",
   "about.page.text13": "feeling.",
   "about.page.text14": "We believe travel is not about how many places you visit. It's about how deeply you experience them.",
-  "about.page.text15": "Our platform was created to make travel planning simple, inspiring and personal. From choosing the perfect destination to creating your itinerary, we bring everything together so you can focus on what really matters — enjoying the journey.",
+  "about.page.text15": "We built this platform because planning a trip meant juggling a dozen tabs, blogs and group chats. Here, choosing a destination, building the itinerary and booking sit in one place and work from your budget, pace and interests.",
   "about.page.text16": "Whether you're looking for peaceful beaches, mountain adventures, royal cities or hidden gems, we're here to help you turn your travel ideas into real experiences.",
   "about.page.sec3": true,
   "about.page.text17": "Destinations",
@@ -57,10 +57,65 @@ const defaults = {
   "about.page.text39": "YOUR NEXT CHAPTER",
   "about.page.text40": "Where will you",
   "about.page.text41": "go next?",
-  "about.page.text42": "Your next unforgettable journey could be closer than you think.",
+  "about.page.text42": "Start with a destination, or just a feeling. We will help with the rest.",
   "about.page.link3": "/create-trip",
   "about.page.text43": "Start Planning",
+
+  // ---- Stats (numbers are editable; replace with your real figures) ----
+  "about.page.stat1": "50+",
+  "about.page.stat3": "100+",
+  "about.page.stat4": "4.9",
+
+  // ---- How it works ----
+  "about.page.sec8": true,
+  "about.page.proc_label": "HOW IT WORKS",
+  "about.page.proc_title1": "Planning, without the",
+  "about.page.proc_title2": "chaos.",
+  "about.page.proc_intro": "Three simple steps from \u201csomeday\u201d to a trip you can actually book.",
+  "about.page.step1_title": "Tell us what you love",
+  "about.page.step1_text": "Pick a destination, your dates, budget and the kind of trip you want: slow, adventurous, family or romantic.",
+  "about.page.step2_title": "Get a plan that fits",
+  "about.page.step2_text": "We shape an itinerary with places to stay, things to see and travel options that match your pace.",
+  "about.page.step3_title": "Book and go",
+  "about.page.step3_text": "Adjust anything you like, confirm your booking and travel with everything in one place.",
+
+  // ---- Team members (a card is hidden when its name is empty) ----
+  "about.page.m1_img": "",
+  "about.page.m1_name": "Founder name",
+  "about.page.m1_role": "Founder & Head of Trips",
+  "about.page.m1_bio": "Replace this with one or two lines about who they are and why they love travel.",
+  "about.page.m2_img": "",
+  "about.page.m2_name": "Team member name",
+  "about.page.m2_role": "Destination Specialist",
+  "about.page.m2_bio": "Replace this with a short line about their expertise or favourite place.",
+  "about.page.m3_img": "",
+  "about.page.m3_name": "Team member name",
+  "about.page.m3_role": "Customer Support Lead",
+  "about.page.m3_bio": "Replace this with a short line about how they help travellers.",
+  "about.page.m4_img": "",
+  "about.page.m4_name": "",
+  "about.page.m4_role": "",
+  "about.page.m4_bio": "",
+
+  // ---- Traveller stories (hidden until you add real ones) ----
+  "about.page.sec9": false,
+  "about.page.story_label": "TRAVELLER STORIES",
+  "about.page.story_title": "What travellers say",
+  "about.page.q1_text": "",
+  "about.page.q1_name": "",
+  "about.page.q1_trip": "",
+  "about.page.q2_text": "",
+  "about.page.q2_name": "",
+  "about.page.q2_trip": "",
+  "about.page.q3_text": "",
+  "about.page.q3_name": "",
+  "about.page.q3_trip": "",
+
+  // ---- Closing call-to-action: second button ----
+  "about.page.cta2_text": "Talk to our team",
+  "about.page.cta2_link": "/contact",
 };
+
 
 const pageDefaults = defaults;
 // Page content lives in the matching backend model.

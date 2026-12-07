@@ -1,65 +1,500 @@
-/* AccountPages: tabs, status badges, detail page, timeline and small forms of the customer account area. */
-.account-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px; margin: 0 auto; max-width: 1100px; scrollbar-width: thin; }
-.account-tab { flex: 0 0 auto; padding: 9px 16px; border-radius: 999px; border: 1px solid #d9d2c3; background: #fff; color: #12263a; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
-.account-tab.active { background: #12263a; color: #fff; border-color: #12263a; }
-.account-tab-logout { margin-left: auto; color: #a2342b; border-color: #efc9c4; }
-.account-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-.account-stat { padding: 14px; border-radius: 12px; background: #faf8f3; border: 1px solid #ece5d4; }
-.account-stat strong { display: block; font-size: 24px; color: #12263a; }
-.account-stat span { font-size: 13px; color: #5b6773; }
-.account-linkbtn, .account-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px; border: 0; background: #12263a; color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-.account-btn.secondary { background: #fff; color: #12263a; border: 1px solid #12263a; }
-.account-btn.danger { background: #fff; color: #a2342b; border: 1px solid #e3b5af; }
-.account-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.account-note { margin: 8px 0 0; font-size: 13px; color: #6b7280; }
-.account-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f0ebde; }
-.account-row:last-child { border-bottom: 0; }
-.account-row.unread strong { color: #12263a; }
-.account-row.unread::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #b28a3d; }
-.account-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
-.account-filters button { padding: 7px 14px; border-radius: 999px; border: 1px solid #d9d2c3; background: #fff; font: inherit; cursor: pointer; }
-.account-filters button.active { background: #12263a; color: #fff; border-color: #12263a; }
-.account-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #f2efe7; color: #5b4a1f; }
-.account-badge.tone-good { background: #e8f4eb; color: #287044; }
-.account-badge.tone-warn { background: #fff5df; color: #88611e; }
-.account-badge.tone-bad { background: #fbe9e6; color: #a2342b; }
-.account-badge.tone-info { background: #e8f0fb; color: #254a9b; }
-.booking-status.tone-warn { background: #fff5df; color: #88611e; }
-.booking-status.tone-bad { background: #fbe9e6; color: #a2342b; }
-.booking-status.tone-info { background: #e8f0fb; color: #254a9b; }
-.booking-status.tone-good { background: #e8f4eb; color: #287044; }
-.booking-status-text { display: grid; gap: 2px; }
-.booking-status-text span { color: #5b6773; font-size: 14px; }
-.bd-progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0; }
-.bd-progress li { list-style: none; text-align: center; font-size: 12px; padding: 8px 4px; border-top: 4px solid #e4dccb; color: #6b7280; }
-.bd-progress li.done { border-color: #287044; color: #287044; font-weight: 700; }
-.bd-progress li.now { border-color: #b28a3d; color: #12263a; font-weight: 700; }
-.bd-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.bd-facts small { display: block; color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
-.bd-facts strong { color: #12263a; }
-.bd-next { margin: 8px 0 0 18px; color: #34495e; line-height: 1.6; }
-.bd-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.bd-timeline li { padding-left: 16px; border-left: 3px solid #e4dccb; }
-.bd-timeline strong { color: #12263a; }
-.bd-timeline small { display: block; color: #6b7280; }
-.bd-refund { padding: 12px 14px; border-radius: 10px; background: #fff8e6; border: 1px solid #f1d9a0; color: #5b4300; }
-.bd-refund.done { background: #ecfdf3; border-color: #abefc6; color: #067647; }
-.bd-refund.failed { background: #fef3f2; border-color: #fecdca; color: #b42318; }
-.bd-cancel { display: grid; gap: 8px; margin-top: 10px; }
-.bd-cancel textarea, .ticket-form textarea, .ticket-form input, .ticket-form select { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d9d2c3; border-radius: 10px; font: inherit; }
-.bd-days div + div { margin-top: 10px; }
-.ticket-form { display: grid; gap: 10px; }
-.ticket-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: #34495e; }
-.ticket { padding: 12px 0; border-bottom: 1px solid #f0ebde; }
-.ticket:last-child { border-bottom: 0; }
-.ticket-reply { margin: 8px 0 0 14px; padding: 8px 12px; border-radius: 10px; background: #f6f1e6; }
-.ticket-reply.mine { background: #eef2f7; }
-.ticket-reply small { display: block; color: #6b7280; }
-.account-wish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
-.account-wish-card { border: 1px solid #ece5d4; border-radius: 12px; overflow: hidden; background: #fff; }
-.account-wish-card img { width: 100%; height: 140px; object-fit: cover; display: block; }
-.account-wish-card div { padding: 10px 12px; display: grid; gap: 8px; }
-.account-pay-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.account-pay-table th, .account-pay-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #f0ebde; }
-.account-table-wrap { overflow-x: auto; }
-@media (max-width: 640px) { .bd-progress { grid-template-columns: repeat(2, 1fr); } .account-tab-logout { margin-left: 0; } }
+/* =========================================================
+   ACCOUNT PAGES  (pieces shared by Payments, Wishlist, Support, Booking detail and My bookings)
+   Tokens (--ac-*) are defined in pages/Account.css.
+========================================================= */
+
+/* ---------- buttons ---------- */
+
+.account-linkbtn,
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  min-height: 44px;
+  padding: 0 20px;
+
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--ac-amber);
+  color: var(--ac-ink);
+
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.account-linkbtn:hover,
+.account-btn:hover:not(:disabled) {
+  background: var(--ac-amber-hover);
+}
+
+.account-btn.secondary,
+.account-linkbtn.secondary {
+  border-color: var(--ac-ink);
+  background: transparent;
+  color: var(--ac-ink);
+}
+
+.account-btn.secondary:hover:not(:disabled),
+.account-linkbtn.secondary:hover {
+  background: var(--ac-ink);
+  color: #fff;
+}
+
+.account-btn.danger {
+  border-color: #d8928b;
+  background: transparent;
+  color: #a1332a;
+}
+
+.account-btn.danger:hover:not(:disabled) {
+  background: #fdf0ee;
+}
+
+.account-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.account-linkbtn:focus-visible,
+.account-btn:focus-visible,
+.account-filters button:focus-visible {
+  outline: 3px solid var(--ac-ink);
+  outline-offset: 2px;
+}
+
+.account-note {
+  margin: 10px 0 0;
+  color: var(--ac-muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+/* ---------- rows ---------- */
+
+.account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+
+  padding: 16px 0;
+  border-bottom: 1px solid #e3edf2;
+  line-height: 1.5;
+}
+
+.account-row:last-child {
+  border-bottom: 0;
+}
+
+.account-row small {
+  color: var(--ac-muted);
+  font-size: 0.9375rem;
+}
+
+.account-row.unread::before {
+  content: "";
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ac-amber);
+}
+
+/* ---------- filters on My bookings ---------- */
+
+.account-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.account-filters button {
+  min-height: 42px;
+  padding: 0 18px;
+
+  border: 1.5px solid var(--ac-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ac-body);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-filters button:hover {
+  border-color: var(--ac-ink);
+}
+
+.account-filters button.active {
+  border-color: var(--ac-deep);
+  background: var(--ac-deep);
+  color: #fff;
+}
+
+/* ---------- badges ---------- */
+
+.account-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #eef3f5;
+  color: #3d5563;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.account-badge.tone-good,
+.booking-status.tone-good {
+  background: #e3f4ea;
+  color: #1d6b3d;
+}
+
+.account-badge.tone-warn,
+.booking-status.tone-warn {
+  background: #fff3d9;
+  color: #7a540f;
+}
+
+.account-badge.tone-bad,
+.booking-status.tone-bad {
+  background: #fbe8e5;
+  color: #a1332a;
+}
+
+.account-badge.tone-info,
+.booking-status.tone-info {
+  background: #e4eefb;
+  color: #1f4a94;
+}
+
+.booking-status-text {
+  display: grid;
+  gap: 2px;
+}
+
+.booking-status-text span {
+  color: var(--ac-muted);
+  font-size: 0.9375rem;
+}
+
+/* ---------- booking detail ---------- */
+
+.bd-progress {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 16px 0;
+  padding: 0;
+}
+
+.bd-progress li {
+  list-style: none;
+  padding: 10px 4px;
+  border-top: 5px solid #d3e1e8;
+  color: var(--ac-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.bd-progress li.done {
+  border-color: #1d6b3d;
+  color: #1d6b3d;
+  font-weight: 700;
+}
+
+.bd-progress li.now {
+  border-color: var(--ac-amber);
+  color: var(--ac-ink);
+  font-weight: 700;
+}
+
+.bd-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.bd-facts > div {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ac-line);
+  border-radius: 14px;
+  background: #f5fafc;
+}
+
+.bd-facts small {
+  display: block;
+  color: var(--ac-muted);
+  font-size: 0.8125rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.bd-facts strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--ac-ink);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.bd-next {
+  margin: 8px 0 0 20px;
+  color: var(--ac-body);
+  line-height: 1.7;
+}
+
+.bd-timeline {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-timeline li {
+  padding-left: 16px;
+  border-left: 3px solid #d3e1e8;
+  line-height: 1.5;
+}
+
+.bd-timeline strong {
+  color: var(--ac-ink);
+}
+
+.bd-timeline small {
+  display: block;
+  color: var(--ac-muted);
+  font-size: 0.875rem;
+}
+
+.bd-refund {
+  padding: 14px 16px;
+  border: 1px solid #f1d9a0;
+  border-radius: 12px;
+  background: #fff8e6;
+  color: #5b4300;
+}
+
+.bd-refund.done {
+  border-color: #abefc6;
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.bd-refund.failed {
+  border-color: #fecdca;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.bd-cancel {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.bd-days div + div {
+  margin-top: 10px;
+}
+
+/* ---------- support tickets ---------- */
+
+.bd-cancel textarea,
+.ticket-form textarea,
+.ticket-form input,
+.ticket-form select {
+  width: 100%;
+  padding: 12px 14px;
+
+  border: 1.5px solid #c3d5de;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ac-ink);
+  font: inherit;
+}
+
+.bd-cancel textarea:focus,
+.ticket-form textarea:focus,
+.ticket-form input:focus,
+.ticket-form select:focus {
+  outline: 3px solid rgba(242, 169, 59, 0.45);
+  border-color: var(--ac-amber);
+}
+
+.ticket-form input,
+.ticket-form select {
+  min-height: 50px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.ticket-form textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.ticket-form {
+  display: grid;
+  gap: 14px;
+}
+
+.ticket-form label {
+  display: grid;
+  gap: 8px;
+  color: var(--ac-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.ticket {
+  margin-top: 12px;
+  padding: 18px;
+  border: 1px solid var(--ac-line);
+  border-radius: 14px;
+  background: #f9fcfd;
+  line-height: 1.6;
+}
+
+.ticket > p {
+  overflow-wrap: anywhere;
+}
+
+.ticket > small {
+  color: var(--ac-muted);
+}
+
+.ticket-reply {
+  margin: 10px 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #eaf4f8;
+}
+
+.ticket-reply.mine {
+  background: #f1f4f6;
+}
+
+.ticket-reply small {
+  display: block;
+  color: var(--ac-muted);
+}
+
+/* ---------- wishlist ---------- */
+
+.account-wish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 18px;
+}
+
+.account-wish-card {
+  overflow: hidden;
+  border: 1px solid var(--ac-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(17, 47, 61, 0.06);
+}
+
+.account-wish-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.account-wish-card > div {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.account-wish-card > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-wish-card .account-linkbtn,
+.account-wish-card .account-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+
+/* ---------- payments table ---------- */
+
+.account-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ac-line);
+  border-radius: 14px;
+}
+
+.account-pay-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.account-pay-table th,
+.account-pay-table td {
+  padding: 14px 14px;
+  border-bottom: 1px solid #e3edf2;
+  text-align: left;
+  line-height: 1.45;
+}
+
+.account-pay-table th {
+  background: #f5fafc;
+  color: var(--ac-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.account-pay-table td {
+  color: var(--ac-body);
+}
+
+.account-pay-table td a {
+  color: var(--ac-label);
+  font-weight: 700;
+}
+
+.account-pay-table tr:last-child td {
+  border-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .bd-progress {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .account-row > span {
+    flex-basis: 100%;
+  }
+
+  .account-row .account-linkbtn,
+  .account-row .account-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-linkbtn,
+  .account-btn {
+    transition: none;
+  }
+}

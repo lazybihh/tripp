@@ -1,0 +1,243 @@
+/* =========================================================
+   ACCOUNT LAYOUT  (frame of every /account page)
+   Colours and card styles come from pages/Account.css.
+========================================================= */
+
+.account-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+/* ---------- side column ---------- */
+
+.account-side {
+  position: sticky;
+  top: 100px;
+
+  display: grid;
+  gap: 16px;
+}
+
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--ac-deep);
+  color: #fff;
+  box-shadow: var(--ac-shadow);
+}
+
+.account-avatar {
+  flex: none;
+  width: 52px;
+  height: 52px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+  background: var(--ac-amber);
+  color: var(--ac-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.account-profile div {
+  min-width: 0;
+}
+
+.account-profile strong,
+.account-profile small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-profile strong {
+  font-size: 1.0625rem;
+}
+
+.account-profile small {
+  margin-top: 2px;
+  color: #cfe0e7;
+  font-size: 0.9375rem;
+}
+
+.account-nav {
+  display: grid;
+  gap: 4px;
+
+  padding: 10px;
+  border: 1px solid var(--ac-line);
+  border-radius: 20px;
+  background: #fff;
+}
+
+.account-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  min-height: 46px;
+  padding: 0 14px;
+
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ac-body);
+
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.account-nav-link svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+
+.account-nav-link:hover {
+  background: var(--ac-sky);
+  color: var(--ac-ink);
+}
+
+.account-nav-link.active {
+  background: var(--ac-deep);
+  color: #fff;
+}
+
+.account-nav-link.active svg {
+  color: var(--ac-amber);
+}
+
+.account-nav-link:focus-visible {
+  outline: 3px solid var(--ac-amber);
+  outline-offset: 2px;
+}
+
+.account-nav-logout {
+  margin-top: 6px;
+  border-top: 1px solid var(--ac-line);
+  border-radius: 0 0 12px 12px;
+  padding-top: 4px;
+  color: #a1332a;
+}
+
+.account-nav-logout:hover {
+  background: #fdf0ee;
+  color: #8a2820;
+}
+
+/* ---------- content column ---------- */
+
+.account-body {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.account-title {
+  padding: 4px 0 2px;
+}
+
+.account-title span {
+  color: var(--ac-label);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.account-title h1 {
+  margin: 8px 0 0;
+
+  color: var(--ac-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.account-title h1 em {
+  color: var(--ac-em);
+}
+
+/* The My bookings page brings its own big banner; the frame already shows the page title, so tuck it away here. */
+.account-body .booking-page {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.account-body .booking-hero {
+  display: none;
+}
+
+.account-body .booking-content {
+  padding: 0;
+}
+
+/* =========================================================
+   PHONE / TABLET
+========================================================= */
+
+@media (max-width: 900px) {
+  .account-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .account-side {
+    position: static;
+    gap: 12px;
+  }
+
+  .account-profile {
+    padding: 16px;
+  }
+
+  .account-nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 8px;
+    border-radius: 16px;
+    scrollbar-width: thin;
+  }
+
+  .account-nav-link {
+    flex: none;
+    min-height: 44px;
+  }
+
+  .account-nav-logout {
+    margin: 0 0 0 auto;
+    padding-top: 0;
+    border-top: 0;
+    border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-nav-link {
+    transition: none;
+  }
+}

@@ -362,8 +362,10 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
         ...(recommended ? {
           recommendedPackage: {
             days: recommended.days,
+            ...(recommended.date ? { date: recommended.date } : {}),
             hotelId: recommended.hotelId,
             transportOption: recommended.transportOption,
+            ...(recommended.returnTransportOption ? { returnTransportOption: recommended.returnTransportOption } : {}),
             interests: recommended.interests,
             ...(Array.isArray(recommended.activities) ? { activities: recommended.activities } : {}),
             timeOfDay: recommended.timeOfDay,

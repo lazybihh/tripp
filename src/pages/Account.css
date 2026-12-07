@@ -1,115 +1,145 @@
-/* Account: Styles for pages/Account.css. */
+/* =========================================================
+   ACCOUNT  (shared base for every /account page)
+   Colour tokens, page background, cards, headings, forms and lists.
+   Frame (sidebar) lives in components/AccountLayout.css.
+   Buttons, badges, tables and booking detail live in account/AccountPages.css.
+   Same palette as the About, Login and Signup pages.
+========================================================= */
+
 .account-page {
+  --ac-sky: #eaf4f8;
+  --ac-deep: #143646;
+  --ac-ink: #112f3d;
+  --ac-body: #33505e;
+  --ac-muted: #4d6877;
+  --ac-label: #1f6079;
+  --ac-em: #256a85;
+  --ac-line: #d3e1e8;
+  --ac-amber: #f2a93b;
+  --ac-amber-hover: #f6bb62;
+  --ac-radius: 20px;
+  --ac-shadow: 0 14px 34px rgba(17, 47, 61, 0.12);
+
   min-height: 100vh;
-  padding: 112px 20px 70px;
-  background: #f7f6f1;
-  color: #242822;
-  font-family: "Inter", sans-serif;
+  padding: 108px 24px 72px;
+
+  background: radial-gradient(circle at 10% 0%, #ffffff 0%, var(--ac-sky) 60%);
+  color: var(--ac-body);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
-.account-hero {
-  max-width: 1040px;
-  margin: 0 auto 30px;
-  padding: 34px 40px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #16251f, #30483d);
-  color: #fff;
+.account-page *,
+.account-page *::before,
+.account-page *::after {
+  box-sizing: border-box;
 }
 
-.account-hero > span,
-.account-section-heading > div > span {
-  color: #a47c3c;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.8px;
-}
-
-.account-hero h1 {
-  margin: 12px 0 8px;
-  font-size: clamp(32px, 5vw, 48px);
-}
-
-.account-hero p,
-.account-hero small {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.account-hero small {
-  display: block;
-  margin-top: 9px;
-}
-
+/* used on its own by the guest booking page */
 .account-content {
   display: grid;
   gap: 20px;
-  max-width: 1040px;
+  max-width: 900px;
   margin: 0 auto;
+  min-width: 0;
 }
 
+.account-loading {
+  padding: 140px 20px;
+  text-align: center;
+  color: var(--ac-muted);
+  font-size: 1.0625rem;
+}
+
+/* ---------- cards ---------- */
+
 .account-card {
-  padding: 26px 30px;
-  border: 1px solid #e8e5dc;
-  border-radius: 16px;
+  min-width: 0;
+  padding: 28px 30px;
+
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius);
   background: #fff;
-  box-shadow: 0 8px 24px rgba(39, 45, 37, 0.04);
+  box-shadow: 0 6px 20px rgba(17, 47, 61, 0.05);
 }
 
 .account-section-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 20px;
 }
 
+.account-section-heading > div > span {
+  color: var(--ac-label);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
 .account-section-heading h2 {
-  margin: 5px 0 0;
-  color: #242822;
-  font-size: 23px;
+  margin: 4px 0 0;
+  color: var(--ac-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 .account-section-heading > a {
-  color: #8d6b34;
-  font-size: 13px;
-  font-weight: 600;
+  flex: none;
+  color: var(--ac-label);
+  font-size: 0.9375rem;
+  font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
 }
+
+.account-section-heading > a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- forms ---------- */
 
 .account-profile-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
+  align-items: start;
 }
 
 .account-profile-form label {
   display: grid;
-  gap: 7px;
-  color: #55584f;
-  font-size: 13px;
+  align-content: start;
+  gap: 8px;
+  color: var(--ac-ink);
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
 .account-profile-form input {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #deddd5;
-  border-radius: 7px;
+  min-height: 50px;
+  padding: 0 14px;
+
+  border: 1.5px solid #c3d5de;
+  border-radius: 12px;
   background: #fff;
-  color: #242822;
+  color: var(--ac-ink);
   font: inherit;
-  box-sizing: border-box;
 }
 
 .account-profile-form input:focus {
-  outline: 2px solid rgba(164, 124, 60, 0.25);
-  border-color: #a47c3c;
+  outline: 3px solid rgba(242, 169, 59, 0.45);
+  border-color: var(--ac-amber);
 }
 
 .account-profile-form input[readonly] {
-  background: #f7f6f1;
-  color: #77786f;
+  background: #f1f6f8;
+  color: var(--ac-muted);
 }
 
 .account-form-footer {
@@ -120,23 +150,23 @@
   gap: 14px;
 }
 
-.account-form-footer button,
-.account-logout {
-  min-height: 42px;
-  padding: 0 18px;
+.account-form-footer button {
+  min-height: 48px;
+  padding: 0 24px;
+
   border: 0;
-  border-radius: 7px;
-  background: #292d27;
-  color: #fff;
+  border-radius: 999px;
+  background: var(--ac-amber);
+  color: var(--ac-ink);
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+
+  transition: background 0.18s ease;
 }
 
-.account-form-footer button:hover,
-.account-logout:hover {
-  background: #9a7438;
+.account-form-footer button:hover:not(:disabled) {
+  background: var(--ac-amber-hover);
 }
 
 .account-form-footer button:disabled {
@@ -146,23 +176,25 @@
 
 .account-message {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.9375rem;
 }
 
 .account-message.success {
-  color: #287044;
+  color: #1d6b3d;
 }
 
 .account-message.error {
-  color: #a2342b;
+  color: #a1332a;
 }
 
 .account-empty {
   margin: 0;
-  padding: 12px 0;
-  color: #77786f;
-  font-size: 14px;
+  padding: 8px 0;
+  color: var(--ac-muted);
+  line-height: 1.6;
 }
+
+/* ---------- simple lists (reviews on the profile page) ---------- */
 
 .account-list {
   display: grid;
@@ -174,9 +206,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 15px 0;
-  border-top: 1px solid #eeece6;
-  color: #242822;
+
+  padding: 16px 0;
+  border-top: 1px solid #e3edf2;
+  color: var(--ac-ink);
   text-decoration: none;
 }
 
@@ -185,77 +218,62 @@
   border-top: 0;
 }
 
-.account-list-item > span:first-child,
 .account-review-item > div {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
-.account-list-item strong,
 .account-review-item strong {
   overflow-wrap: anywhere;
-  font-size: 14px;
 }
 
-.account-list-item small,
 .account-review-item small {
-  color: #77786f;
-  font-size: 12px;
-}
-
-.account-list-item:hover strong {
-  color: #8d6b34;
-}
-
-.account-list-meta {
-  display: grid;
-  justify-items: end;
-  gap: 6px;
-  flex-shrink: 0;
+  color: var(--ac-muted);
+  font-size: 0.875rem;
 }
 
 .account-status {
-  padding: 5px 9px;
-  border-radius: 20px;
-  background: #f2efe7;
-  color: #6b5b3e;
-  font-size: 11px;
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #eef3f5;
+  color: #3d5563;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
 .account-status.approved,
 .account-status.confirmed {
-  background: #e8f4eb;
-  color: #287044;
+  background: #e3f4ea;
+  color: #1d6b3d;
 }
 
 .account-status.pending {
-  background: #fff5df;
-  color: #88611e;
+  background: #fff3d9;
+  color: #7a540f;
 }
 
 .account-status.hidden,
 .account-status.cancelled {
-  background: #fbe9e6;
-  color: #a2342b;
+  background: #fbe8e5;
+  color: #a1332a;
 }
 
-.account-logout {
-  justify-self: start;
-  background: transparent;
-  color: #765a31;
-  border: 1px solid #d8c8a9;
+/* =========================================================
+   PHONE
+========================================================= */
+
+@media (max-width: 900px) {
+  .account-page {
+    padding: 92px 16px 48px;
+  }
 }
 
 @media (max-width: 640px) {
-  .account-page {
-    padding: 95px 14px 45px;
-  }
-
-  .account-hero,
   .account-card {
-    padding: 23px 20px;
+    padding: 22px 20px;
+    border-radius: 18px;
   }
 
   .account-profile-form {
@@ -263,15 +281,17 @@
   }
 
   .account-form-footer {
-    grid-column: auto;
-    align-items: flex-start;
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .account-form-footer button {
+    width: 100%;
   }
 }
 
-.account-trip { display: flex; flex-direction: column; gap: 8px; }
-.account-chat-toggle { align-self: flex-start; padding: 6px 12px; border: 1px solid #d9d6cc; border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
-
-.account-trip { padding-bottom: 12px; border-top: 1px solid #eeece6; }
-.account-trip:first-child { border-top: 0; }
-.account-trip .account-list-item { border-top: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .account-page * {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,280 @@
+/* =========================================================
+   ACCOUNT OVERVIEW  (/account)
+   Tokens (--ac-*) and card base come from pages/Account.css.
+========================================================= */
+
+/* ---------- stat tiles ---------- */
+
+.ov-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-stat {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  height: 100%;
+  min-width: 0;
+
+  padding: 20px;
+  border: 1px solid var(--ac-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(17, 47, 61, 0.05);
+
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ov-stat:focus-visible {
+  outline: 3px solid var(--ac-amber);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .ov-stat:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--ac-shadow);
+  }
+}
+
+.ov-stat-icon {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 12px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 12px;
+  background: var(--ac-deep);
+  color: var(--ac-amber);
+}
+
+.ov-stat-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ov-stat strong {
+  color: var(--ac-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 400;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.ov-stat small {
+  color: var(--ac-muted);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+/* ---------- two column body ---------- */
+
+.ov-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ov-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ov-eyebrow,
+.ov-alert-head span {
+  color: var(--ac-label);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+/* ---------- payment alert ---------- */
+
+.ov-alert {
+  border-color: #f1d9a0;
+  background: #fffaf0;
+}
+
+.ov-alert-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.ov-alert-head > svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: #b9741a;
+}
+
+.ov-alert-head span {
+  color: #7a540f;
+}
+
+.ov-alert-head h2,
+.ov-next h2,
+.ov-empty h2 {
+  margin: 2px 0 0;
+  color: var(--ac-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.ov-alert .account-row {
+  border-color: #f1e3c0;
+}
+
+/* ---------- next trip ---------- */
+
+.ov-next {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+
+  border: 0;
+  background: var(--ac-deep);
+  color: #fff;
+  box-shadow: var(--ac-shadow);
+}
+
+.ov-next .ov-eyebrow {
+  color: var(--ac-amber);
+}
+
+.ov-next h2 {
+  color: #fff;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+}
+
+.ov-next p {
+  margin: 0 0 16px;
+  color: #d6e6ec;
+  font-size: 1.0625rem;
+}
+
+/* ---------- empty state ---------- */
+
+.ov-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.ov-empty-icon {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 6px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+  background: var(--ac-sky);
+  color: var(--ac-label);
+}
+
+.ov-empty-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.ov-empty p {
+  margin: 0 0 8px;
+  max-width: 420px;
+}
+
+/* ---------- updates ---------- */
+
+.ov-markread {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 0.875rem;
+}
+
+.ov-new-count {
+  display: inline-block;
+  margin: -8px 0 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #fff3d9;
+  color: #7a540f;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.ov-updates .account-row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.ov-updates .account-row > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.ov-updates .account-row .account-linkbtn {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+
+/* =========================================================
+   TABLET / PHONE
+========================================================= */
+
+@media (max-width: 1100px) {
+  .ov-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ov-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .ov-stats {
+    gap: 10px;
+  }
+
+  .ov-stat {
+    padding: 16px;
+  }
+
+  .ov-updates .account-row {
+    flex-wrap: wrap;
+  }
+
+  .ov-updates .account-row .account-linkbtn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-stat {
+    transition: none;
+  }
+
+  .ov-stat:hover {
+    transform: none;
+  }
+}

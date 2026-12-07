@@ -21,6 +21,8 @@ import {
   generateTripSchedule,
   tripScheduleContext,
   getHotelRoomTypes,
+  getMaxDate,
+  getMinDate,
   getPartyUnits,
   hotelMealMenu,
   mealPlanOf,
@@ -64,8 +66,34 @@ const datePlusDays = (value, offset) => {
   if (!value) return "";
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
-  date.setDate(date.getDate() + Math.max(0, optionalNumber(offset) ?? 0));
+  date.setDate(date.getDate() + (optionalNumber(offset) ?? 0));
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+const ticketMatchesDate = (ticket, isoDate) => {
+  if (!isoDate) return true;
+  if (Array.isArray(ticket?.availableDates) && ticket.availableDates.length > 0) {
+    return ticket.availableDates.includes(isoDate);
+  }
+  if (Array.isArray(ticket?.daysOfWeek) && ticket.daysOfWeek.length > 0) {
+    const parsed = new Date(`${isoDate}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return true;
+    return ticket.daysOfWeek.includes(parsed.getDay());
+  }
+  return true;
+};
+
+const nearestDateForTicket = (ticket, baseIsoDate, minIsoDate, maxIsoDate) => {
+  if (!baseIsoDate) return "";
+  for (let delta = 1; delta <= 14; delta += 1) {
+    for (const sign of [1, -1]) {
+      const candidate = datePlusDays(baseIsoDate, delta * sign);
+      if (minIsoDate && candidate < minIsoDate) continue;
+      if (maxIsoDate && candidate > maxIsoDate) continue;
+      if (ticketMatchesDate(ticket, candidate)) return candidate;
+    }
+  }
+  return "";
 };
 
 // The budget tier label to show: the saved one when it exists in the rules, else the first tier.
@@ -398,6 +426,12 @@ function useTripOptions() {
     )[0];
     setSelectedReturnKey(defaultReturn ? transportOptionKey(defaultReturn) : "");
   };
+  const changeTravelDate = (nextTripDate, ticketKey, isReturnLeg = false) => {
+    if (!nextTripDate) return;
+    setTripData((previous) => (previous ? { ...previous, date: nextTripDate } : previous));
+    if (isReturnLeg) setSelectedReturnKey(ticketKey);
+    else selectOutboundTicket(ticketKey);
+  };
   const tripPlanPath = "/trip-plan?edit=1";
 
   const updateBudget = async (tier) => {
@@ -525,7 +559,7 @@ function useTripOptions() {
     selectedReturnTicket, selectedReturnKey, setSelectedReturnKey, selectedRoom, activeRooms, minimumRooms,
     activeRoomsCount, setRoomsCount, setSelectedRoomTypeId, activeFoodSelections, setFoodSelections,
     budgetTiers, canContinue, starsAvailable, starFilter, setStarFilter, visibleHotels,
-    setSelectedHotelId: selectHotel, setSelectedTicketKey, selectOutboundTicket, updateBudget, continueToReview,
+    setSelectedHotelId: selectHotel, setSelectedTicketKey, selectOutboundTicket, changeTravelDate, updateBudget, continueToReview,
     raiseBudget, updateActivities,
     stayTypeFilter, setStayTypeFilter, mealFilter, setMealFilter, amenityFilter, setAmenityFilter,
     amenityOptions, minimumRating, setMinimumRating, staySort, setStaySort, stayPriceFilter, setStayPriceFilter,
@@ -889,7 +923,11 @@ const TripOptions = () => {
                           tickets={options.tickets}
                           currentTicketKey={options.currentTicketKey}
                           onSelectTicket={options.selectOutboundTicket}
+                          onChangeTravelDate={options.changeTravelDate}
                           tripDate={tripData.date}
+                          tripDays={Number(tripData.days) || 1}
+                          minDate={getMinDate(options.rules)}
+                          maxDate={getMaxDate(options.rules)}
                           isReturn={false}
                           bestMatchKey={options.initialPair?.outbound ? transportOptionKey(options.initialPair.outbound) : ""}
                           pickupCityName={options.pickupCityName}
@@ -901,7 +939,11 @@ const TripOptions = () => {
                           tickets={options.returnTickets}
                           currentTicketKey={options.selectedReturnTicket ? transportOptionKey(options.selectedReturnTicket) : ""}
                           onSelectTicket={options.setSelectedReturnKey}
+                          onChangeTravelDate={options.changeTravelDate}
                           tripDate={returnDate}
+                          tripDays={Number(tripData.days) || 1}
+                          minDate={getMinDate(options.rules)}
+                          maxDate={getMaxDate(options.rules)}
                           isReturn
                           bestMatchKey={options.initialPair?.returnLeg ? transportOptionKey(options.initialPair.returnLeg) : ""}
                           pickupCityName={options.pickupCityName}
@@ -1227,12 +1269,14 @@ function StaySelectionDetails({ hotel, dayTrip = false, rooms, selectedRoom, roo
 --------------------------------------------------------- */
 
 function TicketSection({
-  tickets, currentTicketKey, onSelectTicket, tripDate, isReturn = false, bestMatchKey = "",
+  tickets, currentTicketKey, onSelectTicket, onChangeTravelDate, tripDate, tripDays = 1,
+  minDate = "", maxDate = "", isReturn = false, bestMatchKey = "",
   pickupCityName = "", destinationName = "",
 }) {
   const [modeFilter, setModeFilter] = useState("All");
   const [timeFilter, setTimeFilter] = useState("All");
   const [sort, setSort] = useState("price");
+  const [pendingDateSwitch, setPendingDateSwitch] = useState(null);
   const modes = [...new Set(tickets.map((ticket) => ticket.mode).filter(Boolean))];
   const getTime = (ticket, arrival = false) => {
     const value = isReturn
@@ -1246,7 +1290,7 @@ function TicketSection({
     const arrive = getTime(ticket, true) + (optionalNumber(isReturn ? ticket.returnArriveDayOffset : ticket.arriveDayOffset) ?? 0) * 1440;
     return arrive > depart ? arrive - depart : Infinity;
   };
-  const visibleTickets = tickets.filter((ticket) => {
+  const filteredTickets = tickets.filter((ticket) => {
     if (modeFilter !== "All" && ticket.mode !== modeFilter) return false;
     if (timeFilter === "All") return true;
     if (!(isReturn ? ticket.returnDepartTime || ticket.departTime : ticket.departTime)) return true;
@@ -1256,14 +1300,112 @@ function TicketSection({
     : sort === "time" ? getTime(a) - getTime(b)
       : optionFare(a, isReturn) - optionFare(b, isReturn));
 
+  const visibleTickets = filteredTickets.filter((ticket) => ticketMatchesDate(ticket, tripDate));
+  const otherDateItems = filteredTickets
+    .filter((ticket) => !ticketMatchesDate(ticket, tripDate))
+    .map((ticket) => {
+      const nextLegDate = nearestDateForTicket(ticket, tripDate, minDate, maxDate);
+      if (!nextLegDate) return null;
+      const nextTripDate = isReturn ? datePlusDays(nextLegDate, -Math.max(0, tripDays - 1)) : nextLegDate;
+      if (minDate && nextTripDate < minDate) return null;
+      if (maxDate && nextTripDate > maxDate) return null;
+      return { ticket, nextLegDate, nextTripDate };
+    })
+    .filter(Boolean);
+
+  const renderTicketCard = (ticket, { isOtherDate = false, nextLegDate = "", nextTripDate = "" } = {}) => {
+    const key = transportOptionKey(ticket);
+    const selected = !isOtherDate && key === currentTicketKey;
+    const depart = isReturn ? ticket.returnDepartTime || ticket.departTime : ticket.departTime;
+    const arrive = isReturn ? ticket.returnArriveTime || ticket.arriveTime : ticket.arriveTime;
+    const dayOffset = optionalNumber(isReturn ? ticket.returnArriveDayOffset : ticket.arriveDayOffset) ?? 0;
+    const duration = getDuration(ticket);
+    const Icon = modeIcon(ticket.mode);
+    const reportPoint = isReturn ? ticket.returnReportPoint : ticket.reportPoint;
+    const cardDate = isOtherDate ? nextLegDate : tripDate;
+
+    return (
+      <button
+        type="button"
+        key={`${key}-${isOtherDate ? nextLegDate : "main"}`}
+        className={`to-ticket${selected ? " is-selected" : ""}${isOtherDate ? " is-other-date" : ""}`}
+        aria-pressed={selected}
+        onClick={() => {
+          if (isOtherDate) setPendingDateSwitch({ ticket, key, nextLegDate, nextTripDate });
+          else onSelectTicket(key);
+        }}
+      >
+        <span className="to-ticket-main">
+          <span className="to-ticket-head">
+            <span className="to-ticket-icon"><Icon aria-hidden="true" /></span>
+            <span className="to-ticket-name">
+              <strong>{ticket.name}</strong>
+              <small>{ticket.className || "Standard"} · {ticket.mode}</small>
+            </span>
+            {isOtherDate
+              ? <span className="to-ribbon is-other-date"><FiCalendar aria-hidden="true" /> {formatTripDate(nextLegDate)}</span>
+              : key === bestMatchKey && <span className="to-ribbon is-inline"><FiStar aria-hidden="true" /> Best match</span>}
+          </span>
+
+          {(reportPoint || ticket.pickupType === "door") && (
+            <span className="to-ticket-report">
+              <FiMapPin aria-hidden="true" />
+              <span>
+                {reportPoint
+                  ? <>Report at <b>{reportPoint}</b></>
+                  : <><b>Door pickup available</b>{optionalNumber(ticket.doorPickupFee) > 0 ? ` (+${formatCurrency(ticket.doorPickupFee)})` : ""}</>}
+                {depart ? <> · Departs <b>{depart}</b></> : null}
+              </span>
+            </span>
+          )}
+
+          {(depart || arrive) ? (
+            <span className="to-ticket-route">
+              <span className="to-stop"><b>{depart || "—"}</b><small>Depart</small></span>
+              <span className="to-track" aria-hidden="true">
+                <i />
+                <em>{Number.isFinite(duration) ? `${Math.floor(duration / 60)}h ${duration % 60}m` : ""}</em>
+                <i />
+              </span>
+              <span className="to-stop is-end"><b>{arrive || "—"}</b><small>{dayOffset > 0 ? `Arrive +${dayOffset}d` : "Arrive"}</small></span>
+            </span>
+          ) : (
+            <span className="to-ticket-date">{cardDate ? formatTripDate(cardDate) : "Date not set"}</span>
+          )}
+
+          {(depart || arrive) && (
+            <small className="to-ticket-date">
+              {cardDate ? formatTripDate(cardDate) : "Date not set"}
+              {dayOffset > 0 ? ` · Arrives ${formatTripDate(datePlusDays(cardDate, dayOffset))}` : ""}
+            </small>
+          )}
+        </span>
+
+        <span className="to-ticket-side">
+          <small>
+            {!ticket.pickupId
+              ? "Local, per traveller"
+              : pickupCityName && destinationName
+                ? (isReturn ? `${destinationName} → ${pickupCityName}` : `${pickupCityName} → ${destinationName}`)
+                : "per traveller"}
+          </small>
+          <strong>{formatCurrency(optionFare(ticket, isReturn))}</strong>
+          <span className="to-ticket-cta">
+            {isOtherDate ? "Use this date" : selected ? <><FiCheck aria-hidden="true" /> Selected</> : "Select"}
+          </span>
+        </span>
+      </button>
+    );
+  };
+
   return (
     <>
       <div className="to-panel-head">
         <div>
-          <span>TRANSPORT</span>
+          <span>TRANSPORT{tripDate ? ` · ${formatTripDate(tripDate).toUpperCase()}` : ""}</span>
           <h2>{isReturn ? "Pick your ride home" : "Pick how you get there"}</h2>
         </div>
-        <p>{visibleTickets.length} option{visibleTickets.length === 1 ? "" : "s"}</p>
+        <p>{visibleTickets.length} option{visibleTickets.length === 1 ? "" : "s"} on this date</p>
       </div>
 
       <div className="to-filterbar">
@@ -1292,83 +1434,64 @@ function TicketSection({
       </div>
 
       <div className="to-list to-transport-list">
-        {visibleTickets.map((ticket) => {
-          const key = transportOptionKey(ticket);
-          const selected = key === currentTicketKey;
-          const depart = isReturn ? ticket.returnDepartTime || ticket.departTime : ticket.departTime;
-          const arrive = isReturn ? ticket.returnArriveTime || ticket.arriveTime : ticket.arriveTime;
-          const dayOffset = optionalNumber(isReturn ? ticket.returnArriveDayOffset : ticket.arriveDayOffset) ?? 0;
-          const duration = getDuration(ticket);
-          const Icon = modeIcon(ticket.mode);
-          return (
-            <button
-              type="button"
-              key={key}
-              className={`to-ticket${selected ? " is-selected" : ""}`}
-              aria-pressed={selected}
-              onClick={() => onSelectTicket(key)}
-            >
-              <span className="to-ticket-main">
-                <span className="to-ticket-head">
-                  <span className="to-ticket-icon"><Icon aria-hidden="true" /></span>
-                  <span className="to-ticket-name">
-                    <strong>{ticket.name}</strong>
-                    <small>{ticket.className || "Standard"} · {ticket.mode}</small>
-                    {(ticket.pickupType === "door") && (
-                      <span className="to-ticket-badges">
-                        <span className="to-ticket-badge">Door pickup available</span>
-                        {optionalNumber(ticket.doorPickupFee) > 0 && (
-                          <span className="to-ticket-fee">+{formatCurrency(ticket.doorPickupFee)}</span>
-                        )}
-                      </span>
-                    )}
-                    {(isReturn ? ticket.returnReportPoint : ticket.reportPoint) && (
-                      <span className="to-ticket-place">Report at {isReturn ? ticket.returnReportPoint : ticket.reportPoint}</span>
-                    )}
-                  </span>
-                  {key === bestMatchKey && <span className="to-ribbon is-inline"><FiStar aria-hidden="true" /> Best match</span>}
-                </span>
-
-                {(depart || arrive) ? (
-                  <span className="to-ticket-route">
-                    <span className="to-stop"><b>{depart || "—"}</b><small>Depart</small></span>
-                    <span className="to-track" aria-hidden="true">
-                      <i />
-                      <em>{Number.isFinite(duration) ? `${Math.floor(duration / 60)}h ${duration % 60}m` : ""}</em>
-                      <i />
-                    </span>
-                    <span className="to-stop is-end"><b>{arrive || "—"}</b><small>{dayOffset > 0 ? `Arrive +${dayOffset}d` : "Arrive"}</small></span>
-                  </span>
-                ) : (
-                  <span className="to-ticket-date">{tripDate ? formatTripDate(tripDate) : "Date not set"}</span>
-                )}
-
-                {(depart || arrive) && (
-                  <small className="to-ticket-date">
-                    {tripDate ? formatTripDate(tripDate) : "Date not set"}
-                    {dayOffset > 0 ? ` · Arrives ${formatTripDate(datePlusDays(tripDate, dayOffset))}` : ""}
-                  </small>
-                )}
-              </span>
-
-              <span className="to-ticket-side">
-                <small>
-                  {!ticket.pickupId
-                    ? "Local transport, per traveller"
-                    : pickupCityName && destinationName
-                      ? (isReturn ? `${destinationName} → ${pickupCityName}, per traveller` : `${pickupCityName} → ${destinationName}, per traveller`)
-                      : "per traveller"}
-                </small>
-                <strong>{formatCurrency(optionFare(ticket, isReturn))}</strong>
-                <span className="to-ticket-cta">{selected ? <><FiCheck aria-hidden="true" /> Selected</> : "Select"}</span>
-              </span>
-            </button>
-          );
-        })}
+        {visibleTickets.map((ticket) => renderTicketCard(ticket))}
         {visibleTickets.length === 0 && (
-          <p className="to-nothing"><FiSearch aria-hidden="true" /> No transport matches these filters. Try another time or mode.</p>
+          <p className="to-nothing"><FiSearch aria-hidden="true" /> No transport runs on {tripDate ? formatTripDate(tripDate) : "this date"} for these filters.</p>
         )}
       </div>
+
+      {otherDateItems.length > 0 && (
+        <div className="to-other-dates">
+          <div className="to-other-dates-head">
+            <div>
+              <span>OTHER DATES</span>
+              <h3>Available on nearby dates</h3>
+            </div>
+            <p>Select one to switch your travel date and move it to the top.</p>
+          </div>
+          <div className="to-list to-transport-list">
+            {otherDateItems.map((item) => renderTicketCard(item.ticket, {
+              isOtherDate: true,
+              nextLegDate: item.nextLegDate,
+              nextTripDate: item.nextTripDate,
+            }))}
+          </div>
+        </div>
+      )}
+
+      {pendingDateSwitch && (
+        <div className="to-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDateSwitch(null); }}>
+          <section className="to-date-modal" role="dialog" aria-modal="true" aria-labelledby="to-date-modal-title">
+            <header>
+              <div>
+                <small>TRAVEL DATE CHANGE</small>
+                <h2 id="to-date-modal-title">Change travel date for this transport?</h2>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setPendingDateSwitch(null)}>×</button>
+            </header>
+            <p className="to-date-modal-copy">
+              <strong>{pendingDateSwitch.ticket.name}</strong> ({pendingDateSwitch.ticket.className || pendingDateSwitch.ticket.mode}) runs on{" "}
+              <strong>{formatTripDate(pendingDateSwitch.nextLegDate)}</strong> instead of{" "}
+              <strong>{formatTripDate(tripDate)}</strong>.
+              {isReturn ? ` Switching updates your trip start date to ${formatTripDate(pendingDateSwitch.nextTripDate)}.` : ""}
+            </p>
+            <p className="to-date-modal-question">Do you want to change your travel date according to this transport?</p>
+            <footer>
+              <button type="button" className="to-modal-back" onClick={() => setPendingDateSwitch(null)}>No, keep current date</button>
+              <button
+                type="button"
+                className="to-modal-save"
+                onClick={() => {
+                  onChangeTravelDate?.(pendingDateSwitch.nextTripDate, pendingDateSwitch.key, isReturn);
+                  setPendingDateSwitch(null);
+                }}
+              >
+                Yes, change date <FiArrowRight aria-hidden="true" />
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
     </>
   );
 }

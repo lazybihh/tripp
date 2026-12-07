@@ -1,10 +1,10 @@
 // Signup: name + email + mobile number verified by OTP. No password and no email verification.
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FiArrowRight, FiMail, FiUser } from "react-icons/fi";
+import { useLocation, useNavigate } from "react-router-dom";
+import { FiMail, FiUser, FiMap, FiHeart, FiShield } from "react-icons/fi";
 
-import "./Login.css";
-import sharedDefaults from "../services/sharedDefaults";
+import "./Signup.css";
+import AuthShell from "../components/AuthShell";
 import OtpVerify from "../components/OtpVerify";
 import { authService } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
@@ -13,7 +13,6 @@ import { afterLoginPath } from "./Login";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Signup = () => {
-  const t = (key) => sharedDefaults[key] ?? "";
   const navigate = useNavigate();
   const location = useLocation();
   const { refresh } = useAuth();
@@ -41,56 +40,51 @@ const Signup = () => {
   };
 
   return (
-    <main className="login-page">
-      <div className="login-wrapper">
-        <section className="login-visual">
-          <div className="login-overlay"></div>
-          <div className="login-visual-content">
-            <span className="login-kicker">{t("login.page.text1")}</span>
-            <h1>
-              {t("login.page.text2")}
-              <br />
-              <em>{t("login.page.text3")}</em>
-            </h1>
-            <p>{t("login.page.text4")}</p>
+    <AuthShell
+      className="signup-page"
+      kicker="Join us"
+      title="Start planning your"
+      accent="next journey."
+      text="Create a free account to save trip plans, build a wishlist and manage your bookings."
+      points={[
+        [FiMap, "Save and revisit your trip plans"],
+        [FiHeart, "Keep a wishlist of places you love"],
+        [FiShield, "Secure one-time code, no password to remember"],
+      ]}
+      heading={{
+        label: "Create your account",
+        title: "Register in",
+        accent: "one minute",
+        text: "Your mobile number is your login. Your email is only used to send booking updates and receipts.",
+      }}
+      footer={{
+        label: "Already registered?",
+        linkText: "Log in",
+        to: "/login",
+        state: location.state,
+        note: "Use the same mobile number to log in.",
+      }}
+    >
+      <div className="signup-fields">
+        <div className="signup-field">
+          <label htmlFor="reg-name">Full name</label>
+          <div className="signup-input">
+            <FiUser aria-hidden="true" />
+            <input id="reg-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} autoComplete="name" placeholder="Your full name" aria-required="true" />
           </div>
-        </section>
-
-        <section className="login-form-section">
-          <div className="login-form-box">
-            <div className="login-heading">
-              <span>CREATE YOUR ACCOUNT</span>
-              <h2>Register in <em>one minute</em></h2>
-              <p>Your mobile number is your login. Your email is only used to send booking updates and receipts.</p>
-            </div>
-
-            <div className="login-field">
-              <label htmlFor="reg-name">Full name</label>
-              <div className="login-input">
-                <FiUser />
-                <input id="reg-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} autoComplete="name" placeholder="Your full name" />
-              </div>
-            </div>
-            <div className="login-field">
-              <label htmlFor="reg-email">Email address</label>
-              <div className="login-input">
-                <FiMail />
-                <input id="reg-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={120} autoComplete="email" placeholder="you@example.com" />
-              </div>
-            </div>
-
-            <OtpVerify purpose="register" sendLabel="Send OTP" verifyLabel="Verify and create account" beforeSend={beforeSend} onVerified={onVerified} />
-            {error && <p className="otp-error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
-
-            <div className="login-divider"><span>Already registered?</span></div>
-            <div className="login-signup">
-              <span>Use the same mobile number to log in.</span>
-              <Link to="/login" state={location.state}>Log in <FiArrowRight /></Link>
-            </div>
+        </div>
+        <div className="signup-field">
+          <label htmlFor="reg-email">Email address</label>
+          <div className="signup-input">
+            <FiMail aria-hidden="true" />
+            <input id="reg-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={120} autoComplete="email" placeholder="you@example.com" aria-required="true" />
           </div>
-        </section>
+        </div>
       </div>
-    </main>
+
+      <OtpVerify purpose="register" sendLabel="Send OTP" verifyLabel="Verify and create account" beforeSend={beforeSend} onVerified={onVerified} />
+      {error && <p className="otp-error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
+    </AuthShell>
   );
 };
 

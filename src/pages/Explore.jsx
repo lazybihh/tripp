@@ -9,6 +9,10 @@ import {
   FiStar,
   FiCompass,
   FiChevronRight,
+  FiAward,
+  FiTrendingUp,
+  FiChevronDown,
+  FiX,
 } from "react-icons/fi";
 
 import { useWishlist } from "../context/WishlistContext";
@@ -34,7 +38,18 @@ const Explore = () => {
     .map((id) => getById(id))
     .filter((destination) => destination && destination.published !== false)
     .slice(0, contentLimits["explore.page.featured"]);
+  const featuredIds = new Set(featured.map((destination) => destination.id));
+  const categoryNameOf = (item) =>
+    (item.categories || [])
+      .map((id) => categories.find((category) => category.id === id)?.name)
+      .find(Boolean);
   const filters = useMemo(() => [{ id: "all", name: "All" }, ...categories], [categories]);
+  const categoryCounts = useMemo(() => {
+    const counts = {};
+    destinations.forEach((item) => (item.categories || []).forEach((id) => { counts[id] = (counts[id] || 0) + 1; }));
+    return counts;
+  }, [destinations]);
+  const heroCategories = categories.filter((category) => categoryCounts[category.id] > 0).slice(0, 4);
   const [selectedFilter, setActiveFilter] = useState("all");
   const activeFilter = filters.some((filter) => filter.id === selectedFilter) ? selectedFilter : "all";
   const [search, setSearch] = useState("");
@@ -56,16 +71,17 @@ const Explore = () => {
 
       const searchMatch =
         !query ||
-        item.name.toLowerCase().includes(query) ||
-        item.state.toLowerCase().includes(query) ||
+        String(item.name || "").toLowerCase().includes(query) ||
+        String(item.state || "").toLowerCase().includes(query) ||
+        String(item.tag || "").toLowerCase().includes(query) ||
         assignedCategoryNames.some((category) => category.toLowerCase().includes(query));
 
       return filterMatch && searchMatch;
     });
   }, [destinations, categories, activeFilter, search]);
 
-  // ================= PAGINATION (12 cards per page) =================
-  const PAGE_SIZE = 12;
+  // ================= PAGINATION (6 cards per page) =================
+  const PAGE_SIZE = 6;
   const [page, setPage] = useState(1);
   const pageCount = Math.max(1, Math.ceil(filteredDestinations.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -113,6 +129,7 @@ const Explore = () => {
           className="explore-hero-image"
           src={t("explore.page.img1")}
           alt={t("explore.page.alt1")}
+          fetchPriority="high"
         />
 
         <div className="explore-hero-overlay" />
@@ -158,11 +175,23 @@ const Explore = () => {
 
           </div>
 
-          <div className="hero-mini-info">
-            <span>{t("explore.page.text6")}</span>
-            <span>{t("explore.page.text7")}</span>
-            <span>{t("explore.page.text8")}</span>
-          </div>
+          {heroCategories.length > 0 && (
+            <div className="hero-mini-info">
+              <span className="hero-tags-label">Popular</span>
+              {heroCategories.map((category) => (
+                <button
+                  type="button"
+                  key={category.id}
+                  onClick={() => {
+                    setActiveFilter(category.id);
+                    handleExplore();
+                  }}
+                >
+                  {category.name}
+                </button>
+              ))}
+            </div>
+          )}
 
         </div>
       </section>)}
@@ -201,8 +230,11 @@ const Explore = () => {
 
         <div className="destination-slider">
 
-          {featured.map((item) => (
+          {featured.map((item, index) => {
+            const trendPrice = getDestinationPriceText(item, rules);
+            const trendCategory = categoryNameOf(item);
 
+            return (
             <Link
               to={destinationPath(item)}
               className="trend-card"
@@ -212,9 +244,14 @@ const Explore = () => {
               <img
                 src={item.image}
                 alt={item.name}
+                loading="lazy"
               />
 
               <div className="trend-gradient" />
+
+              <span className="trend-rank">{String(index + 1).padStart(2, "0")}</span>
+
+              {trendCategory && (<span className="trend-chip">{trendCategory}</span>)}
 
               <div className="trend-content">
 
@@ -236,6 +273,8 @@ const Explore = () => {
                     {item.rating}
                   </span>
 
+                  {trendPrice && (<span className="trend-price">{trendPrice}</span>)}
+
                   <span className="trend-arrow">
                     <FiChevronRight />
                   </span>
@@ -244,9 +283,13 @@ const Explore = () => {
 
               </div>
 
-            </Link>
+              <span className="trend-open" aria-hidden="true">
+                <FiArrowUpRight />
+              </span>
 
-          ))}
+            </Link>
+            );
+          })}
 
         </div>
 
@@ -275,10 +318,32 @@ const Explore = () => {
 
           </div>
 
+          {/* SECTION SEARCH */}
+          <div className="discover-search">
+            <FiSearch className="discover-search-icon" />
+            <input
+              type="text"
+              aria-label="Search destinations"
+              placeholder="Search by name, state or style"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="discover-search-clear"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+              >
+                <FiX />
+              </button>
+            )}
+          </div>
+
         </div>
 
 
-        {/* ================= FILTERS ================= */}
+        {/* ================= FILTERS (chips on desktop) ================= */}
         <div className="filter-row">
 
           {filters.map((filter) => (
@@ -291,14 +356,42 @@ const Explore = () => {
                   ? "active"
                   : ""
               }
+              aria-pressed={activeFilter === filter.id}
               onClick={() => setActiveFilter(filter.id)}
             >
               {filter.name}
+              {filter.id !== "all" && categoryCounts[filter.id] > 0 && (
+                <span className="filter-count">{categoryCounts[filter.id]}</span>
+              )}
             </button>
 
           ))}
 
         </div>
+
+        {/* ================= FILTERS (dropdown on small screens) ================= */}
+        <div className="filter-select">
+          <select
+            aria-label="Filter by category"
+            value={activeFilter}
+            onChange={(e) => setActiveFilter(e.target.value)}
+          >
+            {filters.map((filter) => (
+              <option key={filter.id} value={filter.id}>
+                {filter.id === "all"
+                  ? `All destinations (${destinations.length})`
+                  : `${filter.name} (${categoryCounts[filter.id] || 0})`}
+              </option>
+            ))}
+          </select>
+          <FiChevronDown />
+        </div>
+
+        {filteredDestinations.length > 0 && (
+          <p className="discover-count" aria-live="polite">
+            Showing {(currentPage - 1) * PAGE_SIZE + 1}–{(currentPage - 1) * PAGE_SIZE + visibleDestinations.length} of {filteredDestinations.length} destinations
+          </p>
+        )}
 
 
         {/* =================================================
@@ -309,8 +402,13 @@ const Explore = () => {
           <>
           <div className="discover-grid">
 
-            {visibleDestinations.map((item) => (
+            {visibleDestinations.map((item) => {
+              const priceText = getDestinationPriceText(item, rules);
+              const categoryName = categoryNameOf(item);
+              const isTopRated = Number(item.rating) >= 4.8;
+              const isTrending = featuredIds.has(item.id);
 
+              return (
               <article
                 className="destination-card"
                 key={item.id}
@@ -320,6 +418,7 @@ const Explore = () => {
                 <Link
                   to={destinationPath(item)}
                   className="destination-image-link"
+                  aria-label={item.name}
                 >
 
                   <div className="destination-image">
@@ -327,29 +426,43 @@ const Explore = () => {
                     <img
                       src={item.image}
                       alt={item.name}
+                      loading="lazy"
                     />
 
                     <div className="destination-image-top">
 
-                      {item.tag && (<span className="destination-tag">
-                        {item.tag}
-                      </span>)}
+                      <div className="destination-badges">
 
-                      <span className="destination-location">
-                        <FiMapPin />
-                        {item.state}
-                      </span>
+                        {item.tag && (<span className="destination-tag">
+                          {item.tag}
+                        </span>)}
+
+                        {isTopRated ? (
+                          <span className="destination-badge badge-top">
+                            <FiAward />
+                            Top rated
+                          </span>
+                        ) : isTrending ? (
+                          <span className="destination-badge badge-trending">
+                            <FiTrendingUp />
+                            Trending
+                          </span>
+                        ) : null}
+
+                      </div>
 
                     </div>
+
+                    <span className="destination-open" aria-hidden="true">
+                      <FiArrowUpRight />
+                    </span>
 
                   </div>
 
                 </Link>
 
 
-                {/* =================================================
-                    WISHLIST HEART
-                ================================================= */}
+                {/* WISHLIST HEART */}
                 <button
                   type="button"
                   className={`like-btn ${
@@ -368,7 +481,7 @@ const Explore = () => {
                 </button>
 
 
-                {/* INFO */}
+                {/* INFO (sits on the photo) */}
                 <div className="destination-info">
 
                   <div className="destination-title-row">
@@ -386,26 +499,35 @@ const Explore = () => {
 
                   </div>
 
+                  <div className="destination-meta">
 
-                  <p>
-                    {item.description}
-                  </p>
+                    <span className="destination-location">
+                      <FiMapPin />
+                      {item.state}
+                    </span>
 
+                    {categoryName && (
+                      <span className="destination-category">{categoryName}</span>
+                    )}
+
+                  </div>
 
                   {/* FOOTER */}
                   <div className="destination-footer">
 
-                    <div className="price-box">
+                    {priceText ? (
+                      <div className="price-box">
 
-                      <small>
-                        {t("explore.page.text14")}
-                      </small>
+                        <small>
+                          {t("explore.page.text14")}
+                        </small>
 
-                      <strong>
-                        {getDestinationPriceText(item, rules)}
-                      </strong>
+                        <strong>
+                          {priceText}
+                        </strong>
 
-                    </div>
+                      </div>
+                    ) : <span />}
 
 
                     {t("explore.page.text15") && (<Link
@@ -421,8 +543,8 @@ const Explore = () => {
                 </div>
 
               </article>
-
-            ))}
+              );
+            })}
 
           </div>
 

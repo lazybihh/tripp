@@ -73,7 +73,7 @@ export const defaultSettings = {
       "Full board": { "veg": 750, "nonVeg": 1000 }
     },
     "minDaysAhead": 2,
-    "maxAdvanceDays": 365,
+    "maxAdvanceDays": 730,
     "maxTravellers": 10,
     "transportBuffers": {
       "Flight": { "toHotel": 60, "toStation": 90, "safety": 90 },
