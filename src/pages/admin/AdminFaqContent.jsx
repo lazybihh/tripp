@@ -11,7 +11,8 @@ import contactService from "../../services/contactService";
 import { wishlistContentService } from "../../services/wishlistService";
 import sharedDefaults from "../../services/sharedDefaults";
 import { useDestinations } from "../../services/destinationService";
-import contentMeta, { contentPages, contentLimits } from "../../services/contentMeta";
+import contentMeta from "./content/faqsMeta";
+import { contentPages } from "./AdminLayout";
 import uploadService from "../../services/uploadService";
 import { iconNames, SearchSelect } from "../../components/SharedUi";
 import { getDestinationPriceText } from "../../services/plannerService.js";
@@ -379,7 +380,7 @@ function ListEditor({ listKey, value, defaultValue = [], onChange, onError, hint
   const { destinations } = useDestinations();
 
   const items = value || [];
-  const max = contentLimits[listKey] || Infinity;
+  const max = Infinity;
   const full = items.length >= max;
   const defaultFirst = (defaultValue || [])[0];
   const linksDestination = defaultFirst && typeof defaultFirst === "object" && "destinationId" in defaultFirst;

@@ -7,10 +7,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useDestinations } from "../services/destinationService";
 import { SearchSelect } from "./SharedUi";
-import { contentLimits } from "../services/contentMeta";
 
-export default function DestinationPicker({ value, onChange, listKey }) {
-  const max = contentLimits[listKey] || Infinity;
+export default function DestinationPicker({ value, onChange, max = Infinity }) {
   const { destinations, getById } = useDestinations();
   const [choice, setChoice] = useState("");
 

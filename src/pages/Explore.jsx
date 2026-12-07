@@ -18,7 +18,6 @@ import {
 import { useWishlist } from "../context/WishlistContext";
 
 import "./Explore.css";
-import { contentLimits } from "../services/contentMeta";
 import { Pagination } from "../components/SharedUi";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/exploreService";
@@ -29,6 +28,9 @@ import { getDestinationPriceText } from "../services/plannerService.js";
 
 
 
+// How many destinations the "Trending now" row shows, and how many the admin editor allows.
+export const FEATURED_LIMIT = 5;
+
 const Explore = () => {
   const { t, list, on } = useContent(pageContentService);
   // every destination comes from the master list (Destinations admin)
@@ -37,7 +39,7 @@ const Explore = () => {
   const featured = list("explore.page.featured")
     .map((id) => getById(id))
     .filter((destination) => destination && destination.published !== false)
-    .slice(0, contentLimits["explore.page.featured"]);
+    .slice(0, FEATURED_LIMIT);
   const featuredIds = new Set(featured.map((destination) => destination.id));
   const categoryNameOf = (item) =>
     (item.categories || [])

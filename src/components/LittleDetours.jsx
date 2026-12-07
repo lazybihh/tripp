@@ -7,7 +7,6 @@ import {
 
 import "./LittleDetours.css";
 
-import { contentLimits } from "../services/contentMeta";
 import { useNavigate } from "react-router-dom";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/homeService";
@@ -16,10 +15,13 @@ import { NoDestinations } from "./SharedUi";
 import { DynIcon } from "./SharedUi";
 
 
+// How many detours the section shows, and how many the admin editor allows.
+export const DETOURS_LIMIT = 4;
+
 const LittleDetours = () => {
   const { t, list, on } = useContent(pageContentService);
   const { destinations, linkItems } = useDestinations();
-  const detours = linkItems(list("home.detours.detours"), true).slice(0, contentLimits["home.detours.detours"]);
+  const detours = linkItems(list("home.detours.detours"), true).slice(0, DETOURS_LIMIT);
 
   const navigate = useNavigate();
   const [active, setActive] = useState(0);

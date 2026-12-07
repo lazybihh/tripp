@@ -9,12 +9,14 @@ import {
 
 import "./TravelTape.css";
 
-import { contentLimits } from "../services/contentMeta";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/homeService";
 import { useDestinations, destinationPath, toId } from "../services/destinationService";
 import { NoDestinations } from "./SharedUi";
 
+
+// How many destinations the tape shows, and how many the admin editor allows.
+export const TAPE_DESTINATIONS_LIMIT = 10;
 
 const TravelTape = () => {
   const { t, on, list } = useContent(pageContentService);
@@ -23,7 +25,7 @@ const TravelTape = () => {
   const master = list("home.tape.destinations")
     .map((x) => getById(toId(x)))
     .filter((d) => d && d.published !== false)
-    .slice(0, contentLimits["home.tape.destinations"]);
+    .slice(0, TAPE_DESTINATIONS_LIMIT);
   const navigate = useNavigate();
   const pad = (n) => String(n).padStart(2, "0");
   const destinations = master.map((d, index) => ({

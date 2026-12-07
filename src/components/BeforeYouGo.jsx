@@ -5,15 +5,17 @@ import {
 } from "react-icons/fi";
 
 import "./BeforeYouGo.css";
-import { contentLimits } from "../services/contentMeta";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/homeService";
 import { DynIcon } from "./SharedUi";
 
 
+// How many items the section shows, and how many the admin editor allows.
+export const BEFORE_ITEMS_LIMIT = 4;
+
 const BeforeYouGo = () => {
   const { t, list, on } = useContent(pageContentService);
-  const beforeItems = list("home.before.beforeItems").slice(0, contentLimits["home.before.beforeItems"]);
+  const beforeItems = list("home.before.beforeItems").slice(0, BEFORE_ITEMS_LIMIT);
   return (
     on("home.before.sec1") ? (<section className="before-go">
       <div className="before-go-container">

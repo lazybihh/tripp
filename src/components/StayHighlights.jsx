@@ -8,13 +8,15 @@ import { createPortal } from "react-dom";
 import { FiArrowUpRight, FiMapPin, FiStar, FiX } from "react-icons/fi";
 import "./StayHighlights.css";
 
-import { contentLimits } from "../services/contentMeta";
 import { Link, useNavigate } from "react-router-dom";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/homeService";
 import { useDestinations, destinationPath } from "../services/destinationService";
 import { hotelImages, hotelStars } from "../services/plannerService.js";
 import { NoDestinations } from "./SharedUi";
+
+// How many stays the home section curates, and how many the admin editor allows.
+export const STAYS_LIMIT = 3;
 
 const HOLD_MS = 5500;   // how long a set of hotels stays on screen
 const LEAVE_MS = 550;   // how long the leaving animation runs before the next set slides in
@@ -202,7 +204,7 @@ const StayHighlights = () => {
   const navigate = useNavigate();
 
   // The hotels chosen in Home content come first, so they are what visitors see first.
-  const curated = linkItems(list("home.stays.stays")).slice(0, contentLimits["home.stays.stays"]).map(curatedCard);
+  const curated = linkItems(list("home.stays.stays")).slice(0, STAYS_LIMIT).map(curatedCard);
   const planned = publishedDestinations.flatMap((destination) =>
     (Array.isArray(destination.planner?.hotels) ? destination.planner.hotels : [])
       .filter((hotel) => hotel && String(hotel.name || "").trim())

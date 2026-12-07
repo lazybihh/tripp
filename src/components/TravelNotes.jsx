@@ -7,7 +7,6 @@ import {
 
 import "./TravelNotes.css";
 
-import { contentLimits } from "../services/contentMeta";
 import { useNavigate } from "react-router-dom";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/homeService";
@@ -15,10 +14,13 @@ import { useDestinations, destinationPath } from "../services/destinationService
 import { NoDestinations } from "./SharedUi";
 
 
+// How many notes the section shows, and how many the admin editor allows.
+export const NOTES_LIMIT = 3;
+
 const TravelNotes = () => {
   const { t, list, on } = useContent(pageContentService);
   const { destinations, linkItems } = useDestinations();
-  const notes = linkItems(list("home.notes.notes"), true).slice(0, contentLimits["home.notes.notes"]);
+  const notes = linkItems(list("home.notes.notes"), true).slice(0, NOTES_LIMIT);
 
   const navigate = useNavigate();
   // a card with a location opens that destination's page

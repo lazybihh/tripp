@@ -11,7 +11,9 @@ import contactService from "../../services/contactService";
 import { wishlistContentService } from "../../services/wishlistService";
 import sharedDefaults from "../../services/sharedDefaults";
 import destinationService from "../../services/destinationService";
-import contentMeta, { contentPages } from "../../services/contentMeta";
+import contentMeta from "./content/exploreMeta";
+import { contentPages } from "./AdminLayout";
+import { FEATURED_LIMIT } from "../Explore";
 import DestinationPicker from "../../components/DestinationPicker";
 import uploadService from "../../services/uploadService";
 import "./AdminSiteEditor.css";
@@ -89,7 +91,7 @@ function Field({ k, value, changed, onChange, onReset, onError }) {
     );
   else if (m.type === "img") control = <MediaInput value={value} onChange={onChange} onError={onError} />;
   else if (m.type === "destpicks")
-    control = <DestinationPicker value={value} onChange={onChange} listKey={k} />;
+    control = <DestinationPicker value={value} onChange={onChange} max={FEATURED_LIMIT} />;
   else if (m.type === "link")
     control = (
       <>

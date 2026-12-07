@@ -10,7 +10,8 @@ import guidesService from "../../services/guidesService";
 import contactService from "../../services/contactService";
 import { wishlistContentService } from "../../services/wishlistService";
 import sharedDefaults from "../../services/sharedDefaults";
-import contentMeta, { contentPages } from "../../services/contentMeta";
+import contentMeta from "./content/aboutMeta";
+import { contentPages } from "./AdminLayout";
 import uploadService from "../../services/uploadService";
 import "./AdminSiteEditor.css";
 

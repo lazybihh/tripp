@@ -5,19 +5,20 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import "./TravelMood.css";
-import { contentLimits } from "../services/contentMeta";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/homeService";
 import { useDestinations, destinationPath } from "../services/destinationService";
 import { NoDestinations } from "./SharedUi";
 import { DynIcon } from "./SharedUi";
 
+// How many moods the home section shows, and how many the admin editor allows.
+export const MOOD_LIMIT = 6;
 
 const TravelMood = () => {
   const { t, list, on } = useContent(pageContentService);
   const navigate = useNavigate();
   const { publishedDestinations, linkItems } = useDestinations();
-  const moods = linkItems(list("home.mood.moods"), false, true).slice(0, contentLimits["home.mood.moods"]);
+  const moods = linkItems(list("home.mood.moods"), false, true).slice(0, MOOD_LIMIT);
 
   const openDestination = (destinationId) => {
     const destination = moods.find((item) => item.destinationId === destinationId)?.destination;

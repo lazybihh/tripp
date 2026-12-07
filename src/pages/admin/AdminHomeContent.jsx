@@ -11,7 +11,15 @@ import contactService from "../../services/contactService";
 import { wishlistContentService } from "../../services/wishlistService";
 import sharedDefaults from "../../services/sharedDefaults";
 import { useDestinations } from "../../services/destinationService";
-import contentMeta, { contentPages, contentLimits } from "../../services/contentMeta";
+import contentMeta from "./content/homeMeta";
+import { contentPages } from "./AdminLayout";
+import { MOOD_LIMIT } from "../../components/TravelMood";
+import { POPULAR_DESTINATIONS_LIMIT } from "../../components/PopularDestinations";
+import { TAPE_DESTINATIONS_LIMIT } from "../../components/TravelTape";
+import { DETOURS_LIMIT } from "../../components/LittleDetours";
+import { STAYS_LIMIT } from "../../components/StayHighlights";
+import { NOTES_LIMIT } from "../../components/TravelNotes";
+import { BEFORE_ITEMS_LIMIT } from "../../components/BeforeYouGo";
 import DestinationPicker from "../../components/DestinationPicker";
 import uploadService from "../../services/uploadService";
 import { iconNames, SearchSelect } from "../../components/SharedUi";
@@ -36,6 +44,17 @@ const TYPE_NAMES = {
   vis: "Section",
   list: "List",
   destpicks: "Destinations",
+};
+
+// The most items each home list may hold, read from the section that displays it.
+const LIST_LIMITS = {
+  "home.mood.moods": MOOD_LIMIT,
+  "home.popular.destinations": POPULAR_DESTINATIONS_LIMIT,
+  "home.tape.destinations": TAPE_DESTINATIONS_LIMIT,
+  "home.detours.detours": DETOURS_LIMIT,
+  "home.stays.stays": STAYS_LIMIT,
+  "home.notes.notes": NOTES_LIMIT,
+  "home.before.beforeItems": BEFORE_ITEMS_LIMIT,
 };
 
 const SITE_LINKS = [
@@ -97,7 +116,7 @@ function Field({ k, value, changed, onChange, onReset, onError }) {
   else if (m.type === "list")
     control = <ListEditor listKey={k} value={value} defaultValue={getDefault(k)} hint={m.hint} onChange={onChange} onError={onError} />;
   else if (m.type === "destpicks")
-    control = <DestinationPicker value={value} onChange={onChange} listKey={k} />;
+    control = <DestinationPicker value={value} onChange={onChange} max={LIST_LIMITS[k]} />;
   else if (m.type === "link")
     control = (
       <>
@@ -382,7 +401,7 @@ function ListEditor({ listKey, value, defaultValue = [], onChange, onError, hint
   const { destinations } = useDestinations();
 
   const items = value || [];
-  const max = contentLimits[listKey] || Infinity;
+  const max = LIST_LIMITS[listKey] || Infinity;
   const full = items.length >= max;
   const defaultFirst = (defaultValue || [])[0];
   const linksDestination = defaultFirst && typeof defaultFirst === "object" && "destinationId" in defaultFirst;

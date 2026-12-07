@@ -1,7 +1,6 @@
 // AdminLayout: Application module for pages/admin/AdminLayout.jsx.
 import { Fragment, useEffect, useState } from "react";
 import { Outlet, matchPath, useLocation, useNavigate, useOutletContext } from "react-router-dom";
-import { contentPages } from "../../services/contentMeta";
 import {
   FiChevronDown,
   FiChevronRight,
@@ -28,6 +27,18 @@ import { settingsService } from "../../services/adminService";
 import "./AdminLayout.css";
 
 const ADMIN = "/admin-secret";
+
+// The website pages the content editor can edit, in sidebar order.
+export const contentPages = [
+  { id: "home", label: "Home Page", icon: "🏠", path: "/" },
+  { id: "explore", label: "Explore Page", icon: "🧭", path: "/explore" },
+  { id: "destinations", label: "Destinations Page", icon: "🗺️", path: "/destinations" },
+  { id: "about", label: "About Us Page", icon: "ℹ️", path: "/about-us" },
+  { id: "faqs", label: "FAQs Page", icon: "❓", path: "/faqs" },
+  { id: "guides", label: "Guides Page", icon: "📖", path: "/guides" },
+  { id: "contact", label: "Contact Page", icon: "📞", path: "/contact" },
+  { id: "wishlist", label: "Wishlist Drawer", icon: "❤️", path: "/" },
+];
 
 // The four pages of one destination. They need a destination id, so the sidebar opens them for the
 // destination that is currently open, or sends the admin to the list to pick one.
