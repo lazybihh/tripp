@@ -7,6 +7,8 @@ import Settings from "../models/Settings.js";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
 import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
+import { finite, localDateString, parseStayStars, hotelStars, hotelMatchesStay, transportOptions, transportOptionKey, transportForPickup, plannerFor, isPlannable } from "../../shared/planner/basics.js";
+export { transportForPickup, isPlannable };
 import { getPartyUnits, normalizeTripParty } from "../../shared/planner/party.js";
 export { getPartyUnits, normalizeTripParty };
 import { mergeTransportBuffers, transportBuffersFor, withDefaults, tierFor, capValue } from "../../shared/planner/ruleMerge.js";
@@ -18,7 +20,7 @@ export { MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, DEFAULT_TRANSPO
 export { DEFAULT_PLANNER_RULES };
 
 
-const finite = (value) => typeof value === "number" && Number.isFinite(value);
+
 
 // ---------- rules ----------
 
@@ -31,7 +33,7 @@ const finite = (value) => typeof value === "number" && Number.isFinite(value);
 // Fills every missing rule with its default.
 
 
-const plannerFor = (destination) => destination?.planner || {};
+
 
 
 
@@ -42,9 +44,7 @@ export function getBudgetCap(label, rules = DEFAULT_PLANNER_RULES) {
   return tier ? capValue(tier) : 0;
 }
 
-function localDateString(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
+
 
 export function getMinDate(rules = DEFAULT_PLANNER_RULES) {
   const date = new Date();
@@ -60,57 +60,25 @@ export function getMaxDate(rules = DEFAULT_PLANNER_RULES) {
   return localDateString(date);
 }
 
-export function isPlannable(destination) {
-  return Boolean(destination && destination.published !== false && plannerFor(destination).enabled === true);
-}
+
 
 // ---------- stays and transport ----------
 
-const parseStayStars = (stay) => {
-  const match = /^([1-5])\s*star$/i.exec(String(stay || "").trim());
-  return match ? Number(match[1]) : null;
-};
+
 
 // Stars of a hotel. Older saved hotels have no `stars`, so it comes from the rating.
-function hotelStars(hotel) {
-  const stars = Number(hotel?.stars);
-  if (Number.isInteger(stars) && stars >= 1 && stars <= 5) return stars;
-  const rating = Number(hotel?.rating);
-  if (Number.isFinite(rating) && rating > 0) return Math.min(5, Math.max(1, Math.round(rating)));
-  return 3;
-}
+
 
 // Does the hotel belong to the chosen stay ("3 Star", or an old type such as "Resort")?
-function hotelMatchesStay(hotel, stay) {
-  const wanted = parseStayStars(stay);
-  if (wanted !== null) return hotelStars(hotel) === wanted;
-  return hotel?.type === stay;
-}
+
 
 // One row per bookable choice: every ticket class of a transport item,
 // or the item itself when it has no classes (older data).
-function transportOptions(item) {
-  const classes = Array.isArray(item?.classes) ? item.classes : [];
-  if (!classes.length) return [{ ...item, itemId: item?.id, classId: "", className: "" }];
-  return classes.map((cls) => ({
-    ...item,
-    itemId: item.id,
-    classId: cls.id,
-    className: cls.name,
-    price: cls.price,
-    priceType: cls.priceType || item.priceType,
-    returnPrice: optionalNumber(cls.returnPrice),
-  }));
-}
 
-const transportOptionKey = (option) => `${option.itemId}::${option.classId || ""}`;
 
-export function transportForPickup(transports = [], pickupCityId = "", ownTransport = false) {
-  const list = (Array.isArray(transports) ? transports : []).filter((item) => item && item.active !== false);
-  if (ownTransport) return list.filter((item) => !item.pickupId);
-  if (!pickupCityId) return list;
-  return list.filter((item) => !item.pickupId || item.pickupId === pickupCityId);
-}
+
+
+
 
 // ---------- who is travelling ----------
 

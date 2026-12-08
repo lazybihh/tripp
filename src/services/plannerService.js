@@ -4,6 +4,8 @@ import { foodSelectionsWithDefaults, optionalNumber, resolvePlaceActivityKeys } 
 import { migratePlaces } from "../../shared/migratePlaces.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
 import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
+import { finite, localDateString, parseStayStars, hotelStars, hotelMatchesStay, transportOptions, transportOptionKey, transportForPickup, plannerFor, isPlannable } from "../../shared/planner/basics.js";
+export { parseStayStars, hotelStars, hotelMatchesStay, transportOptions, transportOptionKey, transportForPickup, plannerFor, isPlannable };
 import { getPartyUnits, normalizeTripParty } from "../../shared/planner/party.js";
 export { getPartyUnits, normalizeTripParty };
 import { mergeTransportBuffers, transportBuffersFor, withDefaults, tierFor, capValue } from "../../shared/planner/ruleMerge.js";
@@ -62,26 +64,13 @@ export const TRANSPORT_CLASS_PRESETS = {
   Local: ["Auto Rickshaw", "Local Taxi", "Local Bus", "Ferry"],
 };
 
-export const parseStayStars = (stay) => {
-  const match = /^([1-5])\s*star$/i.exec(String(stay || "").trim());
-  return match ? Number(match[1]) : null;
-};
+
 
 // Stars of a hotel. Older saved hotels have no `stars`, so it comes from the rating.
-export function hotelStars(hotel) {
-  const stars = Number(hotel?.stars);
-  if (Number.isInteger(stars) && stars >= 1 && stars <= 5) return stars;
-  const rating = Number(hotel?.rating);
-  if (Number.isFinite(rating) && rating > 0) return Math.min(5, Math.max(1, Math.round(rating)));
-  return 3;
-}
+
 
 // Does the hotel belong to the chosen stay ("3 Star", or an old type such as "Resort")?
-export function hotelMatchesStay(hotel, stay) {
-  const wanted = parseStayStars(stay);
-  if (wanted !== null) return hotelStars(hotel) === wanted;
-  return hotel?.type === stay;
-}
+
 
 // Main image first, then the gallery, without empties or duplicates.
 export function hotelImages(hotel) {
@@ -91,28 +80,11 @@ export function hotelImages(hotel) {
 
 // One row per bookable choice: every ticket class of a transport item,
 // or the item itself when it has no classes (older data).
-export function transportOptions(item) {
-  const classes = Array.isArray(item?.classes) ? item.classes : [];
-  if (!classes.length) return [{ ...item, itemId: item?.id, classId: "", className: "" }];
-  return classes.map((cls) => ({
-    ...item,
-    itemId: item.id,
-    classId: cls.id,
-    className: cls.name,
-    price: cls.price,
-    priceType: cls.priceType || item.priceType,
-    returnPrice: optionalNumber(cls.returnPrice),
-  }));
-}
 
-export const transportOptionKey = (option) => `${option.itemId}::${option.classId || ""}`;
 
-export function transportForPickup(transports = [], pickupCityId = "", ownTransport = false) {
-  const list = (Array.isArray(transports) ? transports : []).filter((item) => item && item.active !== false);
-  if (ownTransport) return list.filter((item) => !item.pickupId);
-  if (!pickupCityId) return list;
-  return list.filter((item) => !item.pickupId || item.pickupId === pickupCityId);
-}
+
+
+
 
 export function formatCsvCell(value) {
   const text = String(value ?? "");
@@ -168,7 +140,7 @@ export { DEFAULT_PLANNER_RULES };
 // Fills every missing rule with its default (frontend name: mergePlannerRules).
 
 
-export const plannerFor = (destination) => destination?.planner || {};
+
 
 
 
@@ -632,9 +604,7 @@ export function getBudgetCap(label, rules = DEFAULT_PLANNER_RULES) {
   return tier ? capValue(tier) : 0;
 }
 
-function localDateString(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
+
 
 export function getMinDate(rules = DEFAULT_PLANNER_RULES) {
   const date = new Date();
@@ -650,9 +620,7 @@ export function getMaxDate(rules = DEFAULT_PLANNER_RULES) {
   return localDateString(date);
 }
 
-export function isPlannable(destination) {
-  return Boolean(destination && destination.published !== false && plannerFor(destination).enabled === true);
-}
+
 
 // `resolveMaxDays(planner)` turns the destination's maxDays into a number; the frontend and backend read a
 // missing/odd maxDays differently, so each wrapper passes its own.
