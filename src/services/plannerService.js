@@ -4,6 +4,8 @@ import { foodSelectionsWithDefaults, optionalNumber, resolvePlaceActivityKeys } 
 import { migratePlaces } from "../../shared/migratePlaces.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
 import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
+import { mealPlanOf, mealsCoveredOf, isNonVegText, isVegText, MEAL_PLAN_FOOD, foodItemText, legacyFoodItemsForPlan, legacyMealPrice, defaultMealPrice, resolveMealPrices, hotelMealMenu, dietForFoodSelections, effectiveFoodSelections } from "../../shared/planner/meals.js";
+export { mealPlanOf, mealsCoveredOf, legacyFoodItemsForPlan, defaultMealPrice, resolveMealPrices, hotelMealMenu, dietForFoodSelections };
 import { finite, localDateString, parseStayStars, hotelStars, hotelMatchesStay, transportOptions, transportOptionKey, transportForPickup, plannerFor, isPlannable } from "../../shared/planner/basics.js";
 export { parseStayStars, hotelStars, hotelMatchesStay, transportOptions, transportOptionKey, transportForPickup, plannerFor, isPlannable };
 import { getPartyUnits, normalizeTripParty } from "../../shared/planner/party.js";
@@ -224,87 +226,31 @@ function selectedTransportLeg(destination, selection, direction, units) {
 /* ---------------- MEALS ---------------- */
 
 // The hotel's meal plan, falling back to Room only for older saved hotels.
-export const mealPlanOf = (hotel) =>
-  MEAL_PLANS.includes(hotel?.mealPlan) ? hotel.mealPlan : "Room only";
 
-export const mealsCoveredOf = (hotel) => {
-  const saved = typeof hotel?.mealsCovered === "string" ? hotel.mealsCovered.trim() : "";
-  return saved || DEFAULT_MEALS_COVERED[mealPlanOf(hotel)] || "";
-};
 
-const isNonVegText = (text) =>
-  /non[\s-]?veg|chicken|mutton|fish|egg|meat|seafood|prawn/.test(text);
-const isVegText = (text) => !isNonVegText(text) && /veg|vegetarian/.test(text);
+
+
+
+
 
 // Which old food-menu items belong to a plan's meals (Breakfast covers breakfast only, etc.).
-const MEAL_PLAN_FOOD = {
-  Breakfast: /breakfast|morning/,
-  "Half board": /breakfast|morning|dinner|supper|evening/,
-  "Full board": /breakfast|morning|lunch|afternoon|dinner|supper|evening/,
-};
-
-const foodItemText = (item) => `${item?.name || ""} ${item?.category || ""}`.toLowerCase();
-
-// The old items that belong to the hotel's meal plan (falling back to the whole menu).
-export function legacyFoodItemsForPlan(hotel) {
-  const menu = Array.isArray(hotel?.foodMenu) ? hotel.foodMenu : [];
-  if (!menu.length) return [];
-  const keyword = MEAL_PLAN_FOOD[mealPlanOf(hotel)];
-  const relevant = keyword ? menu.filter((item) => keyword.test(foodItemText(item))) : [];
-  return relevant.length ? relevant : menu;
-}
 
 // Old hotels stored paid food items. Read a veg / non-veg price from them so saved
 // hotels keep pricing until the one-off migration fills the new fields.
-function legacyMealPrice(hotel, diet) {
-  const match = legacyFoodItemsForPlan(hotel).find((item) =>
-    diet === "nonVeg" ? isNonVegText(foodItemText(item)) : isVegText(foodItemText(item)));
-  return optionalNumber(match?.pricePerPersonPerDay);
-}
+
 
 // The default price for a plan and diet from the planner rules.
-export function defaultMealPrice(plan, diet, rules = DEFAULT_PLANNER_RULES) {
-  const prices = withDefaults(rules).mealPrices?.[plan];
-  if (!prices) return undefined;
-  return optionalNumber(diet === "nonveg" ? prices.nonVeg : prices.veg);
-}
+
 
 // The price actually used for a hotel: its own field, else a legacy menu price, else the rule default.
 // A blank field means "use the default"; an explicit 0 (free or included) is respected.
-export function resolveMealPrices(hotel, rules = DEFAULT_PLANNER_RULES) {
-  const plan = mealPlanOf(hotel);
-  if (plan === "Room only") return null;
-  const priceFor = (field, diet, legacyDiet) => {
-    const own = optionalNumber(hotel?.[field]);
-    if (own !== undefined) return own;
-    const legacy = legacyMealPrice(hotel, legacyDiet);
-    if (legacy !== undefined) return legacy;
-    return defaultMealPrice(plan, diet, rules) ?? 0;
-  };
-  return {
-    veg: Math.max(0, priceFor("vegPricePerPersonPerDay", "veg", "veg")),
-    nonVeg: Math.max(0, priceFor("nonVegPricePerPersonPerDay", "nonveg", "nonVeg")),
-  };
-}
+
 
 // The two stable food items saved in trip.foodSelections for a hotel (veg, then non-veg).
-export function hotelMealMenu(hotel, rules = DEFAULT_PLANNER_RULES) {
-  const prices = resolveMealPrices(hotel, rules);
-  if (!prices || !hotel?.id) return [];
-  const base = String(hotel.id);
-  return [
-    { id: `${base}-veg`, name: "Veg", category: "Diet", mode: "pick-one", diet: "veg", pricePerPersonPerDay: prices.veg },
-    { id: `${base}-nonveg`, name: "Non-veg", category: "Diet", mode: "pick-one", diet: "nonveg", pricePerPersonPerDay: prices.nonVeg },
-  ];
-}
+
 
 // Which diet a saved selection is on (Veg is the default).
-export function dietForFoodSelections(hotel, foodSelections = []) {
-  const menu = hotelMealMenu(hotel);
-  return menu.find((item) => item.diet === "nonveg" && foodSelections.includes(item.id))
-    ? "nonveg"
-    : "veg";
-}
+
 
 export function getDefaultFoodSelections(menu = []) {
   return foodSelectionsWithDefaults(menu);
@@ -320,13 +266,7 @@ export function foodSelectionNames(hotel, foodSelections = [], rules = DEFAULT_P
 }
 
 // One diet per hotel: an invalid or missing selection falls back to Veg.
-function effectiveFoodSelections(menu, selectedIds) {
-  const ids = Array.isArray(selectedIds) ? selectedIds : [];
-  const valid = ids.filter((id) => menu.some((item) => item.id === id));
-  if (valid.length) return new Set(valid);
-  const fallback = menu.find((item) => item.diet === "veg") || menu[0];
-  return new Set(fallback ? [fallback.id] : []);
-}
+
 
 function foodCostPerPerson(hotel, selection, rules, days) {
   const menu = hotelMealMenu(hotel, rules);
