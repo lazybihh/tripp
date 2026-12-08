@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node tests/run.js && node tests/journeys.js && node tests/plannerParity.js",
+    "test": "node tests/run.js && node tests/journeys.js && node tests/plannerParity.js && node tests/plannerDefaultsSnapshot.js",
     "migrate:pickup": "node scripts/migratePickup.js",
     "migrate:foodmenu": "node scripts/migrateFoodMenu.js",
     "reminders": "node scripts/sendTripReminders.js"
