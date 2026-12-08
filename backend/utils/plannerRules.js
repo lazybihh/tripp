@@ -7,6 +7,8 @@ import Settings from "../models/Settings.js";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
 import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
+import { mergeTransportBuffers, transportBuffersFor, withDefaults, tierFor, capValue } from "../../shared/planner/ruleMerge.js";
+export { mergeTransportBuffers, transportBuffersFor, withDefaults };
 export { MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, DEFAULT_TRANSPORT_BUFFERS };
 
 // The built-in rules live in shared/planner/defaultPlannerRules.js and are used here whenever
@@ -19,87 +21,19 @@ const finite = (value) => typeof value === "number" && Number.isFinite(value);
 // ---------- rules ----------
 
 
-export function mergeTransportBuffers(saved) {
-  return Object.fromEntries(Object.entries(DEFAULT_TRANSPORT_BUFFERS).map(([mode, defaults]) => {
-    const row = saved?.[mode] || {};
-    const pick = (key) => (Number.isFinite(Number(row[key])) && Number(row[key]) >= 0
-      ? Math.round(Number(row[key])) : defaults[key]);
-    return [mode, { toHotel: pick("toHotel"), toStation: pick("toStation"), safety: pick("safety") }];
-  }));
-}
+
 
 // Transfer and safety minutes for a ticket mode; unknown or missing modes use Other.
-export function transportBuffersFor(mode, rules) {
-  const buffers = mergeTransportBuffers(rules?.transportBuffers);
-  return buffers[mode] || buffers.Other;
-}
+
 
 // Fills every missing rule with its default.
-export function withDefaults(rules = {}) {
-  return {
-    ...DEFAULT_PLANNER_RULES,
-    ...rules,
-    budgetTiers: Array.isArray(rules?.budgetTiers)
-      ? rules.budgetTiers.map((tier) => ({ ...tier }))
-      : DEFAULT_PLANNER_RULES.budgetTiers.map((tier) => ({ ...tier })),
-    timeSlots: Array.isArray(rules?.timeSlots)
-      ? rules.timeSlots.map((slot) => ({
-          ...(DEFAULT_PLANNER_RULES.timeSlots.find((item) => item.id === slot.id) || {}),
-          ...slot,
-        }))
-      : DEFAULT_PLANNER_RULES.timeSlots.map((slot) => ({ ...slot })),
-    travelTypes: Array.isArray(rules?.travelTypes)
-      ? rules.travelTypes.map((type) => {
-          const defaults = DEFAULT_PLANNER_RULES.travelTypes.find((item) => item.name === type.name) || {};
-          const isLegacyCoupleDefault = type.name === "Couple" &&
-            Number(type.minAdults) === 2 && Number(type.maxAdults) === 2;
-          return {
-            ...defaults,
-            ...type,
-            ...(isLegacyCoupleDefault ? { maxAdults: defaults.maxAdults } : {}),
-          };
-        })
-      : DEFAULT_PLANNER_RULES.travelTypes.map((type) => ({ ...type })),
-    kidAgeBands: Array.isArray(rules?.kidAgeBands)
-      ? rules.kidAgeBands.map((band, index) => ({
-          ...(DEFAULT_PLANNER_RULES.kidAgeBands[index] || {}),
-          ...band,
-        }))
-      : DEFAULT_PLANNER_RULES.kidAgeBands.map((band) => ({ ...band })),
-    plannerMessages: {
-      ...DEFAULT_PLANNER_RULES.plannerMessages,
-      ...(rules?.plannerMessages || {}),
-    },
-    transportBuffers: mergeTransportBuffers(rules?.transportBuffers),
-    mealPrices: MEAL_PLANS.filter((plan) => plan !== "Room only").reduce((prices, plan) => {
-      const saved = rules?.mealPrices?.[plan] || {};
-      const defaults = DEFAULT_MEAL_PRICES[plan] || { veg: 0, nonVeg: 0 };
-      prices[plan] = {
-        veg: Math.max(0, optionalNumber(saved.veg) ?? defaults.veg),
-        nonVeg: Math.max(0, optionalNumber(saved.nonVeg) ?? defaults.nonVeg),
-      };
-      return prices;
-    }, {}),
-    pickupCities: Array.isArray(rules?.pickupCities)
-      ? rules.pickupCities
-          .filter((city) => city && typeof city.id === "string" && city.id.trim() && typeof city.name === "string" && city.name.trim())
-          .map((city) => ({
-            id: city.id.trim(),
-            name: city.name.trim(),
-            state: typeof city.state === "string" ? city.state.trim() : "",
-          }))
-      : DEFAULT_PLANNER_RULES.pickupCities.map((city) => ({ ...city })),
-    pickupEditDaysBefore: Number.isInteger(Number(rules?.pickupEditDaysBefore)) && Number(rules.pickupEditDaysBefore) >= 0
-      ? Number(rules.pickupEditDaysBefore)
-      : DEFAULT_PLANNER_RULES.pickupEditDaysBefore,
-  };
-}
+
 
 const plannerFor = (destination) => destination?.planner || {};
 
-const tierFor = (label, rules) => withDefaults(rules).budgetTiers.find((tier) => tier.label === label);
 
-const capValue = (tier) => tier?.max == null ? Infinity : Number(tier.max);
+
+
 
 export function getBudgetCap(label, rules = DEFAULT_PLANNER_RULES) {
   const tier = tierFor(label, rules);
