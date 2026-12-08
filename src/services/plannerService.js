@@ -2,6 +2,7 @@
 // Planner rules, trip pricing, hotel options, and transport options.
 import { foodSelectionsWithDefaults, optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
+import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
 
 // Hotel star ratings, transport ticket classes, and planner defaults.
 
@@ -181,29 +182,7 @@ export function canEditPickup(booking, rules = DEFAULT_PLANNER_RULES, now = new 
 
 // Pure trip-planner calculations shared by frontend and backend. Accepts CLEAN input only:
 // callers (frontend lenient wrapper, backend strict wrapper) decide what to do with missing/invalid `days` first.
-export const DEFAULT_PLANNER_RULES = {
-  budgetTiers: [
-    { label: "Under ₹10,000", min: 0, max: 10000 },
-    { label: "₹10,000 – ₹25,000", min: 10000, max: 25000 },
-    { label: "₹25,000 – ₹50,000", min: 25000, max: 50000 },
-    { label: "₹50,000 – ₹1,00,000", min: 50000, max: 100000 },
-    { label: "₹1,00,000 – ₹2,00,000", min: 100000, max: 200000 },
-    { label: "₹2,00,000+", min: 200000, max: null },
-  ],
-  foodPerPersonPerDay: 600,
-  mealPrices: DEFAULT_MEAL_PRICES,
-  minDaysAhead: 2,
-  maxAdvanceDays: 730,
-  maxTravellers: 10,
-  timeSlots: DEFAULT_TIME_SLOTS,
-  transportBuffers: DEFAULT_TRANSPORT_BUFFERS,
-  travelTypes: DEFAULT_TRAVEL_TYPES,
-  maxKids: 6,
-  kidAgeBands: DEFAULT_KID_AGE_BANDS,
-  plannerMessages: DEFAULT_PLANNER_MESSAGES,
-  pickupCities: DEFAULT_PICKUP_CITIES,
-  pickupEditDaysBefore: 2,
-};
+export { DEFAULT_PLANNER_RULES };
 
 // One buffer row per transport mode, missing minutes taken from the default for that mode.
 export function mergeTransportBuffers(saved) {

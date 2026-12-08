@@ -3,12 +3,13 @@
 // The frontend keeps its own planner code in frontend/src/services/plannerService.js; `npm test`
 // checks that the two give the same answers, so change both together.
 import { HttpError } from "../middleware/errors.js";
-import Settings, { defaultSettings } from "../models/Settings.js";
+import Settings from "../models/Settings.js";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
 
-// The built-in rules. They are written once, in models/Settings.js (the default settings record),
-// and used here whenever no rules were saved yet.
-export const DEFAULT_PLANNER_RULES = defaultSettings.plannerRules;
+// The built-in rules live in shared/planner/defaultPlannerRules.js and are used here whenever
+// no rules were saved yet. Re-exported so existing imports keep working.
+export { DEFAULT_PLANNER_RULES };
 
 const PROPERTY_TYPES = ["Hotel", "Hostel", "Resort", "Villa"];
 const TRANSPORT_MODES = ["Flight", "Train", "Bus", "Car", "Bike", "Local"];
