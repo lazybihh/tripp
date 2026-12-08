@@ -60,7 +60,8 @@ function run(api, testCase) {
   }
 }
 
-const update = process.argv.includes("--update");
+// Re-recording the golden file is deliberately awkward: it needs both the flag and an env opt-in.
+const update = process.argv.includes("--update") && process.env.ALLOW_GOLDEN_UPDATE === "1";
 const results = cases.map((testCase) => {
   const be = run(backend, testCase);
   const fe = run(frontend, testCase);
@@ -81,7 +82,7 @@ if (update) {
 }
 
 if (!fs.existsSync(goldenPath)) {
-  console.error("Missing backend/tests/plannerGolden.json. Run: node tests/plannerParity.js --update");
+  console.error("Missing backend/tests/plannerGolden.json (read-only; deliberate re-record needs ALLOW_GOLDEN_UPDATE=1).");
   process.exit(1);
 }
 const golden = JSON.parse(fs.readFileSync(goldenPath, "utf8"));
