@@ -5,6 +5,7 @@ import plannerDefaults, { withDefaults } from "../../src/services/plannerService
 const RULES = withDefaults({});
 const DESTINATION_IDS = ["goa", "manali", "jaipur", "kerala", "rishikesh"];
 const SEED = 20261207;
+const SAMPLES_PER_DESTINATION = 50;
 
 // mulberry32: a tiny seeded generator, so no dependency and the same cases on every machine.
 function mulberry32(seed) {
@@ -199,7 +200,7 @@ export function buildCases() {
       add(`${id}:hotel-${index}:diet`, "dietForFoodSelections", hotel, menuIds(hotel));
     });
 
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < SAMPLES_PER_DESTINATION; index += 1) {
       const hotel = pick(hotels);
       const rooms = hotel.rooms || [];
       const room = rooms.length ? pick(rooms) : undefined;
