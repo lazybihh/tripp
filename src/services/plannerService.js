@@ -3,45 +3,16 @@
 import { foodSelectionsWithDefaults, optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
+import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
+export { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, DEFAULT_TRANSPORT_BUFFERS };
 
 // Hotel star ratings, transport ticket classes, and planner defaults.
 
 export const STAR_LEVELS = [1, 2, 3, 4, 5];
 export const starLabel = (stars) => `${stars} Star`;
 const DEFAULT_ACTIVITY_ENTRY_COST = 1000;
-const MAX_CUSTOM_TRIP_DAYS = 365;
-const MAX_CUSTOM_TRAVELLERS = 100;
 
-export const PROPERTY_TYPES = ["Hotel", "Hostel", "Resort", "Villa"];
-export const TRANSPORT_MODES = ["Flight", "Train", "Bus", "Car", "Bike", "Local"];
-
-// Meal plans keep their saved values; each plan has a veg and a non-veg price per person per day.
-export const MEAL_PLANS = ["Room only", "Breakfast", "Half board", "Full board"];
 export const DIET_TYPES = ["veg", "nonveg"];
-// Suggested "what the plan covers" text, editable per hotel.
-export const DEFAULT_MEALS_COVERED = {
-  "Room only": "",
-  Breakfast: "Breakfast",
-  "Half board": "Breakfast and dinner",
-  "Full board": "Breakfast, lunch and dinner",
-};
-// Placeholder prices per plan, used until a hotel sets its own. Room only has no meal price.
-export const DEFAULT_MEAL_PRICES = {
-  Breakfast: { veg: 150, nonVeg: 250 },
-  "Half board": { veg: 450, nonVeg: 650 },
-  "Full board": { veg: 750, nonVeg: 1000 },
-};
-// Minutes to budget around a real ticket, per transport mode. A destination can add extra
-// transfer minutes on top (planner.schedule.timing.extraTransferMinutes) for remote places.
-export const DEFAULT_TRANSPORT_BUFFERS = {
-  Flight: { toHotel: 60, toStation: 90, safety: 90 },
-  Train: { toHotel: 30, toStation: 30, safety: 45 },
-  Bus: { toHotel: 20, toStation: 20, safety: 30 },
-  Car: { toHotel: 30, toStation: 20, safety: 30 },
-  Bike: { toHotel: 15, toStation: 15, safety: 20 },
-  Local: { toHotel: 15, toStation: 15, safety: 15 },
-  Other: { toHotel: 45, toStation: 45, safety: 45 },
-};
 export const DEFAULT_TIME_SLOTS = [
   { id: "morning", label: "Morning", startHour: 8, enabled: true, day1Mode: "activities", day1Start: "03:00 PM", arrivesAt: "02:00 PM" },
   { id: "afternoon", label: "Afternoon", startHour: 13, enabled: true, day1Mode: "checkInOnly", day1Start: "10:00 AM", arrivesAt: "05:00 PM" },

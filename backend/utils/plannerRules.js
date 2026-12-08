@@ -6,37 +6,18 @@ import { HttpError } from "../middleware/errors.js";
 import Settings from "../models/Settings.js";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
+import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
+export { MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, DEFAULT_TRANSPORT_BUFFERS };
 
 // The built-in rules live in shared/planner/defaultPlannerRules.js and are used here whenever
 // no rules were saved yet. Re-exported so existing imports keep working.
 export { DEFAULT_PLANNER_RULES };
 
-const PROPERTY_TYPES = ["Hotel", "Hostel", "Resort", "Villa"];
-const TRANSPORT_MODES = ["Flight", "Train", "Bus", "Car", "Bike", "Local"];
-
-// Meal plans keep their saved values; each plan has a veg and a non-veg price per person per day.
-export const MEAL_PLANS = ["Room only", "Breakfast", "Half board", "Full board"];
-export const DEFAULT_MEALS_COVERED = {
-  "Room only": "",
-  Breakfast: "Breakfast",
-  "Half board": "Breakfast and dinner",
-  "Full board": "Breakfast, lunch and dinner",
-};
-export const DEFAULT_MEAL_PRICES = {
-  Breakfast: { veg: 150, nonVeg: 250 },
-  "Half board": { veg: 450, nonVeg: 650 },
-  "Full board": { veg: 750, nonVeg: 1000 },
-};
-const MAX_CUSTOM_TRIP_DAYS = 365;
-const MAX_CUSTOM_TRAVELLERS = 100;
 
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 
 // ---------- rules ----------
 
-// Transfer and safety minutes per transport mode, with each missing value taken from the defaults.
-// Keep equal to DEFAULT_TRANSPORT_BUFFERS in the frontend.
-export const DEFAULT_TRANSPORT_BUFFERS = DEFAULT_PLANNER_RULES.transportBuffers;
 
 export function mergeTransportBuffers(saved) {
   return Object.fromEntries(Object.entries(DEFAULT_TRANSPORT_BUFFERS).map(([mode, defaults]) => {
