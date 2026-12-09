@@ -34,6 +34,7 @@
   [class*="rating"], [class*="rating"] *, [class*="badge"], [class*="badge"] *,
   [class*="tag"], [class*="tag"] *, [class*="chip"], [class*="chip"] *,
   [class*="pill"], [class*="pill"] *, [class*="label"], [class*="label"] *,
+  .admin-sidebar, .admin-sidebar *,
   .destination-card, .destination-card *,
   [role="alert"], [role="alert"] *, button, button *, [role="button"], [role="button"] *,
   a[class*="category"], a[class*="category"] *

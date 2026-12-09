@@ -121,7 +121,7 @@ function checkPlanner(planner) {
   }
   if (planner.recommendedPackage !== undefined && planner.recommendedPackage !== null) {
     const recommended = planner.recommendedPackage;
-    const fields = ["days", "date", "hotelId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
+    const fields = ["days", "date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
     if (!recommended || typeof recommended !== "object" || Array.isArray(recommended) ||
       Object.keys(recommended).some((key) => !fields.includes(key))) {
       throw new HttpError(400, "Recommended package contains unsupported fields.");
@@ -130,7 +130,7 @@ function checkPlanner(planner) {
       (typeof recommended.days !== "number" || !Number.isInteger(recommended.days))) {
       throw new HttpError(400, "Recommended package days must be a whole number.");
     }
-    for (const field of ["date", "hotelId", "transportOption", "returnTransportOption", "timeOfDay"]) {
+    for (const field of ["date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "timeOfDay"]) {
       if (recommended[field] !== undefined && typeof recommended[field] !== "string") {
         throw new HttpError(400, `Recommended package ${field} must be text.`);
       }

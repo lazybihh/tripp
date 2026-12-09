@@ -1,11 +1,12 @@
 // BookingSummary.jsx - Trip checkout. Guest or logged-in customer -> mobile OTP -> real booking record -> real payment gateway.
 //   * The booking is saved on the server as "Awaiting payment". Only a gateway-verified payment moves it on.
 //   * After the advance is paid the booking waits for our team ("Awaiting admin approval"). It is NEVER confirmed here.
-//   * Guest checkout does not create an account. Email is for updates only and is not verified.
-import { useEffect, useMemo, useState } from "react";
+//   * Guest checkout creates the account as soon as the phone code is checked, so the guest gets a dashboard.
+//     An account that already uses the email is not touched: the guest still pays as a guest.
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { optionalNumber } from "../../shared/migratePlaces.js";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FiLock, FiShield, FiCalendar, FiCheck, FiClock, FiHome, FiMapPin, FiNavigation, FiUsers, FiArrowLeft, FiUser, FiLogIn } from "react-icons/fi";
+import { FiLock, FiShield, FiCheck, FiClock, FiArrowLeft, FiUser, FiLogIn, FiRefreshCw } from "react-icons/fi";
 
 import "./BookingSummary.css";
 import "./CheckoutFlow.css";
@@ -14,21 +15,19 @@ import OtpVerify from "../components/OtpVerify";
 import { usePayBooking, PayMessages } from "../components/PayBooking";
 import { bookingActions } from "../services/accountService";
 import { API_MODE } from "../services/api";
-import { statusInfo, formatRupees } from "../services/bookingStatus";
+import { statusInfo } from "../services/bookingStatus";
 import { tripDraftService } from "../services/tripService";
+import { authService } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
 import { useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
 import {
   checkTrip,
   getBudgetCap,
-  getPartyUnits,
   estimateTripCost,
-  getTripCostBreakdown,
-  foodSelectionNames,
   isPlannable,
 } from "../services/plannerService.js";
-import { describePartyText, formatTripDate } from "../services/format";
+import { formatTripDate } from "../services/format";
 
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=90";
@@ -118,9 +117,11 @@ const buildBooking = ({
 
 const EMPTY_CONTACT = { name: "", email: "", address: "", city: "", emergencyName: "", emergencyPhone: "" };
 
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function useBookingCheckout() {
   const navigate = useNavigate();
-  const { customer, loading: authLoading } = useAuth();
+  const { customer, loading: authLoading, refresh: refreshAuth } = useAuth();
   const { publishedDestinations } = useDestinations();
   const { rules, error: rulesError } = usePlannerRules();
   const payment = usePayBooking();
@@ -131,17 +132,22 @@ function useBookingCheckout() {
   const [hasLoadedTrip, setHasLoadedTrip] = useState(false);
   const tripLoading = authLoading || !hasLoadedTrip || loadedTripCustomerId !== (customer?.id || null);
   const destination = publishedDestinations.find((item) => item.id === trip?.destinationId);
-  const hotelName = trip?.hotel?.name || (typeof trip?.hotel === "string" ? trip.hotel : "Not selected");
-  const selectedHotelStars = Number(trip?.hotel?.stars) || 0;
-  const ticketName = [trip?.transportName, trip?.transportClass].filter(Boolean).join(" · ") || "Not selected";
 
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [identity, setIdentity] = useState(""); // "" until a visitor who is not logged in picks "guest"
   const [verifiedPhone, setVerifiedPhone] = useState("");
+  const [accountNote, setAccountNote] = useState(""); // what happened to the guest account
   const [otpKey, setOtpKey] = useState(0);
   const [booking, setBooking] = useState(null); // saved on the server, still unpaid
   const [paidBooking, setPaidBooking] = useState(null); // the booking after the server verified the payment
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
+  const [policyChecks, setPolicyChecks] = useState({
+    privacy: false,
+    terms: false,
+    refund: false,
+  });
+  const allPoliciesAccepted = policyChecks.privacy && policyChecks.terms && policyChecks.refund;
 
   const [contact, setContact] = useState(EMPTY_CONTACT);
   const [travellerRows, setTravellerRows] = useState([]);
@@ -150,7 +156,6 @@ function useBookingCheckout() {
   const kids = Math.max(0, Number(trip?.kids) || 0);
   const kidAges = Array.isArray(trip?.kidAges) ? trip.kidAges : [];
   const travellerCount = adults + kids;
-  const partySummary = describePartyText(adults, kids, kidAges);
 
   // A logged-in customer with a verified number uses it. Anyone else proves a number by OTP.
   const accountPhoneVerified = Boolean(customer?.phoneVerified && customer?.phone);
@@ -215,14 +220,56 @@ function useBookingCheckout() {
   }, [destination, rules, trip]);
   const budgetCap = getBudgetCap(trip?.budget || trip?.budgetPreference, rules);
   const withinBudget = Number.isFinite(totalAmount) && totalAmount <= budgetCap;
-  const costBreakdown = useMemo(() => {
-    if (!isPlannable(destination) || !trip) return null;
-    return getTripCostBreakdown(destination, { ...trip, hotel: trip.hotel?.id || trip.hotel }, rules);
-  }, [destination, rules, trip]);
   const advancePercent = payment.config?.advancePercent || 30;
   const advanceAmount = booking ? Number(booking.advanceAmount) || 0 : advancePreview(totalAmount, advancePercent);
 
-  const resetPhone = () => { setVerifiedPhone(""); setOtpKey((key) => key + 1); };
+  const resetPhone = () => { setVerifiedPhone(""); setAccountNote(""); setOtpKey((key) => key + 1); };
+
+  // A guest who checks the code gets the account at once, so the dashboard is one click away.
+  // If the account cannot be made, the guest keeps the verified number and can still pay.
+  const registerGuestAccount = useCallback(async (e164) => {
+    setAccountNote("");
+    try {
+      const answer = await authService.guestSignup({ name: contact.name.trim(), email: contact.email.trim(), phone: e164 });
+      await refreshAuth();
+      if (answer?.created === false) setAccountNote("This number already had an account, so you are logged in.");
+    } catch (cause) {
+      setAccountNote(`${cause.message || "We could not create your account."} You can still pay as a guest.`);
+    }
+  }, [contact.name, contact.email, refreshAuth]);
+
+  // The account needs a name and an email, so both must be filled before the code is sent.
+  const guestBeforeSend = () => {
+    if (contact.name.trim().length < 2) return "Enter your name above.";
+    if (!EMAIL_FORMAT.test(contact.email.trim())) return "Enter a valid email address above.";
+    return "";
+  };
+
+  const togglePolicy = (key) => {
+    setPolicyChecks((prev) => ({ ...prev, [key]: !prev[key] }));
+    setErrors((prev) => ({ ...prev, payment: "" }));
+  };
+
+  const refreshPaidStatus = useCallback(async () => {
+    if (!paidBooking?.id) return;
+    setRefreshingStatus(true);
+    try {
+      const latest = await bookingActions.getOwn(paidBooking.id);
+      if (latest) setPaidBooking(latest);
+    } catch {
+      /* keep polling silently */
+    } finally {
+      setRefreshingStatus(false);
+    }
+  }, [paidBooking?.id]);
+
+  useEffect(() => {
+    if (!paidBooking?.id || paidBooking.status !== "Awaiting admin approval") return undefined;
+    const timer = setInterval(() => {
+      refreshPaidStatus();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [paidBooking?.id, paidBooking?.status, refreshPaidStatus]);
 
   const checkStatus = async () => {
     if (!booking) return;
@@ -254,6 +301,9 @@ function useBookingCheckout() {
 
     if (!API_MODE) return fail("Booking needs the server connection. Set VITE_API_URL and start the backend.");
     if (!isPlannable(destination)) return fail("This destination is no longer available for trip planning.");
+    if (!allPoliciesAccepted) {
+      return fail("Please agree to the Privacy Policy, Terms & Conditions, and Refund Policy before paying.");
+    }
 
     // a booking that was already saved only needs its payment
     let current = booking;
@@ -291,11 +341,14 @@ function useBookingCheckout() {
 
   return {
     navigate, customer, rules, rulesError, trip, tripDraftError, tripLoading,
-    totalAmount, withinBudget, costBreakdown, hotelName, selectedHotelStars, ticketName,
-    partySummary, kids, travellerCount, contact, travellerRows, specialRequests, setSpecialRequests,
+    totalAmount, withinBudget,
+    contact, travellerRows, specialRequests, setSpecialRequests,
     changeContact, changeTraveller, errors, payment, saving, booking, paidBooking, advanceAmount, advancePercent,
+    policyChecks, togglePolicy, allPoliciesAccepted,
+    refreshPaidStatus, refreshingStatus,
     identity, setIdentity, phone, accountPhoneVerified, otpKey, setVerifiedPhone, resetPhone, checkStatus, discardSavedBooking, handlePay,
-    payDisabled: !API_MODE || saving || payment.busy || payment.unavailable || !isPlannable(destination) || (!booking && !withinBudget) || !phone,
+    accountNote, registerGuestAccount, guestBeforeSend,
+    payDisabled: !API_MODE || saving || payment.busy || payment.unavailable || !isPlannable(destination) || (!booking && !withinBudget) || !phone || !allPoliciesAccepted,
   };
 }
 
@@ -306,12 +359,22 @@ const BookingSummary = () => {
   if (checkout.tripLoading) {
     return (
       <main className="booking-summary-page">
-        <p role="status">Loading your trip...</p>
+        <p role="status">Loading payment page...</p>
       </main>
     );
   }
 
   if (checkout.paidBooking) {
+    if (checkout.paidBooking.status === "Awaiting admin approval") {
+      return (
+        <PaymentProcessingPopup
+          booking={checkout.paidBooking}
+          isGuest={!customer}
+          refreshing={checkout.refreshingStatus}
+          onRefresh={checkout.refreshPaidStatus}
+        />
+      );
+    }
     return <CheckoutResult booking={checkout.paidBooking} isGuest={!customer} />;
   }
 
@@ -341,18 +404,29 @@ const BookingSummary = () => {
     <div className="booking-summary-page">
       <CheckoutHeader onBack={() => navigate(-1)} />
 
-      <main className="checkout-layout">
+      <main className="checkout-layout checkout-layout-single">
         <section className="payment-section">
           <div className="section-heading">
             <div>
-              <span className="section-eyebrow">YOUR DETAILS</span>
-              <h2>Review and pay the advance</h2>
-              <p>You pay part of the trip now. Your booking is confirmed only after our team approves it.</p>
+              <span className="section-eyebrow">TRIPPER PAYMENT</span>
+              <h2>Complete your advance payment</h2>
+              <p>Pay the advance securely now. Your booking is confirmed as soon as our team approves it.</p>
             </div>
 
             <div className="payment-security">
               <FiShield />
-              <span>Secure payment</span>
+              <span>256-bit Secure</span>
+            </div>
+          </div>
+
+          <div className="payment-amount-banner">
+            <div>
+              <span>Trip</span>
+              <strong>{trip.destination || "Your Trip"}{trip.date ? ` · ${formatTripDate(trip.date)}` : ""}</strong>
+            </div>
+            <div>
+              <span>Advance due now ({booking ? "saved" : `${checkout.advancePercent}%`})</span>
+              <strong className="payment-amount-highlight">{formatPrice(checkout.advanceAmount)}</strong>
             </div>
           </div>
 
@@ -385,7 +459,48 @@ const BookingSummary = () => {
               <div className="advance-note">
                 <div><span>Trip total</span><strong>{formatPrice(totalAmount)}</strong></div>
                 <div><span>Advance to pay now{booking ? "" : ` (${checkout.advancePercent}%)`}</span><strong>{formatPrice(checkout.advanceAmount)}</strong></div>
-                <div><span>Balance, after we confirm</span><strong>{formatPrice(Math.max(0, (booking ? Number(booking.totalBudget) || totalAmount : totalAmount) - checkout.advanceAmount))}</strong></div>
+                <div><span>Balance, after admin confirms</span><strong>{formatPrice(Math.max(0, (booking ? Number(booking.totalBudget) || totalAmount : totalAmount) - checkout.advanceAmount))}</strong></div>
+              </div>
+
+              <div className="policy-consent-box">
+                <h3>Policies &amp; Agreements</h3>
+                <p>Please read and accept all three policies before proceeding to payment.</p>
+
+                <label className="policy-consent-item">
+                  <input
+                    type="checkbox"
+                    checked={checkout.policyChecks.privacy}
+                    onChange={() => checkout.togglePolicy("privacy")}
+                  />
+                  <span>
+                    I have read and agree to the{" "}
+                    <Link to="/privacy-policy" target="_blank" rel="noreferrer">Privacy Policy</Link>
+                  </span>
+                </label>
+
+                <label className="policy-consent-item">
+                  <input
+                    type="checkbox"
+                    checked={checkout.policyChecks.terms}
+                    onChange={() => checkout.togglePolicy("terms")}
+                  />
+                  <span>
+                    I have read and agree to the{" "}
+                    <Link to="/terms-and-conditions" target="_blank" rel="noreferrer">Terms &amp; Conditions</Link>
+                  </span>
+                </label>
+
+                <label className="policy-consent-item">
+                  <input
+                    type="checkbox"
+                    checked={checkout.policyChecks.refund}
+                    onChange={() => checkout.togglePolicy("refund")}
+                  />
+                  <span>
+                    I have read and agree to the{" "}
+                    <Link to="/refund-policy" target="_blank" rel="noreferrer">Refund Policy</Link>
+                  </span>
+                </label>
               </div>
 
               {booking && (
@@ -414,27 +529,17 @@ const BookingSummary = () => {
                 )}
               </button>
               {!checkout.phone && <p className="checkout-hint">Verify your mobile number above to continue.</p>}
+              {checkout.phone && !checkout.allPoliciesAccepted && (
+                <p className="checkout-hint">Tick all three policy checkboxes above to enable payment.</p>
+              )}
 
               <div className="payment-note">
                 <FiShield />
-                <span>You pay on the payment provider's secure window. We never see or store your card, UPI or bank details.</span>
+                <span>You pay on the payment provider&apos;s secure window. We never see or store your card, UPI or bank details.</span>
               </div>
             </>
           )}
         </section>
-
-        <BookingSummaryAside
-          trip={trip}
-          rules={rules}
-          partySummary={checkout.partySummary}
-          hotelName={checkout.hotelName}
-          selectedHotelStars={checkout.selectedHotelStars}
-          ticketName={checkout.ticketName}
-          totalAmount={totalAmount}
-          advanceAmount={checkout.advanceAmount}
-          costBreakdown={checkout.costBreakdown}
-          kids={checkout.kids}
-        />
       </main>
     </div>
   );
@@ -445,7 +550,9 @@ export default BookingSummary;
 // CheckoutIdentity: who is booking. Logged-in customer, or a guest who proves the mobile number by OTP. No account is created for a guest.
 function CheckoutIdentity({ checkout }) {
   const location = useLocation();
-  const { customer, identity, setIdentity, phone, accountPhoneVerified, otpKey, booking } = checkout;
+  const { customer, identity, setIdentity, phone, accountPhoneVerified, otpKey, booking, accountNote, guestBeforeSend, registerGuestAccount } = checkout;
+  // A guest types the account name and email here, not in the booking form below.
+  const showAccountFields = !customer || !customer.name || !customer.email;
 
   if (customer && accountPhoneVerified) {
     return (
@@ -464,7 +571,7 @@ function CheckoutIdentity({ checkout }) {
           <button type="button" className="choice-card" onClick={() => setIdentity("guest")}>
             <FiUser />
             <strong>Continue as guest</strong>
-            <small>Verify your mobile number with an OTP. No account is created.</small>
+            <small>Verify your mobile number with an OTP. Your account is created automatically.</small>
           </button>
           <Link className="choice-card" to="/login" state={{ from: location }}>
             <FiLogIn />
@@ -478,16 +585,45 @@ function CheckoutIdentity({ checkout }) {
 
   return (
     <div className="checkout-otp">
-      <h3>{customer ? "Verify your mobile number" : "Verify your mobile number to continue as guest"}</h3>
-      <p className="traveller-hint">We text a 6-digit code. This number is used for your booking updates and to open this booking later.</p>
+      <h3>{customer ? "Verify your mobile number" : "Verify your mobile number to continue"}</h3>
+      <p className="traveller-hint">
+        We text a 6-digit code. Enter your name and email here: we use them to create your free account, so this
+        booking appears in your dashboard. You can change them later in your account.
+      </p>
+      {showAccountFields && (
+        <div className="form-grid account-fields">
+          <div className="form-field">
+            <label htmlFor="checkout-name">Your name</label>
+            <input
+              id="checkout-name" value={checkout.contact.name} maxLength={80} autoComplete="name"
+              onChange={checkout.changeContact("name")} placeholder="Full name"
+            />
+            {checkout.errors.contact_name && <small className="field-error">{checkout.errors.contact_name}</small>}
+          </div>
+          <div className="form-field">
+            <label htmlFor="checkout-email">Email</label>
+            <input
+              id="checkout-email" type="email" value={checkout.contact.email} maxLength={120} autoComplete="email"
+              onChange={checkout.changeContact("email")} placeholder="you@example.com"
+            />
+            <small className="checkout-hint">We use it only to send booking updates. It is not verified.</small>
+            {checkout.errors.contact_email && <small className="field-error">{checkout.errors.contact_email}</small>}
+          </div>
+        </div>
+      )}
       <OtpVerify
         key={otpKey}
         purpose="guest"
         initialPhone={customer?.phone || ""}
         lockPhone={Boolean(customer?.phone)}
         verifyLabel="Verify number"
-        onVerified={(answer, e164) => checkout.setVerifiedPhone(e164)}
+        beforeSend={showAccountFields ? guestBeforeSend : undefined}
+        onVerified={async (answer, e164) => {
+          checkout.setVerifiedPhone(e164);
+          if (!customer) await registerGuestAccount(e164);
+        }}
       />
+      {accountNote && !customer && <p className="otp-notice" role="status">{accountNote}</p>}
       {phone && !customer?.phone && !booking && (
         <button type="button" className="otp-link" onClick={checkout.resetPhone}>Use a different number</button>
       )}
@@ -498,208 +634,121 @@ function CheckoutIdentity({ checkout }) {
   );
 }
 
-// CheckoutResult: shown after the server verified the payment. It states the REAL status. A paid booking is not "confirmed" yet.
+// PaymentProcessingPopup: shown while the advance is paid and waiting for admin confirmation.
+function PaymentProcessingPopup({ booking, isGuest, refreshing, onRefresh }) {
+  const navigate = useNavigate();
+  const paid = Number(booking.amountPaid) || 0;
+  const detailPath = isGuest ? `/booking-status/${booking.id}` : `/account/bookings/${booking.id}`;
+
+  return (
+    <div className="booking-summary-page">
+      <div className="payment-processing-overlay" role="dialog" aria-modal="true" aria-labelledby="payment-processing-title">
+        <div className="payment-processing-modal">
+          <div className="payment-processing-spinner" aria-hidden="true">
+            <span className="payment-processing-ring" />
+            <FiClock />
+          </div>
+
+          <span className="payment-processing-badge">PAYMENT PROCESSING</span>
+          <h1 id="payment-processing-title">Waiting for admin confirmation</h1>
+          <p className="payment-processing-desc">
+            Your advance payment of <strong>{formatPrice(paid)}</strong> has been received. Please wait while our admin team confirms your payment and finalizes your booking.
+          </p>
+
+          <div className="payment-processing-info">
+            <div><span>Booking ID</span><strong>{booking.id}</strong></div>
+            <div><span>Amount paid</span><strong>{formatPrice(paid)}</strong></div>
+            {booking.transactionId && <div><span>Payment reference</span><strong>{booking.transactionId}</strong></div>}
+            <div><span>Current status</span><strong>Awaiting admin approval</strong></div>
+          </div>
+
+          <p className="payment-processing-live" role="status">
+            <span className="payment-processing-dot" aria-hidden="true" />
+            Checking automatically for confirmation...
+          </p>
+
+          <div className="payment-processing-actions">
+            <button type="button" className="payment-processing-refresh" onClick={onRefresh} disabled={refreshing}>
+              <FiRefreshCw className={refreshing ? "is-spinning" : ""} aria-hidden="true" />
+              {refreshing ? "Checking..." : "Check status now"}
+            </button>
+            <button type="button" className="payment-processing-link" onClick={() => navigate(detailPath)}>
+              View booking page
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// CheckoutResult: shown once admin has confirmed/updated the booking.
 function CheckoutResult({ booking, isGuest }) {
   const navigate = useNavigate();
   const info = statusInfo(booking);
   const paid = Number(booking.amountPaid) || 0;
-  const heading = paid > 0 && booking.status === "Awaiting admin approval" ? "Payment received" : booking.status;
+  const isConfirmed = booking.status === "Confirmed";
+  const heading = isConfirmed ? "Booking Confirmed!" : booking.status;
   const detailPath = isGuest ? `/booking-status/${booking.id}` : `/account/bookings/${booking.id}`;
+
   return (
     <div className="booking-summary-page">
       <div className="payment-success-card">
-        <div className="success-icon">
-          <FiCheck />
-        </div>
-
-        <span className="success-label">{paid > 0 ? "PAYMENT RECEIVED" : "BOOKING SAVED"}</span>
-
-        <h1>{heading}</h1>
-
-        <p className="success-description">{info.explain}</p>
-        {booking.status === "Awaiting admin approval" && (
-          <p className="success-description"><strong>Your trip is not confirmed yet.</strong> We will email you as soon as our team approves it. Updates also appear in your account dashboard, or on the booking status page if you booked as a guest.</p>
-        )}
-
-        <div className="success-details">
-          <div><span>Booking ID</span><strong>{booking.id}</strong></div>
-          <div><span>Status</span><strong>{booking.status}</strong></div>
-          <div><span>Amount paid</span><strong>{formatPrice(paid)}</strong></div>
-          {Number(booking.balanceDue) > 0 && <div><span>Balance still due</span><strong>{formatPrice(booking.balanceDue)}</strong></div>}
-          {booking.transactionId && <div><span>Payment reference</span><strong>{booking.transactionId}</strong></div>}
-        </div>
-
-        <ul className="result-next">
-          {info.next.map((line) => <li key={line}>{line}</li>)}
-        </ul>
-
-        {isGuest && (
-          <p className="result-guest-note">
-            You booked as a guest, so no account was created. You can open this booking again on this device, or log in
-            with the same mobile number to see it in My Account.
+        <div className="success-hero">
+          <div className="success-icon">
+            <FiCheck />
+          </div>
+          <span className="success-label">{isConfirmed ? "PAYMENT CONFIRMED" : "BOOKING UPDATED"}</span>
+          <h1>{heading}</h1>
+          <p className="success-subtitle">
+            {booking.destination || "Your Trip"}
+            {booking.date ? ` · ${formatTripDate(booking.date)}` : ""}
           </p>
-        )}
+        </div>
 
-        <button type="button" className="success-bookings-btn" onClick={() => navigate(detailPath)}>
-          View booking status
-        </button>
+        <div className="success-body">
+          <p className="success-description">{info.explain}</p>
+
+          <div className="success-details">
+            <div><span>Booking ID</span><strong>{booking.id}</strong></div>
+            <div><span>Status</span><strong className="success-status-pill">{booking.status}</strong></div>
+            <div><span>Amount paid</span><strong>{formatPrice(paid)}</strong></div>
+            {Number(booking.balanceDue) > 0 && <div><span>Balance due</span><strong>{formatPrice(booking.balanceDue)}</strong></div>}
+            {booking.transactionId && <div><span>Payment reference</span><strong>{booking.transactionId}</strong></div>}
+          </div>
+
+          {Array.isArray(info.next) && info.next.length > 0 && (
+            <div className="result-next-box">
+              <h3>What happens next</h3>
+              <ul className="result-next">
+                {info.next.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </div>
+          )}
+
+          {isGuest && (
+            <p className="result-guest-note">
+              You booked as a guest, so no account was created. You can open this booking again on this device, or log in
+              with the same mobile number to see it in My Account.
+            </p>
+          )}
+
+          <div className="success-actions">
+            <button type="button" className="success-bookings-btn" onClick={() => navigate(detailPath)}>
+              View booking details
+            </button>
+            <button type="button" className="success-home-btn" onClick={() => navigate("/")}>
+              Back to Home
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
 
-// BookingSummaryAside.jsx — right-hand "Booking Summary" card (trip facts, add-ons, totals) on the checkout page.
-
-function BookingSummaryAside({
-  trip, rules, partySummary, hotelName, selectedHotelStars, ticketName,
-  totalAmount, advanceAmount, costBreakdown, kids,
-}) {
-  return (
-    <aside className="trip-summary">
-      <div className="summary-heading">
-        <span>YOUR TRIP</span>
-        <h2>Booking Summary</h2>
-      </div>
-
-      <div className="summary-image">
-        <img src={trip.image || FALLBACK_IMAGE} alt={trip.destination} />
-        <div className="summary-image-overlay">
-          <span>
-            <FiMapPin />
-            {trip.country || "India"}
-          </span>
-        </div>
-      </div>
-
-      <div className="summary-destination">
-        <h3>{trip.destination || "Your Trip"}</h3>
-        <p>{trip.country || "India"}</p>
-      </div>
-
-      <div className="summary-details">
-        <div className="summary-detail">
-          <FiCalendar />
-          <div>
-            <span>Travel Date</span>
-            <strong>{formatTripDate(trip.date)}</strong>
-          </div>
-        </div>
-
-        <div className="summary-detail">
-          <FiClock />
-          <div>
-            <span>Duration</span>
-            <strong>
-              {trip.days || 1} {Number(trip.days) === 1 ? "Day" : "Days"}
-            </strong>
-          </div>
-        </div>
-
-        <div className="summary-detail">
-          <FiUsers />
-          <div>
-            <span>Travellers</span>
-            <strong>{partySummary}</strong>
-          </div>
-        </div>
-
-        <div className="summary-detail">
-          <FiHome />
-          <div>
-            <span>Hotel</span>
-            <strong>
-              {hotelName}{selectedHotelStars ? ` · ${"★".repeat(selectedHotelStars)}` : ""}
-            </strong>
-            <small>{Number(trip.days) === 1 ? "No overnight stay" : `${trip.rooms || 1} × ${(trip.hotel?.rooms || []).find((room) => room.id === trip.roomTypeId)?.label || "room"} · ${trip.mealPlan || trip.hotel?.mealPlan || "Room only"}`}</small>
-          </div>
-        </div>
-
-        {(trip.pickup?.ownTransport || trip.pickup?.cityName) && (
-          <div className="summary-detail">
-            <FiNavigation />
-            <div>
-              <span>Pickup</span>
-              <strong>{trip.pickup.ownTransport ? "Own travel" : `From ${trip.pickup.cityName}`}</strong>
-              {!trip.pickup.ownTransport && trip.pickup.address?.line && (
-                <small>
-                  {[trip.pickup.address.line, trip.pickup.address.landmark, trip.pickup.address.pincode ? `PIN ${trip.pickup.address.pincode}` : ""].filter(Boolean).join(" · ")}
-                  {trip.pickup.contactPhone ? ` · ${trip.pickup.contactPhone}` : ""}
-                </small>
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="summary-detail">
-          <FiNavigation />
-          <div>
-            <span>Ticket</span>
-            <strong>{trip.pickup?.ownTransport ? "Own travel" : ticketName}</strong>
-          </div>
-        </div>
-        {!trip.pickup?.ownTransport && (
-          <>
-            <div className="summary-detail">
-              <FiNavigation />
-              <div><span>Going</span><strong>{trip.outbound?.date ? formatTripDate(trip.outbound.date) : formatTripDate(trip.date)} · {trip.outbound?.departTime || "Time not listed"} → {trip.outbound?.arriveTime || "Time not listed"}{(optionalNumber(trip.outbound?.arriveDayOffset) ?? 0) > 0 ? ` · arrives ${formatTripDate(addTripDays(trip.outbound?.date || trip.date, trip.outbound.arriveDayOffset))}` : ""}</strong>{trip.outbound?.reportPoint && <small>Report at {trip.outbound.reportPoint}</small>}</div>
-            </div>
-            <div className="summary-detail">
-              <FiNavigation />
-              <div><span>Return</span><strong>{trip.return?.date ? formatTripDate(trip.return.date) : formatTripDate(trip.date)} · {trip.return?.departTime || "Time not listed"} → {trip.return?.arriveTime || "Time not listed"}{(optionalNumber(trip.return?.arriveDayOffset) ?? 0) > 0 ? ` · arrives ${formatTripDate(addTripDays(trip.return?.date || trip.date, trip.return.arriveDayOffset))}` : ""}</strong>{trip.return?.reportPoint && <small>Report at {trip.return.reportPoint}</small>}</div>
-            </div>
-          </>
-        )}
-        {Array.isArray(trip.foodSelections) && trip.foodSelections.length > 0 && <div className="summary-detail"><FiCheck /><div><span>Food selections</span><strong>{foodSelectionNames(trip.hotel, trip.foodSelections).join(", ") || "Selected"}</strong></div></div>}
-      </div>
-
-      <div className="summary-divider" />
-
-      <div className="summary-price">
-        <span>Trip Total</span>
-        <strong>{formatPrice(totalAmount)}</strong>
-      </div>
-
-      {advanceAmount > 0 && (
-        <div className="summary-party-cost">
-          <div><span>Advance, paid now</span><strong>{formatPrice(advanceAmount)}</strong></div>
-          <div><span>Balance, after confirmation</span><strong>{formatPrice(Math.max(0, Number(totalAmount) - advanceAmount))}</strong></div>
-        </div>
-      )}
-
-      {costBreakdown && (
-        <div className="summary-party-cost">
-          <div><span>Stay · {costBreakdown.rooms} room{costBreakdown.rooms === 1 ? "" : "s"}</span><strong>{formatPrice(costBreakdown.stay)}</strong></div>
-          <div><span>Transport · going</span><strong>{formatPrice(costBreakdown.transportOutbound)}</strong></div>
-          <div><span>Transport · return</span><strong>{formatPrice(costBreakdown.transportReturn)}</strong></div>
-          {costBreakdown.doorPickup > 0 && <div><span>Door pickup</span><strong>{formatPrice(costBreakdown.doorPickup)}</strong></div>}
-          <div><span>Food</span><strong>{formatPrice(costBreakdown.food)}</strong></div>
-          <div><span>Activities</span><strong>{formatPrice(costBreakdown.activities)}</strong></div>
-          <div><span>Adult share</span><strong>{formatPrice(costBreakdown.adults)}</strong></div>
-          {kids > 0 && <div><span>Kids' share</span><strong>{formatPrice(costBreakdown.kids)}</strong></div>}
-        </div>
-      )}
-
-      <div className="summary-included">
-        <FiCheck />
-        <span>Trip price included</span>
-      </div>
-
-      <div className="summary-included">
-        <FiCheck />
-        <span>Secure payment</span>
-      </div>
-
-      <div className="summary-included">
-        <FiCheck />
-        <span>Confirmed after our team approves it</span>
-      </div>
-    </aside>
-  );
-}
-
-
-// CheckoutHeader.jsx — back button, title, secure label and the 3-step progress bar of the checkout page.
+// CheckoutHeader — back button, title, secure label and the 3-step progress bar of the payment page.
 
 function CheckoutHeader({ onBack }) {
   return (
@@ -711,13 +760,13 @@ function CheckoutHeader({ onBack }) {
         </button>
 
         <div className="checkout-title">
-          <span>TRIPPER CHECKOUT</span>
-          <h1>Complete your booking</h1>
+          <span>TRIPPER PAYMENT</span>
+          <h1>Complete your payment</h1>
         </div>
 
         <div className="secure-label">
           <FiLock />
-          Secure Checkout
+          Secure Payment
         </div>
       </header>
 
@@ -751,22 +800,11 @@ function TravellerDetailsForm({
     <div className="traveller-details">
       <h3>Traveller details</h3>
       <p className="traveller-hint">The trip team uses these to arrange your stay and tickets.</p>
-      <div className="form-grid">
-        <div className="form-field">
-          <label>Main traveller name</label>
-          <input value={contact.name} onChange={onContactChange("name")} maxLength={80} autoComplete="name" />
-          {errors.contact_name && <small className="field-error">{errors.contact_name}</small>}
-        </div>
+              <div className="form-grid">
         <div className="form-field">
           <label>Mobile number</label>
           <input value={phone || "Verify your number above"} readOnly aria-readonly="true" />
           <small className="checkout-hint">Verified by OTP. To use another number, verify it above.</small>
-        </div>
-        <div className="form-field">
-          <label>Email</label>
-          <input type="email" value={contact.email} onChange={onContactChange("email")} maxLength={120} autoComplete="email" />
-          <small className="checkout-hint">Used only to send you booking updates. It is not verified.</small>
-          {errors.contact_email && <small className="field-error">{errors.contact_email}</small>}
         </div>
         <div className="form-field">
           <label>City</label>

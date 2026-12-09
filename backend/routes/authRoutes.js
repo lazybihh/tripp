@@ -7,6 +7,8 @@
 //                                       guest        -> proves the phone for guest checkout
 //                                       phone-change -> saves the new number (must be logged in)
 //   POST  /api/auth/register            { name, email }  (after a verified "register" phone) -> create account + log in
+//   POST  /api/auth/guest-signup        { name, email, phone }  (after a verified "guest" phone at checkout)
+//                                       -> create account + log in, so a guest gets a dashboard at once
 //   POST  /api/auth/logout
 //   GET   /api/auth/me                  who is logged in? (401 if nobody)
 //   PATCH /api/auth/me                  { name, email }
@@ -46,8 +48,9 @@ export async function claimGuestBookings(customer) {
   for (const booking of guestBookings) {
     if (booking.customerId) continue;
     booking.customerId = customer.id;
-    booking.customerName = customer.name;
-    booking.customerEmail = customer.email;
+    // keep the details typed at checkout when the account still has no name or email
+    if (customer.name) booking.customerName = customer.name;
+    if (customer.email) booking.customerEmail = customer.email;
     await booking.save();
     claimed += 1;
   }
@@ -143,6 +146,44 @@ export async function register(req, res) {
   res.status(201).json(customer);
 }
 
+// ---------- GUEST CHECKOUT: CREATE THE ACCOUNT AT ONCE ----------
+// A guest proved the number with an OTP on the payment page. That proof is also enough to make the account,
+// using the name and email typed in the same verify step. The browser is logged in, so the guest lands on a dashboard.
+export async function guestSignup(req, res) {
+  const phone = cleanPhone(req.body?.phone || freshVerifiedPhone(req, "guest"));
+  if (freshVerifiedPhone(req, "guest") !== phone) throw new HttpError(403, "Please verify your mobile number first.");
+
+  // the number already has an account: the code proved who owns it, so log that account in
+  let customer = await Customer.findOne({ phone });
+  if (customer) {
+    if (customer.status === "Inactive") throw new HttpError(403, "This account has been deactivated.");
+    customer.phoneVerified = true;
+    customer.phoneVerifiedAt = new Date();
+    customer.lastLoginAt = new Date();
+    await customer.save();
+    clearPhoneProof(res);
+    await claimGuestBookings(customer);
+    signIn(res, customer);
+    return res.json({ customer, created: false });
+  }
+
+  // The name and email typed in the verify step describe the account (the person can change them later).
+  const name = requireText(req.body?.name, "Name", { max: 80 });
+  if (!isEmail(req.body?.email)) throw new HttpError(400, "Enter a valid email address.");
+  const email = req.body.email.trim().toLowerCase();
+  if (await Customer.findOne({ email })) {
+    throw new HttpError(409, "An account already uses this email. Please log in with your mobile number instead.");
+  }
+
+  customer = await Customer.create({
+    id: newId("CU"), name, email, phone, phoneVerified: true, phoneVerifiedAt: new Date(), lastLoginAt: new Date(),
+  });
+  clearPhoneProof(res);
+  await claimGuestBookings(customer);
+  signIn(res, customer);
+  res.status(201).json({ customer, created: true });
+}
+
 // ---------- OLD EMAIL + PASSWORD LOGIN (existing accounts only) ----------
 export async function loginWithPassword(req, res) {
   // Customers log in with phone + OTP. This route only exists for very old accounts and is OFF unless
@@ -171,12 +212,20 @@ export function me(req, res) {
 
 // the phone is changed only through OTP (/otp/verify with purpose phone-change)
 export async function updateMe(req, res) {
-  req.customer.name = requireText(req.body?.name, "Name", { max: 80 });
-  if (req.body?.email !== undefined && String(req.body.email).trim().toLowerCase() !== req.customer.email) {
-    if (!isEmail(req.body.email)) throw new HttpError(400, "Enter a valid email address.");
-    const email = req.body.email.trim().toLowerCase();
-    if (await Customer.findOne({ email })) throw new HttpError(409, "An account with this email already exists.");
-    req.customer.email = email;
+  // name and email are optional, so a phone-only account can add one or both at any time
+  if (req.body?.name !== undefined) {
+    const name = String(req.body.name).trim();
+    if (name) req.customer.name = requireText(name, "Name", { max: 80 });
+  }
+  if (req.body?.email !== undefined) {
+    const email = String(req.body.email).trim().toLowerCase();
+    if (email && email !== req.customer.email) {
+      if (!isEmail(email)) throw new HttpError(400, "Enter a valid email address.");
+      if (await Customer.findOne({ email, id: { $ne: req.customer.id } })) {
+        throw new HttpError(409, "An account with this email already exists.");
+      }
+      req.customer.email = email;
+    }
   }
   await req.customer.save();
   res.json(req.customer);
@@ -187,6 +236,7 @@ const router = Router();
 router.post("/otp/send", otpLimit, optionalCustomer, wrap(sendCode));
 router.post("/otp/verify", otpLimit, optionalCustomer, wrap(verifyCode));
 router.post("/register", authLimit, wrap(register));
+router.post("/guest-signup", authLimit, wrap(guestSignup));
 router.post("/login", authLimit, wrap(loginWithPassword));
 router.post("/logout", logout);
 router.get("/me", requireCustomer, me);

@@ -9,6 +9,7 @@ import { connectDB } from "./config/db.js";
 import { createDefaultData } from "./config/defaultData.js";
 import { ensureFirstAdmin } from "./services/adminSeed.js";
 import MediaAsset from "./models/MediaAsset.js";
+import Customer from "./models/Customer.js";
 import TripDraft from "./models/TripDraft.js";
 import WishlistItem from "./models/WishlistItem.js";
 import { generalLimit } from "./middleware/limits.js";
@@ -25,6 +26,7 @@ import contactRoutes from "./routes/contactRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
 import wishlistRoutes from "./routes/wishlistRoutes.js";
 import tripFormRoutes from "./routes/tripFormRoutes.js";
+import policyRoutes from "./routes/policyRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import customerRoutes from "./routes/customerRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
@@ -71,6 +73,7 @@ app.use("/api/contact", contactRoutes);           // routes/contact (Contact pag
 app.use("/api/messages", messageRoutes);          // routes/messages (messages sent from the Contact page)
 app.use("/api/wishlist", wishlistRoutes);         // routes/wishlist (drawer texts + saved destinations)
 app.use("/api/trip-form", tripFormRoutes);        // routes/tripForm (Plan Trip banner per destination)
+app.use("/api/policies", policyRoutes);           // routes/policy (privacy, terms, refund policies)
 app.use("/api/auth", authRoutes);                 // routes/auth
 app.use("/api/customers", customerRoutes);        // routes/customers
 app.use("/api/bookings", bookingRoutes);          // routes/bookings
@@ -96,6 +99,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     await createDefaultData();
     await ensureFirstAdmin();
     await Promise.all([WishlistItem.init(), TripDraft.init(), MediaAsset.init()]);
+    // the email index became partial (accounts can start without an email), so refresh it
+    await Customer.syncIndexes();
 
     app.listen(config.port, function () {
       console.log("Server running on port " + config.port);

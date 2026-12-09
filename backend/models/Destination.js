@@ -3,6 +3,7 @@
 import mongoose from "mongoose";
 import { idField, schemaOptions } from "../utils/schemaOptions.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
+import { normalizeDefaultPlaceCatalog } from "../../shared/defaultPlaceCatalog.js";
 
 const destinationSchema = new mongoose.Schema(
   {
@@ -1156,10 +1157,6 @@ const legacyDefaultPlannerCatalogs = {
       {
         "id": "interest-culture",
         "name": "Culture",
-      },
-      {
-        "id": "interest-nature",
-        "name": "Nature",
       }
     ],
     "places": [
@@ -1659,14 +1656,6 @@ const legacyDefaultPlannerCatalogs = {
       {
         "id": "interest-adventure",
         "name": "Adventure",
-      },
-      {
-        "id": "interest-food",
-        "name": "Food",
-      },
-      {
-        "id": "interest-relaxation",
-        "name": "Relaxation",
       },
       {
         "id": "interest-shopping",
@@ -3044,10 +3033,14 @@ const legacyDefaultPlannerCatalogs = {
   }
 };
 
-const migratedDefaults = legacyDefaultDestinations.map((destination) => migratePlaces({
-  ...destination,
-  planner: legacyDefaultPlannerCatalogs[destination.id] || { enabled: false, places: [] },
-}));
+// Goa keeps its own curated list (shared/goaSeedInventory.js). The other starter destinations use the
+// shared catalog of 6 places, each with an image and at least 3 activities.
+const migratedDefaults = legacyDefaultDestinations.map((destination) => normalizeDefaultPlaceCatalog(
+  migratePlaces({
+    ...destination,
+    planner: legacyDefaultPlannerCatalogs[destination.id] || { enabled: false, places: [] },
+  })
+));
 export const defaultDestinations = migratedDefaults;
 export const defaultPlannerCatalogs = Object.fromEntries(migratedDefaults
   .filter((destination) => destination.planner?.enabled)

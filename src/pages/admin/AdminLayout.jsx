@@ -7,6 +7,7 @@ import {
   FiClipboard,
   FiCompass,
   FiExternalLink,
+  FiFileText,
   FiGlobe,
   FiGrid,
   FiHeadphones,
@@ -162,6 +163,7 @@ export default function AdminLayout() {
     if (path === `${ADMIN}/planner-rules`) return ["Configuration", "Planner rules"];
 
     if (path === `${ADMIN}/administrators`) return ["Administration", "Administrators"];
+    if (path === `${ADMIN}/policies`) return ["Administration", "Policies"];
 
     if (path === `${ADMIN}/dashboard`) return ["Overview", "Dashboard"];
 
@@ -279,12 +281,11 @@ export default function AdminLayout() {
           {menuItem({ name: "Planner rules", path: `${ADMIN}/planner-rules`, icon: FiCompass })}
 
           {/* hiding the item is cosmetic; the server still decides who may open the page */}
-          {admin?.role === "owner" && (
-            <Fragment>
-              <p className="admin-menu-heading">Administration</p>
-              {menuItem({ name: "Administrators", path: `${ADMIN}/administrators`, icon: FiShield })}
-            </Fragment>
-          )}
+          <Fragment>
+            <p className="admin-menu-heading">Administration</p>
+            {menuItem({ name: "Policies", path: `${ADMIN}/policies`, icon: FiFileText })}
+            {admin?.role === "owner" && menuItem({ name: "Administrators", path: `${ADMIN}/administrators`, icon: FiShield })}
+          </Fragment>
 
         </nav>
 

@@ -195,8 +195,8 @@ export async function createBooking(req, res) {
     bookedAt: new Date().toISOString(),
     ...(req.customer ? {
       customerId: req.customer.id,
-      customerName: req.customer.name,
-      customerEmail: req.customer.email,
+      customerName: req.customer.name || data.contact.name,
+      customerEmail: req.customer.email || data.contact.email,
     } : { customerName: data.contact.name, customerEmail: data.contact.email }),
   });
 

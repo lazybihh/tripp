@@ -1,4 +1,4 @@
-export const GOA_INVENTORY_VERSION = "goa-two-places-three-activities-v5";
+export const GOA_INVENTORY_VERSION = "goa-six-places-three-activities-v8";
 
 const goaPlaces = [
   {
@@ -12,21 +12,6 @@ const goaPlaces = [
       ["activity-parasailing", "Parasailing", "Adventure", "Parasailing is offered along this beach stretch.", ["parasailing"]],
       ["activity-shoreline-walk", "Shoreline Walk", "Beaches", "Walk along the Baga shoreline and creek-side sands."],
       ["activity-beach-photography", "Beach Photography", "Beaches", "Take photos of the beach and creek-side scenery."],
-    ],
-  },
-  {
-    id: "place-candolim-beach",
-    name: "Candolim Beach",
-    interest: "Beaches",
-    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85",
-    description: "A long North Goa beach with a quieter shoreline and nearby Aguada landmarks.",
-    aliases: ["Candolim Beach"],
-    activities: [
-      ["activity-jet-ski-ride", "Jet Ski Ride", "Adventure", "Jet-skiing is offered in the Candolim beach area.", ["jet-ski-ride"]],
-      ["activity-dolphin-watching", "Dolphin-Watching Boat Trip", "Nature", "Join a boat trip to look for dolphins along the coast.", ["dolphin-watching-boat-trip"]],
-      ["activity-candolim-beach-walk", "Shoreline Walk", "Beaches", "Take a walk along Candolim’s shoreline."],
-      ["activity-banana-boat-ride", "Banana Boat Ride", "Adventure", "A banana boat ride is offered by operators along the North Goa beach stretch.", ["banana-boat-ride", "Banana Boat Ride at Calangute"]],
-      ["activity-windsurfing", "Windsurfing", "Adventure", "Windsurfing sessions are offered by beach operators when conditions allow.", ["windsurfing-session", "Windsurfing Session"]],
     ],
   },
   {
@@ -44,20 +29,6 @@ const goaPlaces = [
     ],
   },
   {
-    id: "place-mackies-saturday-night-market",
-    name: "Mackie’s Saturday Night Market",
-    interest: "Nightlife",
-    bestTimeOfDay: "Evening",
-    image: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1200&q=85",
-    description: "A seasonal evening market by Baga Creek, known for stalls, art and music.",
-    aliases: ["Nightlife spot 3", "Mackie's Saturday Night Market", "Arpora Night Market"],
-    activities: [
-      ["activity-night-market-stalls", "Browse Evening Stalls", "Nightlife", "Browse the market’s evening stalls."],
-      ["activity-night-market-music", "Enjoy the Music", "Nightlife", "Catch the market’s live music when available."],
-      ["activity-night-market-photo-walk", "Market Photo Walk", "Nightlife", "Walk through the market and photograph its evening atmosphere."],
-    ],
-  },
-  {
     id: "place-dona-paula-promenade",
     name: "Dona Paula Promenade",
     interest: "Relaxation",
@@ -68,20 +39,6 @@ const goaPlaces = [
       ["activity-dona-paula-walk", "Waterfront Walk", "Relaxation", "Take a relaxed walk along the waterfront."],
       ["activity-dona-paula-view", "Coastal View Stop", "Relaxation", "Pause at the promenade to enjoy the coastal view."],
       ["activity-dona-paula-photography", "Coastal Photography", "Relaxation", "Photograph the waterfront and surrounding coastline."],
-    ],
-  },
-  {
-    id: "place-mandovi-river",
-    name: "Mandovi River",
-    interest: "Relaxation",
-    image: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=85",
-    description: "A riverfront stretch beside Panaji, with evening cruises and views of the city and Chorao Island.",
-    aliases: ["Mandovi River"],
-    activities: [
-      ["activity-river-cruise", "Mandovi River Cruise", "Relaxation", "Take an evening cruise with riverfront and Panaji views.", ["river-cruise"]],
-      ["activity-riverside-walk", "Riverside Walk", "Relaxation", "Walk along the Panaji riverfront."],
-      ["activity-riverfront-photography", "Riverfront Photography", "Relaxation", "Photograph the Mandovi and Panaji waterfront."],
-      ["activity-river-kayaking", "River Kayaking", "Adventure", "Kayak along accessible stretches of the Mandovi when local operators are running trips.", ["kayaking"]],
     ],
   },
   {
@@ -98,19 +55,6 @@ const goaPlaces = [
     ],
   },
   {
-    id: "place-mhadei-river",
-    name: "Mhadei River",
-    interest: "Adventure",
-    image: "https://images.unsplash.com/photo-1437482078695-19a2d4f72275?auto=format&fit=crop&w=1200&q=85",
-    description: "A river setting in Goa’s Western Ghats region, known for seasonal rafting trips.",
-    aliases: ["Mhadei River"],
-    activities: [
-      ["activity-river-rafting", "River Rafting", "Adventure", "Rafting is offered on the river during the operating season.", ["river-rafting"]],
-      ["activity-riverbank-walk", "Riverbank Walk", "Adventure", "Walk along accessible riverbank paths."],
-      ["activity-river-view", "River View Stop", "Adventure", "Pause at an accessible viewpoint beside the river."],
-    ],
-  },
-  {
     id: "place-anjuna-flea-market",
     name: "Anjuna Flea Market",
     interest: "Shopping",
@@ -124,19 +68,6 @@ const goaPlaces = [
     ],
   },
   {
-    id: "place-mapusa-friday-market",
-    name: "Mapusa Friday Market",
-    interest: "Shopping",
-    image: "https://images.unsplash.com/photo-1519567241046-7f570eee3d4f?auto=format&fit=crop&w=1200&q=85",
-    description: "A Friday bazaar with local produce, pantry ingredients, clothing and jewellery stalls.",
-    aliases: ["Mapusa Friday Market"],
-    activities: [
-      ["activity-mapusa-produce", "Browse Local Produce", "Shopping", "Explore stalls selling local fruit and vegetables."],
-      ["activity-mapusa-bazaar", "Explore the Bazaar", "Shopping", "Browse the market’s clothing, jewellery and household stalls."],
-      ["activity-mapusa-photo-walk", "Market Photo Walk", "Shopping", "Walk through the bazaar and photograph its market scene."],
-    ],
-  },
-  {
     id: "place-old-goa",
     name: "Old Goa",
     interest: "Culture",
@@ -147,45 +78,6 @@ const goaPlaces = [
       ["activity-bom-jesus-visit", "Visit the Basilica of Bom Jesus", "Culture", "Visit the Church of Bom Jesus, part of the Old Goa World Heritage property."],
       ["activity-se-cathedral-visit", "Visit Sé Cathedral", "Culture", "Explore the historic Sé Cathedral in Old Goa."],
       ["activity-old-goa-heritage-walk", "Churches and Convents Walk", "Culture", "Walk among Old Goa’s historic church and convent landmarks."],
-    ],
-  },
-  {
-    id: "place-fort-aguada",
-    name: "Fort Aguada",
-    interest: "Culture",
-    image: "https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=1200&q=85",
-    description: "A preserved Portuguese-era fort on the Sinquerim headland, with a lighthouse and coastal viewpoints.",
-    aliases: ["Fort Aguada"],
-    activities: [
-      ["activity-fort-ramparts-walk", "Fort Ramparts Walk", "Culture", "Walk around the accessible fort ramparts."],
-      ["activity-aguada-lighthouse-view", "Lighthouse Viewpoint", "Culture", "Visit the public lighthouse viewpoint when it is open."],
-      ["activity-aguada-coast-photo", "Coastal View Photography", "Culture", "Photograph the coastline from permitted viewpoints."],
-    ],
-  },
-  {
-    id: "place-grande-island",
-    name: "Grande Island",
-    interest: "Nature",
-    image: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=85",
-    description: "An island off Goa’s coast visited on boat excursions for marine scenery and shoreline views.",
-    aliases: ["Grande Island"],
-    activities: [
-      ["activity-scuba-diving", "Scuba Diving", "Adventure", "Guided scuba trips are offered around the island when conditions allow.", ["scuba-diving"]],
-      ["activity-snorkelling", "Snorkelling", "Nature", "Snorkelling is offered on suitable boat trips and sea conditions.", ["snorkelling"]],
-      ["activity-island-photography", "Island and Sea Photography", "Nature", "Photograph the island and surrounding sea from permitted areas."],
-    ],
-  },
-  {
-    id: "place-cotigao-wildlife-sanctuary",
-    name: "Cotigao Wildlife Sanctuary",
-    interest: "Nature",
-    image: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=85",
-    description: "A South Goa forest sanctuary with birdlife, streams and a tree-top observation deck.",
-    aliases: ["Cotigao Wildlife Sanctuary", "Cotigao Wildlife Sanctuary"],
-    activities: [
-      ["activity-cotigao-nature-trail", "Forest Nature Trail", "Nature", "Follow an accessible trail through the sanctuary’s forest landscape."],
-      ["activity-cotigao-birdwatching", "Birdwatching", "Nature", "Look for birds from permitted trails and observation points."],
-      ["activity-cotigao-observation-deck", "Tree-Top Observation Deck", "Nature", "Visit the sanctuary’s tree-top observation deck when open."],
     ],
   },
 ];
@@ -508,6 +400,12 @@ function addGoaPlannerSamples(planner) {
 const slug = (value) => String(value || "").toLowerCase().trim()
   .replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const matchByName = (rows, names) => rows.find((row) => names.some((name) => slug(row?.name) === slug(name)));
+
+// Spread the times over the day. Each place starts at its own time, so its activities cover
+// different parts of the day.
+const GOA_BEST_TIMES = ["Morning", "Afternoon", "Evening", "Night"];
+const goaBestTimeIndex = (value) => Array.from(String(value))
+  .reduce((sum, char) => sum + char.charCodeAt(0), 0) % GOA_BEST_TIMES.length;
 const isGoa = (destination) => [destination?.id, destination?.slug, destination?.name]
   .some((value) => slug(value) === "goa");
 
@@ -548,7 +446,8 @@ export function normalizeGoaInventory(destination = {}) {
     const existing = matchByName(oldPlaces, spec.aliases);
     const id = String(existing?.id || spec.id);
     const existingActivities = Array.isArray(existing?.activities) ? existing.activities : [];
-    const activities = spec.activities.map(([activityId, name, interest, description, aliases = []]) => {
+    const activityTimeOffset = goaBestTimeIndex(spec.id);
+    const activities = spec.activities.map(([activityId, name, interest, description, aliases = []], activityIndex) => {
       const oldActivity = matchByName([...existingActivities, ...allOldActivities], [name, ...aliases]);
       const legacyIds = new Set(oldActivity?.legacyIds || []);
       if (oldActivity?.id && oldActivity.id !== activityId) legacyIds.add(String(oldActivity.id));
@@ -560,6 +459,7 @@ export function normalizeGoaInventory(destination = {}) {
         interest,
         image: oldActivity?.image || "",
         costPerPerson: Number(oldActivity?.costPerPerson) > 0 ? Number(oldActivity.costPerPerson) : 1000,
+        bestTimeOfDay: GOA_BEST_TIMES[(activityTimeOffset + activityIndex) % GOA_BEST_TIMES.length],
         ...(legacyIds.size ? { legacyIds: [...legacyIds] } : {}),
       };
     });
@@ -615,4 +515,4 @@ export function normalizeGoaInventory(destination = {}) {
   return { ...destination, planner: normalizedPlanner };
 }
 
-export const GOA_SEED_INTERESTS = ["Beaches", "Nightlife", "Relaxation", "Adventure", "Shopping", "Culture", "Nature"];
+export const GOA_SEED_INTERESTS = ["Beaches", "Nightlife", "Relaxation", "Adventure", "Shopping", "Culture"];

@@ -720,18 +720,28 @@ function PlaceStop({ item, onViewPlace }) {
           </button>
         </div>
         {hasActivities ? (
-          <ul className="create-trip-acts" aria-label={`Activities at ${item.title}`}>
-            {item.activities.map((activity) => (
-              <li key={activity.id || activity.name}>
-                <span>{activity.name}</span>
-                {activity.costPerPerson > 0 && <small>{formatCurrency(activity.costPerPerson)} / person</small>}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="create-trip-acts" aria-label={`Activities at ${item.title}`}>
+              {item.activities.map((activity) => (
+                <li key={activity.id || activity.name}>
+                  <span>{activity.name}</span>
+                  {activity.costPerPerson > 0 && <small>{formatCurrency(activity.costPerPerson)} / person</small>}
+                </li>
+              ))}
+            </ul>
+            {item.entryCostPerPerson > 0 && <p className="create-trip-entry">Entry {formatCurrency(item.entryCostPerPerson)} / person</p>}
+          </>
         ) : (
-          item.description && <p className="create-trip-place-line">{item.description}</p>
+          <>
+            <ul className="create-trip-acts" aria-label={`Visit at ${item.title}`}>
+              <li className="is-visit-only">
+                <span>{item.entryCostPerPerson > 0 ? "Entry fee" : "Visit only"}</span>
+                {item.entryCostPerPerson > 0 ? <small>{formatCurrency(item.entryCostPerPerson)} / person</small> : <small>Free</small>}
+              </li>
+            </ul>
+            {item.description && <p className="create-trip-place-line">{item.description}</p>}
+          </>
         )}
-        {item.entryCostPerPerson > 0 && <p className="create-trip-entry">Entry {formatCurrency(item.entryCostPerPerson)} / person</p>}
       </div>
     </div>
   );

@@ -50,8 +50,8 @@ export default function AccountProfile() {
         <form className="account-profile-form" onSubmit={saveProfile}>
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required /></label>
           <label>Email
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} required />
-            <small className="account-note">We use your email only to send booking updates. It is not verified and is not used to log in.</small>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} />
+            <small className="account-note">You can add or change this email at any time. We use it only to send booking updates. It is not verified and is not used to log in.</small>
           </label>
           <div className="account-form-footer">
             <button type="submit" disabled={saving}>{saving ? "Saving..." : "Save profile"}</button>

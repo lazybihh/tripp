@@ -688,12 +688,14 @@
 ========================================================= */
 
 .payment-success-card {
-  width: min(560px, 100%);
-  margin: 90px auto;
-  padding: 45px 35px;
+  width: min(620px, 100%);
+  margin: 48px auto;
+  padding: 0;
   background: #fff;
-  border: 1px solid #e8e3d9;
+  border: 1px solid #dce8f1;
   border-radius: 22px;
+  box-shadow: 0 20px 50px rgba(11, 36, 54, 0.08);
+  overflow: hidden;
   text-align: center;
 }
 

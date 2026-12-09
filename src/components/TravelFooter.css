@@ -200,7 +200,7 @@
 .footer-links-area {
   display: grid;
 
-  grid-template-columns: 1fr 1fr 1.3fr;
+  grid-template-columns: 1fr 1fr 1fr 1.2fr;
 
   gap: 20px;
 

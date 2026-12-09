@@ -755,11 +755,10 @@ const TripPlan = () => {
         ? rulesRef.current.pickupCities
         : DEFAULT_PLANNER_RULES.pickupCities;
       const savedPickup = savedTrip?.pickup;
-      const restoredOwn = Boolean(savedPickup?.ownTransport);
-      const restoredCityId = !restoredOwn && savedPickup?.cityId && availableCities.some((city) => city.id === savedPickup.cityId)
+      const restoredCityId = savedPickup?.cityId && availableCities.some((city) => city.id === savedPickup.cityId)
         ? savedPickup.cityId
         : "";
-      setOwnTransport(restoredOwn);
+      setOwnTransport(false);
       setPickupCityId(restoredCityId);
       setPickupDetails(createEmptyPickup(savedPickup));
 
@@ -866,7 +865,7 @@ const TripPlan = () => {
     cityId: ownTransport ? "" : (selectedPickupCity?.id || ""),
     cityName: ownTransport ? "" : (selectedPickupCity?.name || ""),
   }), [pickupDetails, ownTransport, selectedPickupCity]);
-  const pickupReady = ownTransport || Boolean(selectedPickupCity);
+  const pickupReady = Boolean(selectedPickupCity);
   const pickupCityOptions = useMemo(
     () => pickupCities.map((city) => ({
       value: city.id,
@@ -1006,8 +1005,8 @@ const TripPlan = () => {
     const validCityId = preferredCityId && pickupCities.some((city) => city.id === preferredCityId)
       ? preferredCityId
       : "";
-    const nextOwn = validCityId ? false : Boolean(packageTrip.pickup?.ownTransport);
-    const nextCityId = nextOwn ? "" : validCityId;
+    const nextOwn = false;
+    const nextCityId = validCityId;
     setDestinationId(nextDestId);
     setOwnTransport(nextOwn);
     setPickupCityId(nextCityId);
@@ -1167,39 +1166,7 @@ const TripPlan = () => {
 
               <div className="planner-field field-large">
                 <span>Starting from</span>
-                <div className="pickup-mode-row" role="radiogroup" aria-label="Travel arrangement">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={!ownTransport}
-                    className={`option-pill ${!ownTransport ? "active" : ""}`}
-                    onClick={() => {
-                      setOwnTransport(false);
-                      setPickupDetails((prev) => ({ ...prev, pointId: "" }));
-                    }}
-                  >
-                    Include transport from my city
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={ownTransport}
-                    className={`option-pill ${ownTransport ? "active" : ""}`}
-                    onClick={() => {
-                      setOwnTransport(true);
-                      setPickupDetails((prev) => ({ ...prev, pointId: "" }));
-                    }}
-                  >
-                    I&apos;ll arrange my own travel
-                  </button>
-                </div>
-                {ownTransport ? (
-                  <small className="pickup-mode-note">
-                    Stay and activities unchanged. Local transport at the destination stays available.
-                  </small>
-                ) : (
-                  <>
-                    <div className="input-wrap">
+                <div className="input-wrap">
                       <FiMapPin />
                       <SearchSelect
                         value={pickupCityId}
@@ -1214,14 +1181,12 @@ const TripPlan = () => {
                         className="trip-ss"
                       />
                     </div>
-                    {cityTransportCount !== null && selectedPickupCity && (
-                      <small className={`pickup-availability-hint${cityTransportCount === 0 ? " is-empty" : ""}`}>
-                        {cityTransportCount > 0
-                          ? `${cityTransportCount} option${cityTransportCount === 1 ? "" : "s"} from ${selectedPickupCity.name}`
-                          : `No transport from ${selectedPickupCity.name} yet, you can still choose your own travel`}
-                      </small>
-                    )}
-                  </>
+                {cityTransportCount !== null && selectedPickupCity && (
+                  <small className={`pickup-availability-hint${cityTransportCount === 0 ? " is-empty" : ""}`}>
+                    {cityTransportCount > 0
+                      ? `${cityTransportCount} option${cityTransportCount === 1 ? "" : "s"} from ${selectedPickupCity.name}`
+                      : `No transport from ${selectedPickupCity.name} yet. Choose another city.`}
+                  </small>
                 )}
               </div>
 
@@ -1423,7 +1388,7 @@ const TripPlan = () => {
             {partyNotice && <p role="status" className="planner-message">{partyNotice}</p>}
             {planner && !pickupReady && (
               <p role="status" className="planner-message">
-                Choose your starting city or select &ldquo;I&apos;ll arrange my own travel&rdquo;.
+                Choose your starting city.
               </p>
             )}
             {planner && hasDays && !hasAffordableOptions && (
@@ -1437,7 +1402,7 @@ const TripPlan = () => {
 
             <div className="trip-selection-summary">
               <div><small>Destination</small><strong>{destination?.name || "Not selected"}</strong></div>
-              <div><small>Starting from</small><strong>{ownTransport ? "Own travel" : (selectedPickupCity?.name || "Not selected")}</strong></div>
+              <div><small>Starting from</small><strong>{selectedPickupCity?.name || "Not selected"}</strong></div>
               <div><small>Duration</small><strong>{hasDays ? `${effectiveDays} Days` : "Not selected"}</strong></div>
               <div><small>Adults</small><strong>{effectiveAdults} adult{effectiveAdults === 1 ? "" : "s"}</strong></div>
               <div><small>Kids</small><strong>{effectiveKids} kid{effectiveKids === 1 ? "" : "s"}</strong></div>

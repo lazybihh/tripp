@@ -29,6 +29,12 @@ export const authService = {
     requireServer();
     return api("/auth/register", { method: "POST", body: { name, email, phone } });
   },
+  // guest checkout: after a verified "guest" phone, make the account and log in (no second code)
+  async guestSignup({ name, email, phone }) {
+    // BACKEND CALL: POST /api/auth/guest-signup  -> server/routes/authRoutes.js
+    requireServer();
+    return api("/auth/guest-signup", { method: "POST", body: { name, email, phone } });
+  },
   async signOut() {
     // BACKEND CALL: POST /api/auth/logout  -> server/routes/authRoutes.js
     if (API_MODE) return api("/auth/logout", { method: "POST" });

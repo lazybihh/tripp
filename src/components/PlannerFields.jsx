@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FaBus, FaCar, FaPlane, FaTrain } from "react-icons/fa";
 import { FiNavigation } from "react-icons/fi";
 import uploadService from "../services/uploadService";
-import { DEFAULT_MEALS_COVERED, DEFAULT_PLANNER_RULES, MEAL_PLANS, defaultMealPrice, estimateTripCost, generateTripSchedule, getPackageEstimate, getHotelRoomTypes, mealPlanOf } from "../services/plannerService.js";
+import { DEFAULT_MEALS_COVERED, DEFAULT_PLANNER_RULES, MEAL_PLANS, defaultMealPrice, estimateTripCost, generateTripSchedule, getMaxDate, getMinDate, getPackageEstimate, getHotelRoomTypes, mealPlanOf } from "../services/plannerService.js";
 import { validatePlannerData } from "../services/plannerService.js";
 import ScheduleFields from "./ScheduleFields";
 import { SearchSelect } from "./SharedUi";
@@ -33,13 +33,7 @@ const newId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).
 const numberInput = (value) => optionalNumber(value) ?? "";
 const packagePrice = (value) => `₹${Math.round(Number(value) || 0).toLocaleString("en-IN")}`;
 const placeKey = (place) => String(place?.id || place?.name || "");
-const expandPackageKeys = (planner, keys) => {
-  const places = Array.isArray(planner?.places) ? planner.places : [];
-  return resolvePlaceActivityKeys({ planner }, keys).flatMap((key) => {
-    const place = places.find((item) => placeKey(item) === key);
-    return place?.activities?.length ? [`${placeKey(place)}:${place.activities[0].id}`] : [key];
-  });
-};
+const expandPackageKeys = (planner, keys) => resolvePlaceActivityKeys({ planner }, keys);
 const keysForPackage = (planner, recommended) => {
   const places = Array.isArray(planner?.places) ? planner.places : [];
   if (Array.isArray(recommended?.activities)) return expandPackageKeys(planner, recommended.activities);
@@ -133,8 +127,10 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
       `${place.name || ""} ${place.description || ""} ${activity.name || ""} ${activity.description || ""}`.toLowerCase().includes(packageActivitySearch.trim().toLowerCase()))
     : (packageActivityFilter === "All" || place.interest === packageActivityFilter) &&
       `${place.name || ""} ${place.description || ""}`.toLowerCase().includes(packageActivitySearch.trim().toLowerCase()));
-  const packageActivityKeys = packagePlaces.flatMap((place) => (place.activities || []).length
-    ? place.activities.map((activity) => `${placeKey(place)}:${activity.id}`) : [placeKey(place)]);
+  const packageActivityKeys = packagePlaces.flatMap((place) => [
+    placeKey(place),
+    ...(place.activities || []).map((activity) => `${placeKey(place)}:${activity.id}`),
+  ]);
   const addablePackageActivityKeys = useMemo(() => new Set(packageActivityKeys.filter((key) => {
     if (selectedPackageActivityKeys.includes(key) || selectedPackageActivityKeys.includes(key.split(":")[0])) return false;
     const proposed = [...selectedPackageActivityKeys, key];
@@ -201,6 +197,17 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     (_, index) => packageMinDays + index
   );
 
+  const pickupCities = Array.isArray(rules?.pickupCities) && rules.pickupCities.length
+    ? rules.pickupCities
+    : DEFAULT_PLANNER_RULES.pickupCities;
+  const packagePickupCityId = recommendedPackage.pickupCityId || "";
+  const packageOutboundChoices = packagePickupCityId
+    ? outboundChoices.filter((option) => option.pickupId === packagePickupCityId)
+    : outboundChoices;
+  const packageReturnChoices = packagePickupCityId
+    ? returnChoices.filter((option) => option.pickupId === packagePickupCityId)
+    : returnChoices;
+
   const suggestPackage = () => {
     const minDays = Math.max(1, Number(planner.minDays) || 1);
     const maxDays = Math.max(minDays, Number(planner.maxDays) || minDays);
@@ -209,8 +216,11 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
       (optionalNumber(second.pricePerPersonPerDay ?? second.pricePerNight) ?? Infinity)
     );
     const middleHotel = sortedHotels[Math.floor(sortedHotels.length / 2)];
-    const intercityOutbound = outboundChoices.filter((option) => Boolean(option.pickupId));
-    const outboundPool = intercityOutbound.length ? intercityOutbound : outboundChoices;
+    const cityOutbound = packagePickupCityId
+      ? outboundChoices.filter((option) => option.pickupId === packagePickupCityId)
+      : outboundChoices;
+    const intercityOutbound = cityOutbound.filter((option) => Boolean(option.pickupId));
+    const outboundPool = intercityOutbound.length ? intercityOutbound : cityOutbound;
     const cheapestTransport = outboundPool.reduce(
       (cheapest, option) => !cheapest || (optionalNumber(option.price) ?? Infinity) < (optionalNumber(cheapest.price) ?? Infinity) ? option : cheapest,
       null
@@ -226,7 +236,9 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     );
     const suggestedActivities = interests.slice(0, 3).map((interest) =>
       packagePlaces.find((place) => place.interest === interest.name)
-    ).filter(Boolean).map(placeKey);
+    ).filter(Boolean).map((place) =>
+      (place.activities || []).length ? `${placeKey(place)}:${place.activities[0].id}` : placeKey(place)
+    );
     updatePackage({
       days: Math.min(maxDays, Math.max(minDays, Number(recommendedPackage.days) || minDays)),
       hotelId: middleHotel?.id || "",
@@ -237,9 +249,6 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     });
   };
 
-  const pickupCities = Array.isArray(rules?.pickupCities) && rules.pickupCities.length
-    ? rules.pickupCities
-    : DEFAULT_PLANNER_RULES.pickupCities;
   const cityLabelFor = (option) => {
     if (!option?.pickupId) return "Local at destination";
     const city = pickupCities.find((item) => item.id === option.pickupId);
@@ -273,14 +282,35 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
           </select>
         </label>
         <label>
-          Going date (optional)
+          Going date
           <input
             type="date"
+            required
             value={recommendedPackage.date || ""}
             min={getMinDate(rules)}
             max={getMaxDate(rules)}
             onChange={(event) => updatePackage({ date: event.target.value })}
           />
+        </label>
+        <label>
+          Pickup city
+          <select
+            value={packagePickupCityId}
+            onChange={(event) => {
+              const pickupCityId = event.target.value;
+              const keepsTransport = !pickupCityId || outboundChoices.some((option) =>
+                transportOptionKey(option) === recommendedPackage.transportOption && option.pickupId === pickupCityId);
+              updatePackage({
+                pickupCityId,
+                ...(keepsTransport ? {} : { transportOption: "", returnTransportOption: "" }),
+              });
+            }}
+          >
+            <option value="">Any pickup city</option>
+            {pickupCities.map((city) => (
+              <option key={city.id} value={city.id}>{city.name}{city.state && city.state.toLowerCase() !== city.name.toLowerCase() ? `, ${city.state}` : ""}</option>
+            ))}
+          </select>
         </label>
         <label>
           Hotel
@@ -308,7 +338,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
             {recommendedPackage.transportOption &&
             !outboundChoices.some((option) => transportOptionKey(option) === recommendedPackage.transportOption) &&
               <option value={recommendedPackage.transportOption}>Unavailable transport option</option>}
-            {outboundChoices.map((option) => {
+            {packageOutboundChoices.map((option) => {
               const key = transportOptionKey(option);
               return (
                 <option key={key} value={key}>
@@ -322,7 +352,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
           Return transport
           <select value={recommendedPackage.returnTransportOption || ""} onChange={(event) => updatePackage({ returnTransportOption: event.target.value })}>
             <option value="">Same as going (when available)</option>
-            {returnChoices.map((option) => {
+            {packageReturnChoices.map((option) => {
               const key = transportOptionKey(option);
               return <option key={key} value={key}>{option.mode} · {option.name}{option.className ? ` · ${option.className}` : ""} · {cityLabelFor(option)} · {packagePrice(optionalNumber(option.returnPrice) ?? optionalNumber(option.price) ?? 0)}</option>;
             })}
@@ -362,27 +392,43 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
                 <div className="planner-package-activity-list">
                   {visiblePackageActivities.length ? visiblePackageActivities.map((place) => {
                     const key = placeKey(place);
+                    const visitOnlySelected = selectedPackageActivityKeys.includes(key);
+                    const visitOnlyAddable = visitOnlySelected || addablePackageActivityKeys.has(key);
+                    const filteredActivities = (place.activities || []).filter((activity) => (packageActivityFilter === "All" || activity.interest === packageActivityFilter) &&
+                      `${place.name || ""} ${activity.name || ""} ${activity.description || ""}`.toLowerCase().includes(packageActivitySearch.trim().toLowerCase()));
+                    const hasEntryFee = Number(place.entryCostPerPerson) > 0;
+                    const visitLabel = hasEntryFee ? "Entry fee" : "Visit only";
                     return <div key={key} className="planner-package-place"><strong>{place.name}</strong>
-                      {(place.activities || []).filter((activity) => (packageActivityFilter === "All" || activity.interest === packageActivityFilter) &&
-                        `${place.name || ""} ${activity.name || ""} ${activity.description || ""}`.toLowerCase().includes(packageActivitySearch.trim().toLowerCase())).length
-                        ? place.activities.filter((activity) => (packageActivityFilter === "All" || activity.interest === packageActivityFilter) &&
-                          `${place.name || ""} ${activity.name || ""} ${activity.description || ""}`.toLowerCase().includes(packageActivitySearch.trim().toLowerCase())).map((activity) => {
+                      <label className={`planner-package-activity${visitOnlySelected ? " is-selected" : ""}${!visitOnlySelected && !visitOnlyAddable ? " is-disabled" : ""}`}>
+                        <input
+                          type="checkbox"
+                          checked={visitOnlySelected}
+                          disabled={!visitOnlyAddable}
+                          title={!visitOnlyAddable ? "This place does not fit the package schedule." : undefined}
+                          onChange={() => updatePackage({
+                            activities: visitOnlySelected
+                              ? selectedPackageActivityKeys.filter((activityKey) => activityKey !== key)
+                              : [...selectedPackageActivityKeys.filter((activityKey) => activityKey !== key && !activityKey.startsWith(`${key}:`)), key],
+                          })}
+                        />
+                        <span><strong>{visitLabel}</strong><small>{place.interest}{hasEntryFee ? ` · ₹${Number(place.entryCostPerPerson)}/person` : " · Free"}</small></span>
+                      </label>
+                      {filteredActivities.map((activity) => {
                         const childKey = `${key}:${activity.id}`;
                         const selected = selectedPackageActivityKeys.includes(childKey);
-                        const addable = selected || addablePackageActivityKeys.has(childKey);
+                        const addable = !visitOnlySelected && (selected || addablePackageActivityKeys.has(childKey));
                         return <label className={`planner-package-activity${selected ? " is-selected" : ""}${!selected && !addable ? " is-disabled" : ""}`} key={childKey}>
                           <input type="checkbox" checked={selected} disabled={!addable}
-                            title={!addable ? "This activity does not fit the package schedule." : undefined}
-                            onChange={() => updatePackage({ activities: selected
-                              ? selectedPackageActivityKeys.filter((activityKey) => activityKey !== childKey)
-                              : [...selectedPackageActivityKeys, childKey] })} />
+                            title={visitOnlySelected ? `${visitLabel} is selected for this place.` : !addable ? "This activity does not fit the package schedule." : undefined}
+                            onChange={() => {
+                              if (visitOnlySelected) return;
+                              updatePackage({ activities: selected
+                                ? selectedPackageActivityKeys.filter((activityKey) => activityKey !== childKey)
+                                : [...selectedPackageActivityKeys, childKey] });
+                            }} />
                           <span><strong>{activity.name}</strong><small>{place.interest} · ₹{Number(activity.costPerPerson) || 0}/person</small></span>
                         </label>;
-                      }) : !(place.activities || []).length ? <label className="planner-package-activity"><input type="checkbox" checked={selectedPackageActivityKeys.includes(key)}
-                        disabled={!selectedPackageActivityKeys.includes(key) && !addablePackageActivityKeys.has(key)}
-                        onChange={() => updatePackage({ activities: selectedPackageActivityKeys.includes(key)
-                          ? selectedPackageActivityKeys.filter((activityKey) => activityKey !== key) : [...selectedPackageActivityKeys, key] })} />
-                        <span><strong>Visit only</strong><small>{place.interest}</small></span></label> : null}
+                      })}
                     </div>;
                   }) : <p className="planner-fields-hint">No activities match this search.</p>}
                 </div>
@@ -394,7 +440,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
           {selectedPackageActivities.length > 0 && (
             <p className="planner-fields-hint planner-package-selected">
               Selected: {packagePlaces.flatMap((place) => selectedPackageActivityKeys.includes(placeKey(place))
-                ? [`Visit ${place.name}`]
+                ? [`${place.name} (${Number(place.entryCostPerPerson) > 0 ? "Entry fee" : "Visit only"})`]
                 : (place.activities || []).filter((activity) => selectedPackageActivityKeys.includes(`${placeKey(place)}:${activity.id}`))
                   .map((activity) => activity.name)).join(", ")}
             </p>

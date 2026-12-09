@@ -110,6 +110,7 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [activeTabs, setActiveTabs] = useState({});
   const [editingActivity, setEditingActivity] = useState(null); // { placeId, activityId }
+  const [entryFeeModes, setEntryFeeModes] = useState({});
   const [settingsSearch, setSettingsSearch] = useState("");
 
   // Preview state
@@ -746,16 +747,37 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
                       </div>
 
                       <div className="places-field">
-                        <label htmlFor={`place-cost-${place.id}`}>Entry cost per person (₹)</label>
-                        <input
-                          id={`place-cost-${place.id}`}
-                          type="number"
-                          min="0"
-                          value={place.entryCostPerPerson ?? 0}
-                          onChange={(event) => updatePlace(place.id, { entryCostPerPerson: num(event.target.value) })}
-                        />
-                        <span className="places-helper">Used if the guest selects the place without a paid activity.</span>
+                        <label htmlFor={`place-visit-mode-${place.id}`}>Visit option</label>
+                        <select
+                          id={`place-visit-mode-${place.id}`}
+                          value={(entryFeeModes[place.id] ?? (Number(place.entryCostPerPerson) > 0 ? "entry-fee" : "visit-only"))}
+                          onChange={(event) => {
+                            const mode = event.target.value;
+                            setEntryFeeModes((prev) => ({ ...prev, [place.id]: mode }));
+                            if (mode === "visit-only") {
+                              updatePlace(place.id, { entryCostPerPerson: 0 });
+                            }
+                          }}
+                        >
+                          <option value="visit-only">Visit only (Free)</option>
+                          <option value="entry-fee">Entry fee (Paid)</option>
+                        </select>
+                        <span className="places-helper">Shows &quot;Visit only&quot; when free, or &quot;Entry fee&quot; with the price on place cards.</span>
                       </div>
+
+                      {(entryFeeModes[place.id] ?? (Number(place.entryCostPerPerson) > 0 ? "entry-fee" : "visit-only")) === "entry-fee" && (
+                        <div className="places-field">
+                          <label htmlFor={`place-cost-${place.id}`}>Entry cost per person (₹)</label>
+                          <input
+                            id={`place-cost-${place.id}`}
+                            type="number"
+                            min="0"
+                            value={place.entryCostPerPerson ?? 0}
+                            onChange={(event) => updatePlace(place.id, { entryCostPerPerson: num(event.target.value) })}
+                          />
+                          <span className="places-helper">Charged per person when the guest selects Visit only.</span>
+                        </div>
+                      )}
 
                       <div className="places-field">
                         <label htmlFor={`place-best-${place.id}`}>Best time of day</label>

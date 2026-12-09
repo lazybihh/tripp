@@ -38,6 +38,7 @@ import {
   transportForPickup,
   transportOptionKey,
   transportOptions,
+  normalizeBestTime,
 } from "../services/plannerService.js";
 import { describePartyText, formatTripDate } from "../services/format";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
@@ -1025,7 +1026,8 @@ function activityLabels(destination, keys = []) {
     const place = places.find((item) => String(item.id || item.name || "") === placeId);
     if (!place) return "";
     const activity = separator < 0 ? null : (place.activities || []).find((item) => `${placeId}:${item.id}` === key);
-    return activity?.name || place.name;
+    const visitLabel = Number(place.entryCostPerPerson) > 0 ? "Entry fee" : "Visit only";
+    return activity?.name || `${place.name} (${visitLabel})`;
   }).filter(Boolean);
 }
 
@@ -1704,6 +1706,13 @@ function PickupDetailsModal({ pickup, pickupCityName, pickupErrors, tickets, onC
    PLACES AND ACTIVITIES
 --------------------------------------------------------- */
 
+const BEST_TIME_ICON = {
+  Morning: FiSunrise,
+  Afternoon: FiSun,
+  Evening: FiSunset,
+  Night: FiMoon,
+};
+
 function ActivityOptionsSection({ destination, tripData, rules, budgetCap, currentTotal, onChange, onRaiseBudget, bestMatchActivityKeys = [], scheduleContext }) {
   const [previewPlace, setPreviewPlace] = useState(null);
   const [search, setSearch] = useState("");
@@ -1729,17 +1738,29 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
     const unscheduled = new Set((result.unscheduled || []).map((place) => String(place.id || place.name || "")));
     return selected.every((place) => !unscheduled.has(String(place.id || place.name || "")));
   };
-  const hasBudgetLocked = places.some((place) => (place.activities?.length ? place.activities : [null]).some((activity) => {
+  const hasBudgetLocked = places.some((place) => {
     const placeId = String(place.id || place.name || "");
-    const key = activity ? `${placeId}:${activity.id}` : placeId;
-    if (activities.includes(key) || activities.includes(placeId)) return false;
-    const proposed = [...activities, key];
-    if (!canSchedule(proposed)) return false;
-    return activityOverBudget(place, activity) > 0;
-  }));
-  const toggle = (key) => {
-    const next = activities.includes(key) ? activities.filter((item) => item !== key) : [...activities, key];
-    if (activities.includes(key) || canSchedule(next)) onChange(next);
+    if (activities.includes(placeId)) return false;
+    return (place.activities?.length ? place.activities : [null]).some((activity) => {
+      const key = activity ? `${placeId}:${activity.id}` : placeId;
+      if (activities.includes(key)) return false;
+      const proposed = [...activities, key];
+      if (!canSchedule(proposed)) return false;
+      return activityOverBudget(place, activity) > 0;
+    });
+  });
+  const toggle = (key, placeId) => {
+    const isPlaceVisitOnly = key === placeId;
+    if (!isPlaceVisitOnly && activities.includes(placeId)) return;
+    if (activities.includes(key)) {
+      onChange(activities.filter((item) => item !== key));
+      return;
+    }
+    const base = isPlaceVisitOnly
+      ? activities.filter((item) => item !== placeId && !item.startsWith(`${placeId}:`))
+      : activities;
+    const next = [...base, key];
+    if (canSchedule(next)) onChange(next);
   };
   const visiblePlaces = places.filter((place) => (!place.activities?.length ? filter === "All" || place.interest === filter : place.activities.some((activity) => filter === "All" || activity.interest === filter)) &&
     `${place.name} ${place.description || ""} ${(place.activities || []).map((activity) => `${activity.name} ${activity.description || ""}`).join(" ")}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -1786,8 +1807,15 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
       <div className="to-places">
         {visiblePlaces.map((place) => {
           const placeId = String(place.id || place.name || "");
-          const rows = place.activities?.length ? place.activities.filter((activity) => filter === "All" || activity.interest === filter) : [null];
-          const pickedHere = rows.filter((activity) => activities.includes(activity ? `${placeId}:${activity.id}` : placeId)).length;
+          const isVisitOnly = activities.includes(placeId);
+          const hasEntryFee = Number(place.entryCostPerPerson) > 0;
+          const visitLabel = hasEntryFee ? "Entry fee" : "Visit only";
+          const activityRows = (place.activities || []).filter((activity) => filter === "All" || activity.interest === filter);
+          const rows = [null, ...activityRows];
+          const pickedHere = (isVisitOnly ? 1 : 0) + activityRows.filter((activity) => activities.includes(`${placeId}:${activity.id}`)).length;
+          const bestTime = normalizeBestTime(place.bestTimeOfDay) || normalizeBestTime(place.bestTime);
+          const showBestTime = bestTime && bestTime !== "Any";
+          const BestTimeIcon = BEST_TIME_ICON[bestTime] || FiClock;
           return (
             <article key={placeId} className={`to-place${pickedHere ? " has-picks" : ""}`}>
               <div className="to-place-media">
@@ -1796,29 +1824,46 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
                   : <span aria-hidden="true"><FiMapPin /></span>}
                 {place.image && <button type="button" className="to-view-btn" onClick={() => setPreviewPlace(place)} aria-label={`View ${place.name} photo`}><FiMaximize2 aria-hidden="true" /> View</button>}
                 {place.interest && <em>{place.interest}</em>}
-                {pickedHere > 0 && <b><FiCheck aria-hidden="true" /> {pickedHere} added</b>}
+                {pickedHere > 0 && <b><FiCheck aria-hidden="true" /> {isVisitOnly ? visitLabel : `${pickedHere} added`}</b>}
               </div>
               <div className="to-place-body">
                 <h3>{place.name}</h3>
                 {place.description && <p>{place.description}</p>}
-                {Number(place.durationHours) > 0 && <small className="to-place-time"><FiClock aria-hidden="true" /> About {place.durationHours} hour{Number(place.durationHours) === 1 ? "" : "s"}</small>}
+                {(Number(place.durationHours) > 0 || showBestTime) && (
+                  <div className="to-place-meta">
+                    {showBestTime && (
+                      <span className={`to-place-daytime is-${bestTime.toLowerCase()}`}>
+                        <BestTimeIcon aria-hidden="true" /> {bestTime}
+                      </span>
+                    )}
+                    {Number(place.durationHours) > 0 && (
+                      <small className="to-place-time">
+                        <FiClock aria-hidden="true" /> About {place.durationHours} hour{Number(place.durationHours) === 1 ? "" : "s"}
+                      </small>
+                    )}
+                  </div>
+                )}
 
                 <div className="to-acts">
                   {rows.map((activity) => {
                     const key = activity ? `${placeId}:${activity.id}` : placeId;
                     const checked = activities.includes(key);
-                    const scheduleFits = checked || canSchedule([...activities, key]);
+                    const visitOnlyBlocked = Boolean(activity && isVisitOnly);
+                    const proposed = activity
+                      ? [...activities, key]
+                      : [...activities.filter((item) => item !== placeId && !item.startsWith(`${placeId}:`)), placeId];
+                    const scheduleFits = checked || (!visitOnlyBlocked && canSchedule(proposed));
                     const overBy = activityOverBudget(place, activity);
-                    const budgetLocked = !checked && scheduleFits && overBy > 0;
-                    const locked = !checked && (!scheduleFits || budgetLocked);
-                    const cost = Number(activity?.costPerPerson || place.entryCostPerPerson || 0);
+                    const budgetLocked = !checked && !visitOnlyBlocked && scheduleFits && overBy > 0;
+                    const locked = !checked && (visitOnlyBlocked || !scheduleFits || budgetLocked);
+                    const cost = Number((activity ? activity.costPerPerson : place.entryCostPerPerson) || 0);
                     return (
-                      <div className={`to-act${checked ? " is-on" : ""}${locked ? " is-locked" : ""}`} key={key}>
+                      <div className={`to-act${checked ? " is-on" : ""}${locked ? " is-locked" : ""}${!activity ? " is-visit-only" : ""}`} key={key}>
                         <label>
-                          <input type="checkbox" checked={checked} disabled={locked} onChange={() => toggle(key)} />
+                          <input type="checkbox" checked={checked} disabled={locked} onChange={() => toggle(key, placeId)} />
                           <span className="to-act-check" aria-hidden="true"><FiCheck /></span>
                           <span className="to-act-name">
-                            {activity?.name || `Visit ${place.name}`}
+                            {activity ? activity.name : visitLabel}
                             {bestMatchActivityKeys.includes(key) && <em>Best match</em>}
                           </span>
                           <span className="to-act-price">{cost > 0 ? <>{formatCurrency(cost)}<small> / person</small></> : "Free"}</span>
@@ -1826,7 +1871,11 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
                         {locked && (
                           <p className="to-act-lock">
                             <FiLock aria-hidden="true" />
-                            {budgetLocked ? `+${formatCurrency(overBy)} over your budget` : "Does not fit this schedule"}
+                            {visitOnlyBlocked
+                              ? `${visitLabel} selected — uncheck ${visitLabel} to choose activities`
+                              : budgetLocked
+                                ? `+${formatCurrency(overBy)} over your budget`
+                                : "Does not fit this schedule"}
                             {budgetLocked && <button type="button" onClick={onRaiseBudget}>Raise budget to unlock</button>}
                           </p>
                         )}

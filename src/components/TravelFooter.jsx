@@ -122,6 +122,27 @@ const TravelFooter = () => {
           </div>
 
 
+          {/* LEGAL */}
+
+          <div className="footer-links">
+
+            <h4>{t("footer.main.legalHeading") || "LEGAL"}</h4>
+
+            <Link to={t("footer.main.privacyLink") || "/privacy-policy"}>
+              {t("footer.main.privacyLabel") || "Privacy Policy"}
+            </Link>
+
+            <Link to={t("footer.main.termsLink") || "/terms-and-conditions"}>
+              {t("footer.main.termsLabel") || "Terms & Conditions"}
+            </Link>
+
+            <Link to={t("footer.main.refundLink") || "/refund-policy"}>
+              {t("footer.main.refundLabel") || "Refund Policy"}
+            </Link>
+
+          </div>
+
+
           {/* CONNECT */}
 
           <div className="footer-connect">

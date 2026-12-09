@@ -17,6 +17,7 @@ import ContactContent, { defaultContactContent } from "../models/ContactContent.
 import WishlistContent, { defaultWishlistContent } from "../models/WishlistContent.js";
 import TripFormContent, { defaultTripFormContent } from "../models/TripFormContent.js";
 import Destination, { defaultDestinations, defaultPlannerCatalogs } from "../models/Destination.js";
+import Policy, { defaultPolicies } from "../models/Policy.js";
 import Settings, { defaultSettings } from "../models/Settings.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
 
@@ -46,6 +47,13 @@ export async function createDefaultData() {
     if (Model === ExploreContent) record.categories = copy(defaultExploreCategories);
     await Model.create(record);
     created.push(Model.modelName);
+  }
+
+  // ---- policies ----
+  for (const item of defaultPolicies) {
+    if (await Policy.exists({ slug: item.slug })) continue;
+    await Policy.create(copy(item));
+    created.push(`Policy:${item.slug}`);
   }
 
   // ---- destinations (each one gets its planner options inside data.planner) ----

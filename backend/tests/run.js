@@ -88,9 +88,10 @@ assert(defaultDestinations.every((destination) => !destination.gallery &&
   (destination.planner?.places || []).every((place) => Array.isArray(place.activities))));
 const goaSeed = defaultDestinations.find((destination) => destination.id === 'goa');
 assert.deepEqual(goaSeed.planner.interests.map((interest) => interest.name),
-  ['Beaches', 'Nightlife', 'Relaxation', 'Adventure', 'Shopping', 'Culture', 'Nature']);
+  ['Beaches', 'Nightlife', 'Relaxation', 'Adventure', 'Shopping', 'Culture']);
+// the sample keeps at most 6 places, so every offered interest has at least one place
 assert(goaSeed.planner.interests.every((interest) =>
-  goaSeed.planner.places.filter((place) => place.interest === interest.name).length === 2));
+  goaSeed.planner.places.some((place) => place.interest === interest.name)));
 assert(goaSeed.planner.places.every((place) => place.activities.length >= 3));
 assert(!goaSeed.planner.places.some((place) => place.interest === 'Water Sports' ||
   place.activities.some((activity) => activity.interest === 'Water Sports')));
@@ -134,7 +135,7 @@ assert.equal(migratePlaces(adminClearedGoa).planner.hotels[0].inclusions.length,
   'Goa sample migration does not refill fields cleared after the upgrade');
 assert(!defaultDestinations.find((destination) => destination.id === 'manali').planner.hotels.some((hotel) => hotel.rooms),
   'Goa sample room data is not applied to other destinations');
-assert.deepEqual(resolvePlaceActivityKeys(goaSeed, ['place-goa-2']), ['place-candolim-beach-2:activity-jet-ski-ride']);
+assert.deepEqual(resolvePlaceActivityKeys(goaSeed, ['place-goa-baga-parasailing']), ['place-baga-beach:activity-parasailing']);
 const categoryImageDestination = { planner: {
   interests: [
     { name: 'Beaches', image: 'beaches.jpg' },
@@ -683,9 +684,7 @@ if (existsSync(frontendPlanner)) {
 
   // Verify seeded evening places have bestTimeOfDay and bestTime still holds seasons.
   const titosLane = goaSeed.planner.places.find((p) => p.name === 'Tito’s Lane');
-  const mackiesMarket = goaSeed.planner.places.find((p) => p.name === 'Mackie’s Saturday Night Market');
   assert.equal(titosLane?.bestTimeOfDay, 'Evening', 'Tito\'s Lane has bestTimeOfDay Evening');
-  assert.equal(mackiesMarket?.bestTimeOfDay, 'Evening', 'Mackie\'s Saturday Night Market has bestTimeOfDay Evening');
   assert.equal(goaSeed.planner.places.find((p) => p.name === 'Baga Beach')?.bestTime, 'November – February', 'bestTime continues to hold seasons');
 
   // (d) Frozen pre-change auto-plan generator (no ticket context, places without bestTimeOfDay) vs new generator.

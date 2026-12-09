@@ -1,4 +1,5 @@
 import { GOA_INVENTORY_VERSION, normalizeGoaInventory } from "./goaSeedInventory.js";
+import { normalizeDefaultPlaceCatalog } from "./defaultPlaceCatalog.js";
 
 export function optionalNumber(value) {
   if (value === undefined || value === null || value === "") return undefined;
@@ -224,7 +225,7 @@ export function migratePlaces(destination = {}) {
     const output = { ...destination, planner: migratedPlanner };
     delete output.gallery;
     delete output.places;
-    return normalizeGoaInventory(output);
+    return normalizeDefaultPlaceCatalog(normalizeGoaInventory(output));
   }
 
   const galleryByName = new Map(legacyGallery.filter((item) => item?.name)
@@ -337,7 +338,7 @@ export function migratePlaces(destination = {}) {
   const output = { ...destination, planner: migratedPlanner };
   delete output.gallery;
   delete output.places;
-  return normalizeGoaInventory(output);
+  return normalizeDefaultPlaceCatalog(normalizeGoaInventory(output));
 }
 
 // Resolve both the old flat place ids and the current place / place:activity keys.

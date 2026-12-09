@@ -45,6 +45,9 @@ import AboutUs from "./pages/About";
 import Contact from "./pages/Contact";
 import FAQs from "./pages/FAQs";
 import Guides from "./pages/Guides";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import TermsAndConditions from "./pages/TermsAndConditions";
+import RefundPolicy from "./pages/RefundPolicy";
 import Booking from "./pages/Booking";
 import AdminLogin from "./pages/admin/AdminLogin";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -56,6 +59,7 @@ import AdminMessages from "./pages/admin/AdminMessages";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminSupport from "./pages/admin/AdminSupport";
 import AdminAdministrators from "./pages/admin/AdminAdministrators";
+import AdminPolicies from "./pages/admin/AdminPolicies";
 import AdminPlannerRules from "./pages/admin/AdminPlannerRules";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminHomeContent from "./pages/admin/AdminHomeContent";
@@ -212,6 +216,11 @@ const hideFooter =
           element={<Guides />}
         />
 
+        {/* POLICIES */}
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+        <Route path="/refund-policy" element={<RefundPolicy />} />
+
         {/* ACCOUNT (customer login required) */}
         <Route element={<RequireLogin />}>
           <Route path="/account" element={<AccountLayout />}>
@@ -262,6 +271,7 @@ const hideFooter =
             <Route path="settings" element={<AdminSettings />} />
             <Route path="support" element={<AdminSupport />} />
             <Route path="administrators" element={<AdminAdministrators />} />
+            <Route path="policies" element={<AdminPolicies />} />
             <Route path="planner-rules" element={<AdminPlannerRules />} />
             <Route path="content" element={<AdminWebsitePages />} />
             <Route path="content/home" element={<AdminHomeContent />} />

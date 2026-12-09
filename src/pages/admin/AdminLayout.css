@@ -5,19 +5,26 @@
 ===================================================== */
 
 :root {
-  /* brand */
-  --admin-primary: #173c35;
-  --admin-primary-strong: #0f2a25;
-  --admin-primary-soft: #1e4841;
-  --admin-accent: #c5a46d;
-  --admin-accent-strong: #a5823f;
+  /* brand (blue theme, same family as the website) */
+  --admin-primary: #1769aa;
+  --admin-primary-strong: #0b2942;
+  --admin-primary-soft: #d9ebfa;
+  --admin-accent: #287fbe;
+  --admin-accent-strong: #0f4f86;
+
+  /* sidebar (deep navy, so the light text stays readable) */
+  --admin-sidebar-top: #1769aa;
+  --admin-sidebar-bottom: #0b2942;
+  --admin-sidebar-icon: #8dd1f4;
+  --admin-sidebar-text: #eef6fc;
+  --admin-sidebar-muted: #b9d5e9;
 
   /* surfaces and text */
-  --admin-canvas: #f6f7f5;
+  --admin-canvas: #f4f9fd;
   --admin-card: #ffffff;
-  --admin-text: #202a27;
-  --admin-text-muted: #5c6b66;
-  --admin-border: #e7ebe8;
+  --admin-text: #0b2942;
+  --admin-text-muted: #5a7189;
+  --admin-border: #dce9f8;
 
   /* status */
   --admin-success: #1e7b4f;
@@ -26,15 +33,15 @@
   --admin-warning-bg: #fbf2de;
   --admin-danger: #b3423a;
   --admin-danger-bg: #fbedeb;
-  --admin-info: #2f5d8c;
-  --admin-info-bg: #eaf1f8;
+  --admin-info: #1769aa;
+  --admin-info-bg: #eaf5fc;
   --admin-danger-on-dark: #ffd9d5;
 
   /* shape */
   --admin-radius-sm: 10px;
   --admin-radius: 12px;
   --admin-radius-lg: 14px;
-  --admin-shadow: 0 1px 2px rgba(23, 60, 53, 0.06), 0 10px 30px rgba(23, 60, 53, 0.06);
+  --admin-shadow: 0 1px 2px rgba(11, 41, 66, 0.06), 0 10px 30px rgba(11, 41, 66, 0.08);
 
   /* type and shell */
   --admin-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -79,8 +86,8 @@
   box-sizing: border-box;
   padding: 18px 14px 14px;
 
-  background: linear-gradient(180deg, var(--admin-primary) 0%, var(--admin-primary-strong) 100%);
-  color: var(--admin-card);
+  background: linear-gradient(180deg, var(--admin-sidebar-top) 0%, var(--admin-sidebar-bottom) 100%);
+  color: var(--admin-sidebar-text);
 
   z-index: 1000;
 
@@ -114,8 +121,8 @@
 
   border-radius: var(--admin-radius-sm);
 
-  background: var(--admin-accent);
-  color: var(--admin-primary);
+  background: var(--admin-primary);
+  color: var(--admin-card);
 
   font-size: 15px;
   font-weight: 700;
@@ -149,7 +156,7 @@
   letter-spacing: 0.11em;
   text-transform: uppercase;
 
-  color: var(--admin-accent);
+  color: var(--admin-sidebar-icon);
 }
 
 /* only shown in the drawer */
@@ -216,7 +223,7 @@
   letter-spacing: 0.11em;
   text-transform: uppercase;
 
-  color: color-mix(in srgb, var(--admin-card) 42%, transparent);
+  color: var(--admin-sidebar-muted);
 }
 
 .admin-menu-btn {
@@ -233,7 +240,7 @@
   border-radius: var(--admin-radius-sm);
 
   background: transparent;
-  color: color-mix(in srgb, var(--admin-card) 74%, transparent);
+  color: var(--admin-sidebar-text);
 
   font-family: inherit;
   font-size: 13.5px;
@@ -249,7 +256,8 @@
 .admin-menu-btn svg {
   flex: none;
   font-size: 16px;
-  opacity: 0.85;
+  opacity: 1;
+  color: var(--admin-sidebar-icon);
 }
 
 .admin-menu-btn span {
@@ -260,8 +268,8 @@
 }
 
 .admin-menu-btn:hover {
-  background: color-mix(in srgb, var(--admin-card) 7%, transparent);
-  color: var(--admin-card);
+  background: color-mix(in srgb, var(--admin-card) 14%, transparent);
+  color: #ffffff;
 }
 
 .admin-menu-btn:focus-visible {
@@ -279,7 +287,7 @@
 }
 
 .admin-menu-btn.active svg {
-  color: var(--admin-accent-strong);
+  color: var(--admin-primary);
   opacity: 1;
 }
 
@@ -311,11 +319,11 @@
   justify-content: center;
   padding: 10px 0;
 
-  color: color-mix(in srgb, var(--admin-card) 50%, transparent);
+  color: var(--admin-sidebar-muted);
 }
 
 .admin-menu-group-head .admin-menu-caret:hover {
-  color: var(--admin-card);
+  color: #ffffff;
 }
 
 .admin-submenu {
@@ -335,7 +343,7 @@
   font-size: 12.5px;
   font-weight: 500;
 
-  color: color-mix(in srgb, var(--admin-card) 62%, transparent);
+  color: var(--admin-sidebar-muted);
 }
 
 .admin-submenu-btn.active {
@@ -361,7 +369,7 @@
 }
 
 .admin-sidebar-link {
-  color: color-mix(in srgb, var(--admin-card) 62%, transparent);
+  color: var(--admin-sidebar-muted);
 }
 
 .admin-logout {
@@ -377,7 +385,7 @@
   border-radius: var(--admin-radius-sm);
 
   background: transparent;
-  color: color-mix(in srgb, var(--admin-card) 72%, transparent);
+  color: var(--admin-sidebar-text);
 
   font-family: inherit;
   font-size: 13.5px;

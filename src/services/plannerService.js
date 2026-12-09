@@ -2,6 +2,7 @@
 // Planner rules, trip pricing, hotel options, and transport options.
 import { foodSelectionsWithDefaults, optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
+import { normalizeDefaultPlaceCatalog } from "../../shared/defaultPlaceCatalog.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
 import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
 import { mealPlanOf, mealsCoveredOf, isNonVegText, isVegText, MEAL_PLAN_FOOD, foodItemText, legacyFoodItemsForPlan, legacyMealPrice, defaultMealPrice, resolveMealPrices, hotelMealMenu, dietForFoodSelections, effectiveFoodSelections } from "../../shared/planner/meals.js";
@@ -270,8 +271,16 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
     ? daysValue
     : minDays;
   const hotel = hotels.find((item) => item.id === recommended.hotelId) || hotels[0] || null;
-  const outboundOptions = transports.filter((option) => !option.direction || ["both", "checkin"].includes(option.direction));
-  const returnOptions = transports.filter((option) => !option.direction || ["both", "checkout"].includes(option.direction));
+  // The pickup city saved on the package decides which transport legs and start city it uses.
+  const packagePickupCityId = typeof recommended.pickupCityId === "string" ? recommended.pickupCityId : "";
+  const cityMatches = (option) => !packagePickupCityId || option.pickupId === packagePickupCityId;
+  const allOutbound = transports.filter((option) => !option.direction || ["both", "checkin"].includes(option.direction));
+  const allReturn = transports.filter((option) => !option.direction || ["both", "checkout"].includes(option.direction));
+  const cityOutbound = allOutbound.filter(cityMatches);
+  const cityReturn = allReturn.filter(cityMatches);
+  // A saved pickup city can have no transport any more. Keep the package usable with the other options.
+  const outboundOptions = cityOutbound.length ? cityOutbound : allOutbound;
+  const returnOptions = cityReturn.length ? cityReturn : allReturn;
   const transport = outboundOptions.find((option) => transportOptionKey(option) === recommended.transportOption) ||
     [...outboundOptions].sort((first, second) => (optionalNumber(first.price) ?? Infinity) - (optionalNumber(second.price) ?? Infinity))[0] || null;
   const sameReturn = transport && returnOptions.find((option) => transportOptionKey(option) === transportOptionKey(transport));
@@ -293,10 +302,7 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
       (place.activities || []).length ? `${place.id}:${place.activities[0].id}` : String(place.id || place.name || "")
     ).filter(Boolean);
   }
-  const activities = rawActivities.flatMap((key) => {
-        const place = places.find((item) => String(item.id || item.name || "") === key);
-        return place?.activities?.length ? [`${key}:${place.activities[0].id}`] : [key];
-      });
+  const activities = rawActivities;
   const activityPlaces = activities
     ? places.filter((place) => activities.includes(String(place.id || place.name || "")) ||
       (place.activities || []).some((activity) => activities.includes(`${place.id}:${activity.id}`)))
@@ -304,7 +310,7 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
   const packageInterests = activities
     ? [...new Set(activityPlaces.map((place) => place.interest).filter(Boolean))]
     : Array.isArray(recommended.interests) ? [...recommended.interests] : [];
-  const pickupId = transport?.pickupId || returnTransport?.pickupId || "";
+  const pickupId = packagePickupCityId || transport?.pickupId || returnTransport?.pickupId || "";
   const pickupCity = settings.pickupCities.find((city) => city.id === pickupId) || null;
   const pickup = pickupCity
     ? { ownTransport: false, cityId: pickupCity.id, cityName: pickupCity.name }
@@ -361,84 +367,21 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
   return { ...trip, budget, budgetPreference: budget };
 }
 
+// Estimate for the customer popup. Saved picks can age: a hotel, a transport class or an activity
+// can be removed later, and some destinations never got a saved package at all. packageToTrip keeps
+// the valid picks and falls back to current inventory, so the package still shows instead of vanishing.
+// The admin form gets the detailed old-package warnings from getPackageWarnings.
 export function getPackageEstimate(destination, rules = DEFAULT_PLANNER_RULES) {
-  const planner = plannerFor(destination);
-  const issues = [];
   if (!isPlannable(destination)) {
-    issues.push("Trip planning is not available for this destination.");
+    return { ok: false, issues: ["Trip planning is not available for this destination."], trip: null, breakdown: null, total: null };
   }
-  const recommended = planner.recommendedPackage;
-  if (!recommended || typeof recommended !== "object" || Array.isArray(recommended)) {
-    issues.push("No recommended package is set.");
-  }
-  if (issues.length) return { ok: false, issues, trip: null, breakdown: null, total: null };
-
-  const minDays = Number.isInteger(planner.minDays) ? planner.minDays : 1;
-  const maxDays = Number.isInteger(planner.maxDays) ? planner.maxDays : minDays;
-  if (!Number.isInteger(recommended.days) || recommended.days < minDays || recommended.days > maxDays) {
-    issues.push(`Package days must be between ${minDays} and ${maxDays}.`);
-  }
-
-  const hotels = Array.isArray(planner.hotels) ? planner.hotels : [];
-  if (!hotels.some((hotel) => hotel.id === recommended.hotelId)) {
-    issues.push("The package hotel is no longer offered.");
-  }
-  const transports = Array.isArray(planner.transport)
-    ? planner.transport.filter((item) => item && item.active !== false).flatMap(transportOptions)
-    : [];
-  const outboundOptions = transports.filter((option) => !option.direction || ["both", "checkin"].includes(option.direction));
-  const returnOptions = transports.filter((option) => !option.direction || ["both", "checkout"].includes(option.direction));
-  if (!outboundOptions.some((option) => transportOptionKey(option) === recommended.transportOption)) {
-    issues.push("The package transport option is no longer offered.");
-  }
-  if (recommended.returnTransportOption && !returnOptions.some((option) => transportOptionKey(option) === recommended.returnTransportOption)) {
-    issues.push("The package return transport option is no longer offered.");
-  } else if (!recommended.returnTransportOption && !returnOptions.some((option) => transportOptionKey(option) === recommended.transportOption) && !returnOptions.length) {
-    issues.push("The package has no return transport option.");
-  }
-
-  const offeredInterests = new Set(
-    (Array.isArray(planner.interests) ? planner.interests : []).map((interest) => interest.name)
-  );
-  if (Array.isArray(recommended.activities)) {
-    const resolvedActivities = resolvePlaceActivityKeys(destination, recommended.activities);
-    if (resolvedActivities.length !== recommended.activities.length) issues.push("Package contains activities no longer offered.");
-    if (new Set(recommended.activities).size !== recommended.activities.length) {
-      issues.push("Package activities must not contain duplicates.");
-    }
-    const packageInterests = [...new Set((planner.places || [])
-      .filter((place) => resolvedActivities.includes(String(place.id || place.name || "")) ||
-        (place.activities || []).some((activity) => resolvedActivities.includes(`${place.id}:${activity.id}`)))
-      .map((place) => place.interest).filter(Boolean))];
-    const unavailable = packageInterests.filter((name) => !offeredInterests.has(name));
-    if (unavailable.length) issues.push(`Package activity interests no longer offered: ${unavailable.join(", ")}.`);
-  } else if (!Array.isArray(recommended.interests)) {
-    issues.push("Package activities must be a list.");
-  } else {
-    const unavailable = recommended.interests.filter((name) => !offeredInterests.has(name));
-    if (unavailable.length) {
-      issues.push(`Package activities no longer offered: ${unavailable.join(", ")}.`);
-    }
-    if (new Set(recommended.interests).size !== recommended.interests.length) {
-      issues.push("Package activities must not contain duplicates.");
-    }
-  }
-  if (issues.length) return { ok: false, issues, trip: null, breakdown: null, total: null };
-
   const settings = withDefaults(rules);
   const trip = packageToTrip(destination, settings);
-  const checked = checkTripCore(destination, trip, settings, (value) => Number(value.maxDays ?? 1));
-  if (!checked.ok) {
-    issues.push(checked.message);
-    return { ok: false, issues, trip, breakdown: null, total: null };
-  }
-
-  const breakdown = getTripCostBreakdownCore(destination, trip, settings);
+  const breakdown = trip ? getTripCostBreakdownCore(destination, trip, settings) : null;
   if (!breakdown || !Number.isFinite(breakdown.total)) {
-    issues.push("The recommended package could not be estimated.");
-    return { ok: false, issues, trip, breakdown: null, total: null };
+    return { ok: false, issues: ["The recommended package could not be estimated."], trip, breakdown: null, total: null };
   }
-  return { ok: true, issues, trip, breakdown, total: breakdown.total };
+  return { ok: true, issues: [], trip, breakdown, total: breakdown.total };
 }
 
 export function getBudgetCap(label, rules = DEFAULT_PLANNER_RULES) {
@@ -752,7 +695,7 @@ export function validatePlannerData(planner = {}) {
   }
   if (planner.recommendedPackage !== undefined && planner.recommendedPackage !== null) {
     const recommended = planner.recommendedPackage;
-    const fields = ["days", "date", "hotelId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
+    const fields = ["days", "date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
     if (!recommended || typeof recommended !== "object" || Array.isArray(recommended) ||
       Object.keys(recommended).some((key) => !fields.includes(key))) {
       return "Recommended package must contain only days, date, hotel, transport, return transport, activities and time of day.";
@@ -760,7 +703,7 @@ export function validatePlannerData(planner = {}) {
     if (recommended.days !== undefined && !Number.isInteger(recommended.days)) {
       return "Recommended package days must be a whole number.";
     }
-    if (["date", "hotelId", "transportOption", "returnTransportOption", "timeOfDay"].some((key) =>
+    if (["date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "timeOfDay"].some((key) =>
       recommended[key] !== undefined && typeof recommended[key] !== "string"
     )) {
       return "Recommended package hotel, transport and time selections must be text.";
@@ -1224,20 +1167,27 @@ function generateAutoPlan(destination, days, interests, rules, timeOfDay, select
       : isArrivalDay && realArrival ? realArrival.at : isArrivalDay ? day1.arrivesAt : 0;
     const leaves = isPrevNightDeparture ? prevDayLeaveBy
       : isLast && realDeparture ? leaveHotelBy : isLast ? leaveMin : 24 * 60;
-    const rows = chosen.map((place) => ({
-      at: place.start,
-      time: formatMinutes(place.start),
-      title: place.name,
-      placeId: String(place.id || place.name || ""),
-      description: place.description || "",
-      activities: place.selectedForPlace.map((item) => ({ id: item.id, name: item.name, costPerPerson: Number(item.costPerPerson) || 0 })),
-      entryCostPerPerson: selectedActivityKeys?.has(String(place.id || place.name || "")) ? Number(place.entryCostPerPerson) || 0 : 0,
-      text: [place.description, ...place.selectedForPlace.map((item) => `${item.name} (₹${Number(item.costPerPerson) || 0} per person)`),
-        selectedActivityKeys?.has(String(place.id || place.name || "")) && Number(place.entryCostPerPerson) > 0
-          ? `Entry ₹${Number(place.entryCostPerPerson)} per person.` : ""]
-        .filter(Boolean).join(" "),
-      image: place.image || "",
-    }));
+    const rows = chosen.map((place) => {
+      const isVisitOnly = place.selectedForPlace.length === 0;
+      const entryCost = selectedActivityKeys?.has(String(place.id || place.name || "")) ? Number(place.entryCostPerPerson) || 0 : 0;
+      return {
+        at: place.start,
+        time: formatMinutes(place.start),
+        title: place.name,
+        placeId: String(place.id || place.name || ""),
+        description: place.description || "",
+        visitOnly: isVisitOnly,
+        activities: place.selectedForPlace.map((item) => ({ id: item.id, name: item.name, costPerPerson: Number(item.costPerPerson) || 0 })),
+        entryCostPerPerson: entryCost,
+        text: [
+          place.description,
+          ...(isVisitOnly
+            ? [entryCost > 0 ? `Entry fee (₹${entryCost} per person)` : "Visit only"]
+            : place.selectedForPlace.map((item) => `${item.name} (₹${Number(item.costPerPerson) || 0} per person)`)),
+        ].filter(Boolean).join(" "),
+        image: place.image || "",
+      };
+    });
     meals.filter((meal) => meal.start >= arrives && meal.end <= leaves).forEach((meal) => {
       rows.push({ at: meal.start, time: formatMinutes(meal.start), title: meal.title, text: meal.text, image: "" });
     });
@@ -1341,7 +1291,7 @@ function generateAutoPlan(destination, days, interests, rules, timeOfDay, select
       text: row.text,
       image: row.image,
       icon: row.icon,
-      ...(row.placeId ? { placeId: row.placeId, description: row.description, activities: row.activities, entryCostPerPerson: row.entryCostPerPerson } : {}),
+      ...(row.placeId ? { placeId: row.placeId, description: row.description, visitOnly: Boolean(row.visitOnly), activities: row.activities, entryCostPerPerson: row.entryCostPerPerson } : {}),
     }));
     const legacyNote = index === 0 && !realArrival && day1.mode === "checkInOnly"
       ? dayOneNote(arrivalSlot, dayCount, dayStart) : "";
@@ -2715,6 +2665,16 @@ for (const [slug, planner] of Object.entries(plannerDefaults)) {
   });
   planner.places = places;
 }
+
+// Keep the sample inventory small and complete: at most 6 places per destination, each with an image
+// and at least 3 activities, so a pick from the sample list never hits an empty or broken entry.
+// The catalog also drops interests that have no place left, so no interest shows an empty list.
+for (const id of ["manali", "jaipur", "kerala", "rishikesh"]) {
+  if (!plannerDefaults[id]) continue;
+  plannerDefaults[id] = normalizeDefaultPlaceCatalog({ id, planner: plannerDefaults[id] }).planner;
+}
+const goaInterests = ["Beaches", "Nightlife", "Relaxation", "Adventure", "Shopping", "Culture"];
+plannerDefaults.goa.interests = plannerDefaults.goa.interests.filter((interest) => goaInterests.includes(interest.name));
 
 plannerDefaults.goa = migratePlaces({ id: "goa", slug: "goa", name: "Goa", planner: plannerDefaults.goa }).planner;
 

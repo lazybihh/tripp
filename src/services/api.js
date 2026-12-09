@@ -48,6 +48,7 @@ const SERVER_FILE_FOR = {
   "/contact": "routes/contactRoutes.js",
   "/destinations": "routes/destinationRoutes.js",
   "/wishlist": "routes/wishlistRoutes.js",
+  "/policies": "routes/policyRoutes.js",
   "/auth": "routes/authRoutes.js",
   "/bookings": "routes/bookingRoutes.js",
   "/booking-chat": "routes/bookingChatRoutes.js",
