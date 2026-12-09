@@ -1115,3 +1115,62 @@
   }
 }
 
+/* On phones the home banner becomes a complete image followed by its copy. */
+@media (max-width: 768px) {
+  .trip-hero {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .trip-bg-video {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    display: block;
+    flex: none;
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--banner-ratio, 16 / 7);
+    object-fit: contain;
+    object-position: center;
+    background: #071a2d;
+  }
+
+  .trip-small-label,
+  .trip-content > h1,
+  .trip-content > p {
+    display: none;
+  }
+
+  .trip-blue-overlay,
+  .trip-white-glow {
+    display: none;
+  }
+
+  .trip-content {
+    position: relative;
+    inset: auto;
+    z-index: 1;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 24px 20px 20px;
+    background: #071a2d;
+  }
+
+  .trip-content h1 {
+    background: none;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .trip-preview {
+    display: none;
+  }
+}
+

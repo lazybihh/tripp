@@ -132,6 +132,12 @@ const Explore = () => {
           src={t("explore.page.img1")}
           alt={t("explore.page.alt1")}
           fetchPriority="high"
+          onLoad={(event) => {
+            const image = event.currentTarget;
+            if (image.naturalWidth && image.naturalHeight) {
+              image.closest(".explore-hero")?.style.setProperty("--banner-ratio", `${image.naturalWidth} / ${image.naturalHeight}`);
+            }
+          }}
         />
 
         <div className="explore-hero-overlay" />
@@ -152,30 +158,6 @@ const Explore = () => {
           <p>
             {t("explore.page.text4")}
           </p>
-
-          {/* SEARCH */}
-          <div className="explore-search">
-
-            <FiSearch className="search-icon" />
-
-            <input
-              type="text"
-              placeholder={t("explore.page.ph1")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleExplore();
-                }
-              }}
-            />
-
-            {t("explore.page.text5") && (<button type="button" onClick={handleExplore}>
-              {t("explore.page.text5")}
-              <FiArrowUpRight />
-            </button>)}
-
-          </div>
 
           {heroCategories.length > 0 && (
             <div className="hero-mini-info">
@@ -202,7 +184,7 @@ const Explore = () => {
       {/* =====================================================
           TRENDING
       ===================================================== */}
-      {on("explore.page.sec2") && (<section className="trending-section">
+      {false && on("explore.page.sec2") && (<section className="trending-section">
 
         <div className="section-heading">
 
@@ -318,32 +300,34 @@ const Explore = () => {
               {t("explore.page.text13")}
             </h2>
 
-          </div>
+            {/* SEARCH — right under the title */}
+              <div className="discover-search">
+                <FiSearch className="discover-search-icon" />
+                <input
+                  type="text"
+                  aria-label="Search destinations"
+                  placeholder="Search by name, state or style"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    className="discover-search-clear"
+                    aria-label="Clear search"
+                    onClick={() => setSearch("")}
+                  >
+                    <FiX />
+                  </button>
+                )}
+              </div>
 
-          {/* SECTION SEARCH */}
-          <div className="discover-search">
-            <FiSearch className="discover-search-icon" />
-            <input
-              type="text"
-              aria-label="Search destinations"
-              placeholder="Search by name, state or style"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                type="button"
-                className="discover-search-clear"
-                aria-label="Clear search"
-                onClick={() => setSearch("")}
-              >
-                <FiX />
-              </button>
-            )}
           </div>
 
         </div>
 
+
+        <div className="discover-toolbar">
 
         {/* ================= FILTERS (chips on desktop) ================= */}
         <div className="filter-row">
@@ -394,6 +378,8 @@ const Explore = () => {
             Showing {(currentPage - 1) * PAGE_SIZE + 1}–{(currentPage - 1) * PAGE_SIZE + visibleDestinations.length} of {filteredDestinations.length} destinations
           </p>
         )}
+
+        </div>
 
 
         {/* =================================================

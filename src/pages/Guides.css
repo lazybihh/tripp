@@ -1628,3 +1628,20 @@
   }
 }
 
+@media (max-width: 600px) {
+  .guides-hero-visual {
+    height: auto;
+    aspect-ratio: auto;
+  }
+
+  .guides-hero-visual img {
+    height: auto;
+    object-fit: contain;
+    transform: none;
+  }
+
+  .guides-hero-card {
+    display: none;
+  }
+}
+

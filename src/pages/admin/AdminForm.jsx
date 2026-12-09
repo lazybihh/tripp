@@ -3,7 +3,7 @@
 // storage: choosing a destination in the Plan Trip form shows that destination's banner, and a destination
 // without one shows the default banner. Every banner accepts a pasted link OR an uploaded file.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDestinations } from "../../services/destinationService";
+import { getDestinationBannerImage, useDestinations } from "../../services/destinationService";
 import destinationService from "../../services/destinationService";
 import uploadService from "../../services/uploadService";
 import "./AdminSiteEditor.css";
@@ -61,7 +61,7 @@ export default function AdminForm() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirtyCount]);
 
-  const valueOf = (destination) => (destination.id in draft ? draft[destination.id] : destination.tripBanner || "");
+  const valueOf = (destination) => (destination.id in draft ? draft[destination.id] : destination.tripBanner || getDestinationBannerImage(destination));
 
   const q = query.trim().toLowerCase();
   const shown = useMemo(

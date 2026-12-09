@@ -837,3 +837,19 @@
     transform: none;
   }
 }
+
+@media (max-width: 600px) {
+  .about-hero-image {
+    height: auto;
+    aspect-ratio: auto;
+  }
+
+  .about-hero-image img {
+    height: auto;
+    object-fit: contain;
+  }
+
+  .about-image-card {
+    display: none;
+  }
+}

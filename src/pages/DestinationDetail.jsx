@@ -7,15 +7,19 @@ import {
   FiArrowLeft,
   FiArrowUpRight,
   FiCalendar,
+  FiChevronLeft,
+  FiChevronRight,
   FiClock,
   FiHeart,
   FiMapPin,
+  FiMaximize2,
   FiStar,
   FiUsers,
+  FiX,
 } from "react-icons/fi";
 
 import { useWishlist } from "../context/WishlistContext";
-import { useDestinations } from "../services/destinationService";
+import { DEFAULT_DESTINATION_BANNER_URL, getDestinationBannerImage, useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
 import DestinationReviews from "../components/DestinationReviews";
 import { getDestinationPriceText } from "../services/plannerService.js";
@@ -24,6 +28,8 @@ import "./DestinationDetail.css";
 
 
 const pad = (n) => String(n).padStart(2, "0");
+
+const placeSlug = (place) => place.name.toLowerCase().trim().replace(/\s+/g, "-");
 
 // Keeps the places mosaic gap-free for any number of places (6-column grid).
 const placeClass = (index, count) => {
@@ -44,6 +50,7 @@ const DestinationDetail = () => {
   const { id, slug } = useParams();
   const { toggleWishlist, isWishlisted } = useWishlist();
   const [activeSection, setActiveSection] = useState("");
+  const [viewer, setViewer] = useState(null); // index of the gallery photo open in the popup
 
 
   /* =======================================================
@@ -93,6 +100,32 @@ const DestinationDetail = () => {
     nodes.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
   }, [destination?.id]);
+
+
+  /* =======================================================
+     PHOTO POPUP: Esc closes, arrows move, page does not scroll behind it
+  ======================================================= */
+
+  const galleryCount = destination?.gallery.length || 0;
+
+  useEffect(() => {
+    if (viewer === null || galleryCount === 0) return undefined;
+
+    const onKey = (event) => {
+      if (event.key === "Escape") setViewer(null);
+      else if (event.key === "ArrowRight") setViewer((v) => (v + 1) % galleryCount);
+      else if (event.key === "ArrowLeft") setViewer((v) => (v - 1 + galleryCount) % galleryCount);
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [viewer, galleryCount]);
 
 
   /* =======================================================
@@ -179,9 +212,7 @@ const DestinationDetail = () => {
 
       <section className="detail-hero" style={{ display: s.hero ? undefined : "none" }}>
 
-        {destination.image && (
-          <img src={destination.image} alt={destination.name} className="detail-hero-image" />
-        )}
+        <img src={getDestinationBannerImage(destination)} alt={`${destination.name} banner`} className="detail-hero-image" onLoad={(event) => { const image = event.currentTarget; image.parentElement.style.setProperty("--banner-ratio", `${image.naturalWidth} / ${image.naturalHeight}`); }} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_DESTINATION_BANNER_URL; }} />
 
         <div className="detail-hero-overlay" />
 
@@ -224,8 +255,6 @@ const DestinationDetail = () => {
             </span>
 
           </div>
-
-          {destination.heroTagline && <p className="detail-tagline">{destination.heroTagline}</p>}
 
         </div>
 
@@ -403,34 +432,49 @@ const DestinationDetail = () => {
 
                 {destination.gallery.map((place, index) => {
 
-                  const placeId = place.name.toLowerCase().trim().replace(/\s+/g, "-");
+                  const placePath = `/place/${destination.id}/${placeSlug(place)}`;
 
                   return (
-                    <Link
+                    <div
                       key={place.id || place.name}
-                      to={`/place/${destination.id}/${placeId}`}
                       className={placeClass(index, destination.gallery.length)}
                     >
 
-                      <img
-                        src={place.image}
-                        alt={place.name}
-                        loading="lazy"
-                        onError={(event) => {
-                          const fallback = destination.image;
-                          if (fallback && event.currentTarget.src !== fallback) event.currentTarget.src = fallback;
-                          else event.currentTarget.hidden = true;
-                        }}
-                      />
+                      {/* tap the card -> place page */}
+                      <Link to={placePath} className="dd-place-link" aria-label={`${place.name} details`}>
 
-                      <div className="dd-place-overlay" />
+                        <img
+                          src={place.image}
+                          alt={place.name}
+                          loading="lazy"
+                          onError={(event) => {
+                            const fallback = destination.image;
+                            if (fallback && event.currentTarget.src !== fallback) event.currentTarget.src = fallback;
+                            else event.currentTarget.hidden = true;
+                          }}
+                        />
 
-                      <div className="dd-place-content">
-                        <h3>{place.name}</h3>
-                        <span className="dd-place-go"><FiArrowUpRight /></span>
-                      </div>
+                        <div className="dd-place-overlay" />
 
-                    </Link>
+                        <div className="dd-place-content">
+                          <h3>{place.name}</h3>
+                          <span className="dd-place-go"><FiArrowUpRight /></span>
+                        </div>
+
+                      </Link>
+
+                      {/* tap "View" -> whole photo in a popup */}
+                      <button
+                        type="button"
+                        className="dd-place-view"
+                        onClick={() => setViewer(index)}
+                        aria-label={`View ${place.name} photo`}
+                      >
+                        <FiMaximize2 />
+                        View
+                      </button>
+
+                    </div>
                   );
                 })}
 
@@ -518,6 +562,65 @@ const DestinationDetail = () => {
           </Link>
         </div>
       )}
+
+
+      {/* =====================================================
+          PHOTO POPUP
+      ===================================================== */}
+
+      {viewer !== null && destination.gallery[viewer] && (() => {
+        const photo = destination.gallery[viewer];
+        const step = (direction) => setViewer((viewer + direction + galleryCount) % galleryCount);
+
+        return (
+          <div
+            className="dd-lightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${photo.name} photo`}
+            onClick={() => setViewer(null)}
+          >
+
+            <button type="button" className="dd-lb-close" aria-label="Close photo" onClick={() => setViewer(null)}>
+              <FiX />
+            </button>
+
+            {galleryCount > 1 && (
+              <button
+                type="button"
+                className="dd-lb-nav dd-lb-prev"
+                aria-label="Previous photo"
+                onClick={(event) => { event.stopPropagation(); step(-1); }}
+              >
+                <FiChevronLeft />
+              </button>
+            )}
+
+            <figure className="dd-lb-figure" onClick={(event) => event.stopPropagation()}>
+              <img src={photo.image} alt={photo.name} />
+              <figcaption>
+                <span>{photo.name}</span>
+                <Link to={`/place/${destination.id}/${placeSlug(photo)}`} className="dd-lb-link">
+                  View details
+                  <FiArrowUpRight />
+                </Link>
+              </figcaption>
+            </figure>
+
+            {galleryCount > 1 && (
+              <button
+                type="button"
+                className="dd-lb-nav dd-lb-next"
+                aria-label="Next photo"
+                onClick={(event) => { event.stopPropagation(); step(1); }}
+              >
+                <FiChevronRight />
+              </button>
+            )}
+
+          </div>
+        );
+      })()}
 
     </main>
   );

@@ -776,3 +776,18 @@
   }
 }
 
+@media (max-width: 600px) {
+  .faq-hero-visual {
+    height: auto;
+  }
+
+  .faq-hero-visual img {
+    height: auto;
+    object-fit: contain;
+  }
+
+  .faq-floating-card {
+    display: none;
+  }
+}
+

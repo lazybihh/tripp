@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import destinationService from "../services/destinationService";
 import uploadService from "../services/uploadService";
-import { useDestinations } from "../services/destinationService";
+import { DEFAULT_DESTINATION_BANNER_URL, getDestinationBannerImage, useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
 import { DEFAULT_PLANNER, RecommendedPackageEditor, getPackageWarnings } from "./PlannerFields";
 
@@ -57,6 +57,7 @@ const emptyForm = {
   description: "",
   detailedDescription: "",
   image: "",
+  bannerImage: "",
   categories: [],
   duration: "",
   gallery: [],
@@ -90,6 +91,9 @@ const toForm = (d) => ({
   description: d.description || "",
   detailedDescription: d.detailedDescription || d.description || "",
   image: d.image || "",
+  bannerImage: d.bannerImage && d.bannerImage !== DEFAULT_DESTINATION_BANNER_URL
+    ? d.bannerImage
+    : getDestinationBannerImage(d),
   categories: Array.isArray(d.categories) ? d.categories : [],
   duration: d.duration || d.days || "",
   gallery: Array.isArray(d.gallery) ? d.gallery : d.places || [],
@@ -297,6 +301,19 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
     e.target.value = "";
   };
 
+  const handleBannerFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const url = await uploadService.uploadFile(file);
+      edit({ bannerImage: url });
+      page.fail("");
+    } catch (err) {
+      page.fail(err.message);
+    }
+    e.target.value = "";
+  };
+
   // the package editor reports user edits, and its own tidy-ups ({ auto: true }) which are not edits
   const changePackage = (next, meta) => {
     if (!meta?.auto) page.markDirty();
@@ -330,6 +347,7 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
       description,
       detailedDescription: form.detailedDescription.trim(),
       image: form.image.trim(),
+      bannerImage: form.bannerImage.trim(),
       category: categories.find((item) => item.id === form.categories[0])?.name || "",
       categories: form.categories,
       duration: hasPackageDays && !durationTyped
@@ -429,6 +447,17 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
             {form.image && (
               <img className="destination-image-preview" src={form.image} alt="Preview" />
             )}
+          </div>
+
+          <div className="destination-field destination-field-wide destination-banner-editor">
+            <label htmlFor="destinationBannerImage">Destination banner image</label>
+            <input id="destinationBannerImage" type="url" value={form.bannerImage.startsWith("data:") ? "" : form.bannerImage} placeholder="Paste a banner image URL" onChange={(event) => edit({ bannerImage: event.target.value })} />
+            <label className="destination-banner-upload">
+              <span>Upload a banner image</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleBannerFile} aria-label="Upload destination banner image" />
+            </label>
+            <small>This destination&apos;s banner is used on its detail, destination listing, trip form, options and review pages. The default is unique to each destination; change the URL or upload a photo here. The main destination card image is kept separate.</small>
+            <img className="destination-banner-preview" src={form.bannerImage || getDestinationBannerImage(initial)} alt={`${form.name || "Destination"} banner preview`} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_DESTINATION_BANNER_URL; }} />
           </div>
         </div>
       </section>

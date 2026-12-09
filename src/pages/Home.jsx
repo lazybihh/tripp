@@ -9,7 +9,6 @@ import LittleDetours from "../components/LittleDetours";
 import PopularDestinations from "../components/PopularDestinations";
 import StayHighlights from "../components/StayHighlights";
 import TravelMood from "../components/TravelMood";
-import TravelNotes from "../components/TravelNotes";
 import TravelTape from "../components/TravelTape";
 
 const Home = () => {
@@ -23,7 +22,6 @@ const Home = () => {
       <TravelTape />
       <LittleDetours />
       <StayHighlights />
-      <TravelNotes />
       <BeforeYouGo />
       
       

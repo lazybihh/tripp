@@ -1228,11 +1228,15 @@ function generateAutoPlan(destination, days, interests, rules, timeOfDay, select
       at: place.start,
       time: formatMinutes(place.start),
       title: place.name,
+      placeId: String(place.id || place.name || ""),
+      description: place.description || "",
+      activities: place.selectedForPlace.map((item) => ({ id: item.id, name: item.name, costPerPerson: Number(item.costPerPerson) || 0 })),
+      entryCostPerPerson: selectedActivityKeys?.has(String(place.id || place.name || "")) ? Number(place.entryCostPerPerson) || 0 : 0,
       text: [place.description, ...place.selectedForPlace.map((item) => `${item.name} (₹${Number(item.costPerPerson) || 0} per person)`),
         selectedActivityKeys?.has(String(place.id || place.name || "")) && Number(place.entryCostPerPerson) > 0
           ? `Entry ₹${Number(place.entryCostPerPerson)} per person.` : ""]
         .filter(Boolean).join(" "),
-      image: "",
+      image: place.image || "",
     }));
     meals.filter((meal) => meal.start >= arrives && meal.end <= leaves).forEach((meal) => {
       rows.push({ at: meal.start, time: formatMinutes(meal.start), title: meal.title, text: meal.text, image: "" });
@@ -1337,6 +1341,7 @@ function generateAutoPlan(destination, days, interests, rules, timeOfDay, select
       text: row.text,
       image: row.image,
       icon: row.icon,
+      ...(row.placeId ? { placeId: row.placeId, description: row.description, activities: row.activities, entryCostPerPerson: row.entryCostPerPerson } : {}),
     }));
     const legacyNote = index === 0 && !realArrival && day1.mode === "checkInOnly"
       ? dayOneNote(arrivalSlot, dayCount, dayStart) : "";

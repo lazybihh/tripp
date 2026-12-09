@@ -1,17 +1,18 @@
 // TripOptions.jsx - Stay and ticket selection: option/budget logic (useTripOptions) plus the option components.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
-  FiAlertCircle, FiArrowLeft, FiArrowRight, FiCalendar, FiCheck, FiClock, FiCoffee, FiCompass,
-  FiHome, FiLock, FiMapPin, FiMinus, FiMoon, FiNavigation, FiPlus, FiSearch, FiSliders, FiStar, FiSun,
+  FiAlertCircle, FiArrowLeft, FiArrowRight, FiCalendar, FiCheck, FiChevronLeft, FiChevronRight, FiClock, FiCoffee, FiCompass,
+  FiHome, FiLock, FiMaximize2, FiX, FiMapPin, FiMinus, FiMoon, FiNavigation, FiPlus, FiSearch, FiSliders, FiStar, FiSun,
   FiSunrise, FiSunset, FiTag, FiUsers,
 } from "react-icons/fi";
 import { FaBus, FaCar, FaPlane, FaShip, FaTrain } from "react-icons/fa";
 
 import "./TripOptions.css";
 
-import { useDestinations } from "../services/destinationService";
+import { DEFAULT_DESTINATION_BANNER_URL, getDestinationBannerImage, useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
 import { useAuth } from "../context/AuthContext";
 import { tripDraftService } from "../services/tripService";
@@ -637,6 +638,8 @@ const TripOptions = () => {
   const [activeTab, setActiveTab] = useState("stays");
   const [transportDirection, setTransportDirection] = useState("going");
   const [pickupModalOpen, setPickupModalOpen] = useState(false);
+  const [stripViewer, setStripViewer] = useState(false);
+  const [roomsOpen, setRoomsOpen] = useState(false);
   const tabsRef = useRef(null);
   const { navigate, tripPlanPath, tripData, destination, draftError } = options;
   const closePickupModal = useCallback(() => setPickupModalOpen(false), []);
@@ -660,7 +663,7 @@ const TripOptions = () => {
   const missingTransportForCity = options.hotels.length > 0 && !options.ownTransport && (options.tickets.length === 0 || options.returnTickets.length === 0);
   const budgetCap = getBudgetCap(options.selectedBudget, options.rules);
   const selectedActivityKeys = tripData.activities || [];
-  const heroImage = destination.image || FALLBACK_HOTEL_IMAGE;
+  const heroImage = getDestinationBannerImage(destination);
   const dateText = dayTrip
     ? formatTripDate(tripData.date)
     : `${formatTripDate(tripData.date)} → ${formatTripDate(returnDate)}`;
@@ -711,7 +714,7 @@ const TripOptions = () => {
     <main className="to-page">
       {/* ---------- HERO ---------- */}
       <header className="to-hero">
-        <img className="to-hero-img" src={heroImage} alt="" onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
+        <img className="to-hero-img" src={heroImage} alt={`${destination.name} banner`} onLoad={(event) => { const image = event.currentTarget; image.parentElement.style.setProperty("--banner-ratio", `${image.naturalWidth} / ${image.naturalHeight}`); }} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_DESTINATION_BANNER_URL; }} />
         <div className="to-hero-shade" aria-hidden="true" />
         <div className="to-hero-inner">
           <div className="to-hero-top">
@@ -743,10 +746,18 @@ const TripOptions = () => {
 
       <div className="to-shell">
         {/* ---------- WHAT YOU'RE GETTING ---------- */}
+        {stripViewer && options.selectedHotel && <PhotoViewer photos={hotelImages(options.selectedHotel).length ? hotelImages(options.selectedHotel) : [hotelPhoto]} title={options.selectedHotel.name} onClose={() => setStripViewer(false)} />}
         <section className="to-strip" aria-label="What you're getting">
           <button type="button" className="to-strip-card" onClick={() => openTab("stays")} aria-label="Change stay">
             <span className="to-strip-thumb">
               {hotelPhoto && !dayTrip ? <img src={hotelPhoto} alt="" onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} /> : <FiHome aria-hidden="true" />}
+              {hotelPhoto && !dayTrip && (
+                <span role="button" tabIndex={0} className="to-view-btn is-mini" aria-label="View stay photos"
+                  onClick={(event) => { event.stopPropagation(); setStripViewer(true); }}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); setStripViewer(true); } }}>
+                  <FiMaximize2 aria-hidden="true" />
+                </span>
+              )}
             </span>
             <span className="to-strip-text">
               <small>Stay</small>
@@ -813,6 +824,12 @@ const TripOptions = () => {
                   </div>
                   <p>A higher budget unlocks pricier stays, transport and activities.</p>
                 </div>
+                <select className="to-dd-select to-budget-select" aria-label="Budget range" value={options.selectedBudget} disabled={options.saving}
+                  onChange={(event) => { const tier = options.budgetTiers.find((item) => item.label === event.target.value); if (tier) options.updateBudget(tier); }}>
+                  {options.budgetTiers.map((tier) => (
+                    <option key={tier.label} value={tier.label} disabled={!isBudgetTierAvailable(tier.label, Number.isFinite(options.total) ? options.total : 0, options.rules)}>{tier.label}</option>
+                  ))}
+                </select>
                 <div className="to-budget-tiers" role="group" aria-label="Budget range">
                   {options.budgetTiers.map((tier) => (
                     <button
@@ -854,7 +871,10 @@ const TripOptions = () => {
                   onStarFilter={options.setStarFilter}
                   visibleHotels={options.visibleHotels}
                   currentHotelId={options.currentHotelId}
-                  onSelectHotel={options.setSelectedHotelId}
+                  onSelectHotel={(hotelId) => { options.setSelectedHotelId(hotelId); setRoomsOpen(true); }}
+                  roomsOpen={roomsOpen}
+                  onEditRooms={() => setRoomsOpen(true)}
+                  onCloseRooms={() => setRoomsOpen(false)}
                   bestMatchHotelId={options.initialPair?.hotel?.id}
                   recommendedHotelId={destination.planner?.recommendedPackage?.hotelId || ""}
                   stayTypeFilter={options.stayTypeFilter}
@@ -1014,9 +1034,45 @@ function activityLabels(destination, keys = []) {
 --------------------------------------------------------- */
 
 // One hotel listing. The selected hotel opens its room and meal choices right underneath.
-function HotelOptionCard({ hotel, selected, onSelect, bestMatch = false, recommended = false, overBudget = 0, estimate, children }) {
+// Full-photo popup, same look as the destination page. Used by every "View" button.
+function PhotoViewer({ photos, title, start = 0, onClose }) {
+  const [index, setIndex] = useState(start);
+  const touchX = useRef(null);
+  const count = photos.length;
+  const step = useCallback((by) => setIndex((i) => (i + by + count) % count), [count]);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape") closeRef.current();
+      else if (event.key === "ArrowRight" && count > 1) step(1);
+      else if (event.key === "ArrowLeft" && count > 1) step(-1);
+    };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", onKey); };
+  }, [step, count]);
+  return createPortal(
+    <div className="to-page to-lightbox" role="dialog" aria-modal="true" aria-label={`${title} photo`} onClick={onClose}
+      onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touchX.current ?? 0); if (Math.abs(dx) > 50 && count > 1) step(dx > 0 ? -1 : 1); }}>
+      <button type="button" className="to-lb-close" aria-label="Close photo" onClick={onClose}><FiX /></button>
+      {count > 1 && <button type="button" className="to-lb-nav to-lb-prev" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); step(-1); }}><FiChevronLeft /></button>}
+      <figure className="to-lb-figure" onClick={(e) => e.stopPropagation()}>
+        <img src={photos[index]} alt={title} />
+        <figcaption>{title}{count > 1 ? ` · ${index + 1}/${count}` : ""}</figcaption>
+      </figure>
+      {count > 1 && <button type="button" className="to-lb-nav to-lb-next" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); step(1); }}><FiChevronRight /></button>}
+    </div>,
+    document.body
+  );
+}
+
+function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, bestMatch = false, recommended = false, overBudget = 0, estimate, children }) {
   const photos = hotelImages(hotel);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [viewing, setViewing] = useState(false);
   const image = photos[photoIndex] || FALLBACK_HOTEL_IMAGE;
   const stars = hotelStars(hotel);
   const rooms = getHotelRoomTypes(hotel).filter((room) => room.available !== false);
@@ -1034,8 +1090,10 @@ function HotelOptionCard({ hotel, selected, onSelect, bestMatch = false, recomme
             loading="lazy"
             onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }}
           />
+          <button type="button" className="to-view-btn" onClick={() => setViewing(true)} aria-label={`View ${hotel.name} photos`}><FiMaximize2 aria-hidden="true" /> View</button>
+          {viewing && <PhotoViewer photos={photos.length ? photos : [image]} title={hotel.name} start={photoIndex} onClose={() => setViewing(false)} />}
           {bestMatch && <span className="to-ribbon"><FiStar aria-hidden="true" /> Best match</span>}
-          {recommended && <span className="to-ribbon is-recommended"><FiStar aria-hidden="true" /> In recommended package</span>}
+          {recommended && <span className="to-ribbon is-recommended"><FiStar aria-hidden="true" /> Recommended</span>}
           <span className="to-hotel-type">{hotel.type || "Hotel"}</span>
           {photos.length > 1 && (
             <div className="to-thumbs" aria-label={`${hotel.name} photos`}>
@@ -1096,6 +1154,7 @@ function HotelOptionCard({ hotel, selected, onSelect, bestMatch = false, recomme
             >
               {selected ? <><FiCheck aria-hidden="true" /> Selected</> : "Select stay"}
             </button>
+            {selected && onEditRooms && <button type="button" className="to-rooms-edit" onClick={onEditRooms}>Room &amp; meal choices</button>}
           </div>
         </div>
       </div>
@@ -1108,8 +1167,17 @@ function StaySection({
   starsAvailable, starFilter, onStarFilter, visibleHotels, currentHotelId, onSelectHotel, bestMatchHotelId, recommendedHotelId,
   stayTypeFilter, onStayTypeFilter, mealFilter, onMealFilter, mealOptions = [], amenityFilter, onAmenityFilter, amenityOptions,
   minimumRating, onMinimumRating, staySort, onStaySort, stayPriceFilter, onStayPriceFilter, hotelEstimate, budgetCap,
-  totalHotels, renderDetails,
+  totalHotels, renderDetails, roomsOpen = false, onEditRooms, onCloseRooms,
 }) {
+  useEffect(() => {
+    if (!roomsOpen) return undefined;
+    const onKey = (event) => { if (event.key === "Escape") onCloseRooms?.(); };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", onKey); };
+  }, [roomsOpen, onCloseRooms]);
+
   return (
     <section className="to-panel">
       <div className="to-panel-head">
@@ -1121,6 +1189,17 @@ function StaySection({
       </div>
 
       <div className="to-filterbar">
+        <label className="to-dd"><span>Stars</span>
+          <select value={starFilter} onChange={(event) => onStarFilter(Number(event.target.value))}>
+            <option value={0}>All stars</option>
+            {starsAvailable.map((stars) => <option key={stars} value={stars}>{stars} ★</option>)}
+          </select>
+        </label>
+        <label className="to-dd"><span>Type</span>
+          <select value={stayTypeFilter} onChange={(event) => onStayTypeFilter(event.target.value)}>
+            {["All", "Hotel", "Villa", "Resort", "Hostel"].map((type) => <option key={type} value={type}>{type}</option>)}
+          </select>
+        </label>
         <div className="to-chiprow" role="group" aria-label="Hotel star rating">
           <button type="button" aria-pressed={starFilter === 0} className={starFilter === 0 ? "active" : ""} onClick={() => onStarFilter(0)}>All stars</button>
           {starsAvailable.map((stars) => (
@@ -1163,14 +1242,24 @@ function StaySection({
             recommended={Boolean(recommendedHotelId) && String(hotel.id) === String(recommendedHotelId)}
             overBudget={Math.max(0, hotelEstimate(hotel) - budgetCap)}
             estimate={hotelEstimate(hotel)}
-            onSelect={() => onSelectHotel(hotel.id)}
+            onSelect={() => (String(hotel.id) === String(currentHotelId) ? onEditRooms?.() : onSelectHotel(hotel.id))}
+            onEditRooms={onEditRooms}
           />
         ))}
         {visibleHotels.length === 0 && (
           <p className="to-nothing"><FiSearch aria-hidden="true" /> No stays match these filters. Try clearing one.</p>
         )}
       </div>
-      {currentHotelId && <div className="to-selected-custom">{renderDetails()}</div>}
+      {roomsOpen && currentHotelId && createPortal(
+        <div className="to-page to-modal-backdrop" onClick={onCloseRooms}>
+          <div className="to-rooms-modal" role="dialog" aria-modal="true" aria-label="Your room and meal choices" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="to-rooms-close" aria-label="Close" onClick={onCloseRooms}><FiX aria-hidden="true" /></button>
+            <div className="to-selected-custom">{renderDetails()}</div>
+            <div className="to-rooms-foot"><button type="button" className="to-modal-save" onClick={onCloseRooms}><FiCheck aria-hidden="true" /> Done</button></div>
+          </div>
+        </div>,
+        document.body
+      )}
     </section>
   );
 }
@@ -1410,12 +1499,24 @@ function TicketSection({
 
       <div className="to-filterbar">
         {modes.length > 1 && (
+          <label className="to-dd"><span>Mode</span>
+            <select value={modeFilter} onChange={(event) => setModeFilter(event.target.value)}>
+              {["All", ...modes].map((mode) => <option key={mode} value={mode}>{mode}</option>)}
+            </select>
+          </label>
+        )}
+        {modes.length > 1 && (
           <div className="to-chiprow" role="group" aria-label="Transport mode">
             {["All", ...modes].map((mode) => (
               <button type="button" key={mode} aria-pressed={modeFilter === mode} className={modeFilter === mode ? "active" : ""} onClick={() => setModeFilter(mode)}>{mode}</button>
             ))}
           </div>
         )}
+        <label className="to-dd"><span>Time</span>
+          <select value={timeFilter} onChange={(event) => setTimeFilter(event.target.value)}>
+            {TIME_FILTERS.map(([time]) => <option key={time} value={time}>{time === "All" ? "Any time" : time}</option>)}
+          </select>
+        </label>
         <div className="to-chiprow" role="group" aria-label="Departure time">
           {TIME_FILTERS.map(([time, Icon]) => (
             <button type="button" key={time} aria-pressed={timeFilter === time} className={timeFilter === time ? "active" : ""} onClick={() => setTimeFilter(time)}>
@@ -1604,6 +1705,7 @@ function PickupDetailsModal({ pickup, pickupCityName, pickupErrors, tickets, onC
 --------------------------------------------------------- */
 
 function ActivityOptionsSection({ destination, tripData, rules, budgetCap, currentTotal, onChange, onRaiseBudget, bestMatchActivityKeys = [], scheduleContext }) {
+  const [previewPlace, setPreviewPlace] = useState(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const places = destination?.planner?.places || [];
@@ -1657,6 +1759,11 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
           <FiSearch aria-hidden="true" />
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search places or activities" aria-label="Search places or activities" />
         </label>
+        <label className="to-dd"><span>Category</span>
+          <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+            {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+          </select>
+        </label>
         <div className="to-chiprow" role="group" aria-label="Interest">
           {categories.map((category) => (
             <button type="button" key={category} aria-pressed={filter === category} className={filter === category ? "active" : ""} onClick={() => setFilter(category)}>{category}</button>
@@ -1675,6 +1782,7 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
         </div>
       )}
 
+      {previewPlace && <PhotoViewer photos={[previewPlace.image]} title={previewPlace.name} onClose={() => setPreviewPlace(null)} />}
       <div className="to-places">
         {visiblePlaces.map((place) => {
           const placeId = String(place.id || place.name || "");
@@ -1686,6 +1794,7 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
                 {place.image
                   ? <img src={place.image} alt={place.name} loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                   : <span aria-hidden="true"><FiMapPin /></span>}
+                {place.image && <button type="button" className="to-view-btn" onClick={() => setPreviewPlace(place)} aria-label={`View ${place.name} photo`}><FiMaximize2 aria-hidden="true" /> View</button>}
                 {place.interest && <em>{place.interest}</em>}
                 {pickedHere > 0 && <b><FiCheck aria-hidden="true" /> {pickedHere} added</b>}
               </div>
@@ -1736,4 +1845,3 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
     </section>
   );
 }
-

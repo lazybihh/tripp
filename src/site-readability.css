@@ -1,0 +1,96 @@
+/* Gentle type-size floor for readable copy; headings and inline card UI stay untouched. */
+#root :where(p, li, figcaption) {
+  font-size: max(15px, 1.02em) !important;
+}
+
+#root :where(label, legend, summary) {
+  font-size: max(14px, 0.92em) !important;
+}
+
+#root :where(small) {
+  font-size: max(12px, 0.82em) !important;
+}
+
+#root :where(input, select, textarea) {
+  font-size: max(15px, 1em) !important;
+}
+
+/* Darken supporting copy while leaving controls, badges, and image overlays
+   on their component-defined colors. */
+#root :where(
+  p, li, blockquote, figcaption,
+  [class*="description"], [class*="helper"], [class*="subtext"],
+  [class*="muted"], [class*="secondary-copy"], [class*="supporting-copy"],
+  .before-point
+):not(:where(
+  h1 *, h2 *, h3 *, h4 *, h5 *, h6 *,
+  [class*="hero"], [class*="hero"] *, [class*="banner"], [class*="banner"] *,
+  [class*="overlay"], [class*="overlay"] *, [class*="media"], [class*="media"] *,
+  [class*="image"], [class*="image"] *, [class*="dark"], [class*="dark"] *,
+  [class*="navy"], [class*="navy"] *, [class*="footer"], [class*="footer"] *,
+  [class*="active"], [class*="active"] *, [class*="selected"], [class*="selected"] *,
+  [class*="error"], [class*="error"] *, [class*="warning"], [class*="warning"] *,
+  [class*="success"], [class*="success"] *, [class*="price"], [class*="price"] *,
+  [class*="rating"], [class*="rating"] *, [class*="badge"], [class*="badge"] *,
+  [class*="tag"], [class*="tag"] *, [class*="chip"], [class*="chip"] *,
+  [class*="pill"], [class*="pill"] *, [class*="label"], [class*="label"] *,
+  .destination-card, .destination-card *,
+  [role="alert"], [role="alert"] *, button, button *, [role="button"], [role="button"] *,
+  a[class*="category"], a[class*="category"] *
+)) {
+  color: #1f2937 !important;
+}
+
+/* Keep the six budget choices visible together on the trip form. */
+#root .trip-plan-page .planner-budget-sticky .option-row {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  overflow: visible !important;
+  margin: 0;
+  padding: 0;
+}
+
+#root .trip-plan-page .planner-budget-sticky .option-pill {
+  width: 100%;
+  min-width: 0;
+  flex: initial;
+  justify-content: center;
+  padding: 7px 5px;
+  font-size: clamp(10px, 0.86vw, 12px) !important;
+  white-space: nowrap;
+}
+
+#root .trip-plan-page .budget-label-compact {
+  display: none !important;
+}
+
+#root .trip-plan-page .trip-selection-summary small {
+  font-size: 12px !important;
+  letter-spacing: 0.08em;
+  white-space: normal;
+}
+
+#root .trip-plan-page .trip-selection-summary strong {
+  font-size: 14px !important;
+}
+
+@media (max-width: 1024px) {
+  #root .trip-plan-page .planner-budget-sticky .option-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  #root .trip-plan-page .budget-label-full {
+    display: none !important;
+  }
+
+  #root .trip-plan-page .budget-label-compact {
+    display: inline !important;
+  }
+
+  #root .trip-plan-page .planner-budget-sticky .option-pill {
+    font-size: 12px !important;
+  }
+}

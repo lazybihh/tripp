@@ -1012,3 +1012,20 @@
     transition: none !important;
   }
 }
+
+@media (max-width: 560px) {
+  .contact-hero-image {
+    height: auto;
+    aspect-ratio: auto;
+    overflow: hidden;
+  }
+
+  .contact-hero-image img {
+    height: auto;
+    object-fit: contain;
+  }
+
+  .contact-image-note {
+    display: none;
+  }
+}

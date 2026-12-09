@@ -19,7 +19,7 @@ import { Pagination } from "../components/SharedUi";
 import "./Destinations.css";
 import { useContent, usePlannerRules } from "../hooks/useAsync";
 import pageContentService from "../services/destinationsPageService";
-import { useDestinations, destinationPath } from "../services/destinationService";
+import { getDestinationBannerImage, useDestinations, destinationPath } from "../services/destinationService";
 import { useWishlist } from "../context/WishlistContext";
 import { getDestinationPriceText } from "../services/plannerService.js";
 
@@ -188,7 +188,7 @@ const Destinations = () => {
         <section className="atlas-hero">
 
           <div className="atlas-hero-bg" aria-hidden="true">
-            <img key={current.id} src={current.image} alt="" />
+            <img key={current.id} src={getDestinationBannerImage(current)} alt="" onLoad={(event) => { const image = event.currentTarget; image.closest(".atlas-hero")?.style.setProperty("--banner-ratio", `${image.naturalWidth} / ${image.naturalHeight}`); }} />
           </div>
           <div className="atlas-hero-shade" aria-hidden="true" />
 

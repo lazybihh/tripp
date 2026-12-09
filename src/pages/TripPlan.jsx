@@ -1,26 +1,10 @@
 // TripPlan.jsx - The trip-planning form and itinerary selection page.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  FiArrowRight,
-  FiCalendar,
-  FiCheck,
-  FiClock,
-  FiCoffee,
-  FiCompass,
-  FiHeart,
-  FiHome,
-  FiMapPin,
-  FiNavigation,
-  FiSmile,
-  FiTag,
-  FiUser,
-  FiUsers,
-  FiX,
-} from "react-icons/fi";
+import { FiArrowRight, FiCalendar, FiCheck, FiClock, FiCoffee, FiCompass, FiHeart, FiHome, FiMapPin, FiNavigation, FiSmile, FiUser, FiUsers, FiX, FiTag } from "react-icons/fi";
 import { FaBus, FaCar, FaPlane, FaShip, FaTrain } from "react-icons/fa";
 import { SearchSelect } from "../components/SharedUi";
-import { useDestinations } from "../services/destinationService";
+import { getDestinationBannerImage, useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
 import { useAuth } from "../context/AuthContext";
 import { pickupCityStorage, tripDraftService } from "../services/tripService";
@@ -101,6 +85,25 @@ const formatCurrency = (amount) =>
         maximumFractionDigits: 0,
       }).format(amount)
     : "Unavailable";
+
+const compactBudgetLabel = (label) => {
+  const source = String(label || "");
+  const amounts = (source.match(/[\d,]+/g) || []).map((value) => Number(value.replace(/,/g, "")));
+  const compactAmount = (value) => value >= 100000
+    ? `${value / 100000}L`
+    : `${value / 1000}k`;
+
+  if (!amounts.length) return source;
+  if (/under/i.test(source)) return `<₹${compactAmount(amounts[0])}`;
+  if (/\+/.test(source)) return `₹${compactAmount(amounts[0])}+`;
+  if (amounts.length > 1) {
+    const [minimum, maximum] = amounts;
+    if (maximum < 100000) return `₹${minimum / 1000}–${maximum / 1000}k`;
+    if (minimum < 100000) return `₹${compactAmount(minimum)}–${compactAmount(maximum)}`;
+    return `₹${minimum / 100000}–${maximum / 100000}L`;
+  }
+  return `₹${compactAmount(amounts[0])}`;
+};
 
 const travelTypeForAdultCount = (count, options, kids = 0) => {
   const preferredName = kids > 0 ? "Family" : count === 1 ? "Solo" : count === 2 ? "Couple" : "Family";
@@ -280,7 +283,7 @@ function RecommendedPromptModal({ destination, pkg, onNo, onYes }) {
     };
   }, [onNo]);
 
-  const cover = pkg.hotelPhotos[0] || destination.image || FALLBACK_HOTEL_IMAGE;
+  const cover = getDestinationBannerImage(destination);
   const routeHeadline = pkg.originCity
     ? `Recommended package from ${pkg.originDisplay} to ${destination.name}`
     : `Recommended package for ${destination.name}`;
@@ -567,7 +570,7 @@ function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
 
 // Compact sticky card beside the form so the user can see main details & reopen the package anytime.
 function RecommendedMiniCard({ destination, pkg, onOpen }) {
-  const cover = pkg.hotelPhotos[0] || destination.image || FALLBACK_HOTEL_IMAGE;
+  const cover = getDestinationBannerImage(destination);
   const title = pkg.originCity
     ? `${pkg.originCity} ↔ ${destination.name}`
     : `${destination.name} Package`;
@@ -713,7 +716,11 @@ const TripPlan = () => {
         ? "ask"
         : "closed";
   // the banner follows the chosen destination (set in Admin > Content > Form)
-  const bannerUrl = destination?.tripBanner || DEFAULT_BANNER;
+  // A saved Plan Trip banner that is only a copy of the main/gallery photo is ignored.
+  const photoKey = (value) => String(value?.url || value?.image || value || "").split("?")[0];
+  const mainPhotos = [destination?.image, ...(destination?.gallery || [])].map(photoKey);
+  const tripBanner = mainPhotos.includes(photoKey(destination?.tripBanner)) ? "" : destination?.tripBanner;
+  const bannerUrl = tripBanner || (destination ? getDestinationBannerImage(destination) : DEFAULT_BANNER);
   const banner = { url: bannerUrl, isVideo: isVideoUrl(bannerUrl) };
 
   useEffect(() => {
@@ -1035,7 +1042,7 @@ const TripPlan = () => {
     return () => window.clearTimeout(timer);
   }, [customer?.id, isLoaded, isEditReturn, destinationId, date, hasDays, pickupCityId, ownTransport, tripSignature]);
 
-  // how complete the form is (drives the progress bar and the banner tags)
+  // how complete the form is (drives the progress bar)
   const progressSteps = [Boolean(destination), pickupReady, Boolean(date), hasDays, canSubmit];
   const progress = Math.round((progressSteps.filter(Boolean).length / progressSteps.length) * 100);
 
@@ -1072,7 +1079,7 @@ const TripPlan = () => {
 
   return (
     <main className="trip-plan-page">
-      {draftError && (
+      {draftError && !/choose a hotel offered by this destination/i.test(draftError) && (
         <p role="alert" className="trip-draft-error">
           {draftError}
         </p>
@@ -1091,16 +1098,22 @@ const TripPlan = () => {
             playsInline
             preload="auto"
             aria-hidden="true"
+            onLoadedMetadata={(event) => {
+              const video = event.currentTarget;
+              if (video.videoWidth && video.videoHeight) {
+                video.closest(".trip-banner")?.style.setProperty("--banner-ratio", `${video.videoWidth} / ${video.videoHeight}`);
+              }
+            }}
           />
         ) : (
-          <img key={banner.url} className="trip-banner-media" src={banner.url} alt="" />
+          <img key={banner.url} className="trip-banner-media" src={banner.url} alt="" onLoad={(event) => {
+            const image = event.currentTarget;
+            if (image.naturalWidth && image.naturalHeight) {
+              image.closest(".trip-banner")?.style.setProperty("--banner-ratio", `${image.naturalWidth} / ${image.naturalHeight}`);
+            }
+          }} />
         )}
         <div className="trip-banner-shade" aria-hidden="true" />
-        <div className="trip-banner-copy">
-          <span className="trip-banner-kicker"><FiNavigation aria-hidden="true" /> YOUR PERSONAL TRAVEL PLANNER</span>
-          <h1>{destination ? `${destination.name}, your way.` : "Your next great trip starts here."}</h1>
-          <p>Choose the essentials. We’ll shape the journey around your dates, travel style and budget.</p>
-        </div>
         <div className="trip-banner-stats" aria-label="Current trip overview">
           <span className="trip-tag"><FiMapPin />{destination?.name || "Choose a destination"}</span>
           <span className="trip-tag"><FiCalendar />{hasDays ? `${effectiveDays} day${effectiveDays === "1" ? "" : "s"}` : "Duration not set"} · {effectiveTravellers} traveller{effectiveTravellers === 1 ? "" : "s"}</span>
@@ -1388,9 +1401,12 @@ const TripPlan = () => {
                     type="button"
                     key={item.label}
                     className={`option-pill ${effectiveBudget === item.label ? "active" : ""}`}
+                    title={item.label}
+                    aria-label={`Budget ${item.label}`}
                     onClick={() => setBudget(item.label)}
                   >
-                    {item.label}
+                    <span className="budget-label-full">{item.label}</span>
+                    <span className="budget-label-compact" aria-hidden="true">{compactBudgetLabel(item.label)}</span>
                   </button>
                   );
                 })}
@@ -1423,7 +1439,8 @@ const TripPlan = () => {
               <div><small>Destination</small><strong>{destination?.name || "Not selected"}</strong></div>
               <div><small>Starting from</small><strong>{ownTransport ? "Own travel" : (selectedPickupCity?.name || "Not selected")}</strong></div>
               <div><small>Duration</small><strong>{hasDays ? `${effectiveDays} Days` : "Not selected"}</strong></div>
-              <div><small>Travellers</small><strong>{effectiveAdults} adult{effectiveAdults === 1 ? "" : "s"}{effectiveKids > 0 ? ` + ${effectiveKids} kid${effectiveKids === 1 ? "" : "s"} (age${effectiveKids === 1 ? "" : "s"} ${effectiveKidAges.map((age) => age || "not selected").join(", ")})` : ""}</strong></div>
+              <div><small>Adults</small><strong>{effectiveAdults} adult{effectiveAdults === 1 ? "" : "s"}</strong></div>
+              <div><small>Kids</small><strong>{effectiveKids} kid{effectiveKids === 1 ? "" : "s"}</strong></div>
             </div>
 
             <button type="submit" className="create-trip-button" disabled={!canSubmit}>

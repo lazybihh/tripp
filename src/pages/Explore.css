@@ -3286,3 +3286,157 @@
     transform: none;
   }
 }
+
+/* =========================================================
+   SMALL SCREENS (≤700px): HERO = BANNER ONLY, SHOWN IN FULL
+   - no title / search / tags on top of it (the search and the
+     category dropdown live in the "Curated for you" section below)
+   - the image keeps its own proportions, so nothing is cropped
+========================================================= */
+
+@media (max-width: 700px) {
+  .explore-page .explore-hero {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 97px 0 0;        /* the fixed navbar is 97px tall on phones: banner starts right under it */
+    overflow: hidden;
+    background: #0d2942;
+  }
+
+  .explore-page .explore-hero-overlay,
+  .explore-page .explore-hero-content {
+    display: none;
+  }
+
+  .explore-page .explore-hero-image {
+    position: static;
+    inset: auto;
+    display: block;
+    width: 100%;
+    height: auto;             /* natural height = full banner */
+    max-width: 100%;
+    aspect-ratio: auto;       /* the photo's own ratio: no empty bars above/below it */
+    object-fit: cover;
+    object-position: center;
+  }
+}
+
+
+/* =========================================================
+   BREATHING ROOM — a little more space between blocks
+   (kept last so it wins over earlier rules)
+========================================================= */
+
+.explore-page .section-heading {
+  margin-bottom: 28px;
+}
+
+.explore-page .small-label {
+  margin-bottom: 10px;
+}
+
+.explore-page .filter-row {
+  margin-bottom: 14px;
+}
+
+.explore-page .discover-count {
+  margin: 6px auto 22px;
+}
+
+.explore-page .discover-grid {
+  gap: 24px;
+}
+
+.explore-page .pager {
+  margin-top: 40px;
+}
+
+@media (max-width: 760px) {
+  .explore-page .trending-section,
+  .explore-page .discover-section {
+    padding: 44px 0 56px;
+  }
+
+  .explore-page .section-heading {
+    gap: 18px;
+    margin-bottom: 20px;
+  }
+
+  .explore-page .small-label {
+    display: flex;
+    margin-bottom: 10px;
+  }
+
+  .explore-page .section-heading h2 {
+    line-height: 1.15;
+  }
+
+  .explore-page .discover-search {
+    height: 48px;
+  }
+
+  .explore-page .discover-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+
+  .explore-page .filter-select,
+  .explore-page .discover-count {
+    margin: 0 auto;
+  }
+
+  .explore-page .discover-grid {
+    gap: 22px;
+  }
+
+  .explore-page .pager {
+    margin-top: 36px;
+  }
+}
+
+@media (max-width: 380px) {
+  .explore-page .trending-section,
+  .explore-page .discover-section {
+    padding: 36px 0 48px;
+  }
+
+  .explore-page .discover-grid {
+    gap: 18px;
+  }
+}
+
+
+/* =========================================================
+   HERO WITHOUT SEARCH + SEARCH RIGHT UNDER THE SECTION TITLE
+   (last in the file so it wins)
+========================================================= */
+
+/* hero: search removed, so the text block is re-spaced to stay balanced */
+.explore-page .explore-hero-content > p {
+  margin: 16px 0 0;
+}
+
+.explore-page .hero-mini-info {
+  margin-top: 26px;
+}
+
+/* section search now sits under the title, on every screen size */
+.explore-page .discover-search {
+  width: min(440px, 100%);
+  margin-top: 20px;
+}
+
+@media (max-width: 760px) {
+  .explore-page .discover-search {
+    width: 100%;
+    margin-top: 22px;   /* clear gap between title and search on small screens */
+  }
+
+  .explore-page .section-heading {
+    margin-bottom: 24px;
+  }
+}

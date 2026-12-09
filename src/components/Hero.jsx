@@ -28,6 +28,12 @@ const Hero = () => {
         muted
         loop
         playsInline
+        onLoadedMetadata={(event) => {
+          const video = event.currentTarget;
+          if (video.videoWidth && video.videoHeight) {
+            video.closest(".trip-hero")?.style.setProperty("--banner-ratio", `${video.videoWidth} / ${video.videoHeight}`);
+          }
+        }}
       />
 
       {/* BLUE + WHITE OVERLAY */}
@@ -92,6 +98,12 @@ const Hero = () => {
             muted
             loop
             playsInline
+            onLoadedMetadata={(event) => {
+              const video = event.currentTarget;
+              if (video.videoWidth && video.videoHeight) {
+                video.parentElement?.style.setProperty("--banner-ratio", `${video.videoWidth} / ${video.videoHeight}`);
+              }
+            }}
           />
         </div>
 

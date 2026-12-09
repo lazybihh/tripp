@@ -18,6 +18,46 @@ import homeService from "./homeService";
 import destinationsPageService from "./destinationsPageService";
 import { migratePlaces } from "../../shared/migratePlaces.js";
 
+export const DEFAULT_DESTINATION_BANNER_URL = "https://images.unsplash.com/photo-1578174756708-b11252ec6e01?auto=format&fit=crop&w=2000&q=85";
+
+const DESTINATION_BANNER_DEFAULTS = {
+  goa: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e",
+  manali: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b",
+  jaipur: "https://images.unsplash.com/photo-1722577359807-96d328b8b303",
+  kerala: "https://images.unsplash.com/photo-1704365159850-66b40be8bf21",
+  rishikesh: "https://images.unsplash.com/photo-1718528565878-7fd7c72f5196",
+  udaipur: "https://images.unsplash.com/photo-1744385307864-50c38bbda91b",
+  ladakh: "https://images.unsplash.com/photo-1659245123387-0ef44b7d55b6",
+  andaman: "https://images.unsplash.com/photo-1586359716568-3e1907e4cf9f",
+};
+
+const wideBannerVariant = (value) => {
+  if (typeof value !== "string") return "";
+  try {
+    const url = new URL(value);
+    if (!url.hostname.endsWith("images.unsplash.com")) return value;
+    url.searchParams.set("fit", "crop");
+    url.searchParams.set("w", "2000");
+    url.searchParams.set("h", "820");
+    url.searchParams.set("q", "85");
+    return url.toString();
+  } catch {
+    return value;
+  }
+};
+
+// Keep a curated banner for each built-in destination. Gallery ordering is
+// editorial data, not a reliable way to identify a destination's banner.
+export function getDestinationBannerImage(destination) {
+  const custom = String(destination?.bannerImage || "").trim();
+  if (custom && custom !== DEFAULT_DESTINATION_BANNER_URL) return custom;
+
+  const seed = defaultDestinations.find((item) => item.id === destination?.id);
+  const id = destination?.id || seed?.id;
+  const curated = DESTINATION_BANNER_DEFAULTS[id];
+  return curated ? wideBannerVariant(curated) : DEFAULT_DESTINATION_BANNER_URL;
+}
+
 
 // Starter destination records are kept beside the destination logic.
 // detail-page content, gallery and the optional place page of each gallery image).

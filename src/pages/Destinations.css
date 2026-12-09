@@ -243,6 +243,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  aspect-ratio: var(--banner-ratio, 16/7);
   background: var(--navy-deep);
   color: #fff;
 }
@@ -273,6 +274,9 @@
   align-items: flex-end;
 }
 
+/* The hero follows the selected destination banner's natural wide ratio. */
+.atlas-hero-inner { min-height:0; padding-top:clamp(96px,10vw,130px); padding-bottom:clamp(36px,7vw,80px); }
+
 .atlas-hero h1 {
   margin: 0;
   font-family: var(--serif);
@@ -296,12 +300,15 @@
   position: relative;
   z-index: 2;
   width: min(1180px, calc(100% - 70px));
-  margin: -52px auto 0;
-  padding: 24px 0 24px 28px;
+  /* Keep a gentle overlap so the index connects to the hero without hiding it. */
+  margin: -58px auto 0;
+  padding: 12px 0 12px 28px;
   border: 1px solid var(--border);
   border-radius: 24px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.9);
   box-shadow: var(--shadow-md);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .atlas-index-head {
@@ -309,7 +316,7 @@
   align-items: center;
   justify-content: space-between;
   padding-right: 24px;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
   color: var(--navy);
   font-size: 11.5px;
   font-weight: 800;
@@ -349,8 +356,8 @@
 .atlas-rail {
   display: flex;
   gap: 12px;
-  padding: 4px 24px 22px 14px;
-  margin: 0 0 -16px -14px;
+  padding: 4px 24px 10px 14px;
+  margin: 0 0 -8px -14px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
@@ -367,13 +374,17 @@
   padding: 7px 18px 7px 7px;
   border: 1px solid var(--border);
   border-radius: 16px;
-  background: var(--blue-soft);
+  background: linear-gradient(145deg, #f8fcff 0%, #eaf4fb 100%);
   text-align: left;
   scroll-snap-align: start;
   transition: all 0.3s var(--ease);
 }
 
-.atlas-thumb:hover { transform: translateY(-2px); border-color: var(--blue-mid); }
+.atlas-thumb:hover {
+  transform: translateY(-2px);
+  border-color: var(--blue-mid);
+  background: linear-gradient(145deg, #edf7ff 0%, #dceefb 100%);
+}
 
 .atlas-thumb img {
   width: 54px;
@@ -397,9 +408,9 @@
 }
 
 .atlas-thumb.active {
-  border-color: var(--navy);
-  background: var(--navy);
-  box-shadow: 0 12px 28px rgba(11, 41, 66, 0.28);
+  border-color: var(--gold);
+  background: linear-gradient(140deg, var(--navy), #1769aa);
+  box-shadow: 0 12px 28px rgba(11, 41, 66, 0.24), inset 0 0 0 1px rgba(233, 194, 122, 0.22);
 }
 
 .atlas-thumb.active strong { color: #fff; }
@@ -414,7 +425,7 @@
 
 .atlas-feature {
   width: min(1180px, calc(100% - 70px));
-  margin: 56px auto 0;
+  margin: 36px auto 0;
 }
 
 .atlas-feature-card {
@@ -984,16 +995,17 @@
   .atlas-feature,
   .atlas-all { width: calc(100% - 32px); }
 
-  .atlas-hero-inner { min-height: 230px; padding: 100px 0 66px; }
+  .atlas-hero { aspect-ratio:var(--banner-ratio,16/7); }
+  .atlas-hero-inner { position:absolute; inset:auto 0 0; min-height:0; padding:0 0 20px; }
   .atlas-hero h1 { font-size: 30px; letter-spacing: -1px; }
 
-  .atlas-index { margin-top: -40px; padding: 20px 0 20px 16px; border-radius: 20px; }
+  .atlas-index { margin-top: -34px; padding: 12px 0 12px 16px; border-radius: 20px; }
   .atlas-index-head { padding-right: 16px; }
   .atlas-index-tools button { display: none; }
   .atlas-counter { margin-right: 0; }
   .atlas-thumb { min-width: 200px; }
 
-  .atlas-feature { margin-top: 36px; }
+  .atlas-feature { margin-top: 24px; }
   .atlas-feature-card { border-radius: 24px; }
   .atlas-feature-image { min-height: 300px; }
   .atlas-image-number { font-size: 64px; left: 22px; }
@@ -1007,6 +1019,46 @@
 
   .atlas-grid { grid-template-columns: 1fr; gap: 22px; }
   .atlas-card-body h3 { font-size: 26px; }
+}
+
+/* Mobile destination index: full image first, title panel underneath it. */
+@media (max-width: 640px) {
+  .atlas-hero {
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: auto;
+    height: auto;
+    overflow: hidden;
+  }
+
+  .atlas-hero-bg {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    flex: none;
+    width: 100%;
+    aspect-ratio: var(--banner-ratio, 16 / 7);
+  }
+
+  .atlas-hero-bg img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation: none;
+  }
+
+  .atlas-hero-shade {
+    display: none;
+  }
+
+  .atlas-hero-inner {
+    display: none;
+  }
+
+  .atlas-index {
+    margin-top: 16px;
+  }
 }
 
 
