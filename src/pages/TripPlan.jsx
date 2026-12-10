@@ -44,7 +44,6 @@ const DEFAULT_TRIP = {
   kids: "0",
   kidAges: [],
   travelType: "Solo",
-  timeOfDay: "",
   budget: DEFAULT_BUDGET,
   interests: [],
   activities: [],
@@ -849,9 +848,6 @@ const TripPlan = () => {
       Number(age) >= band.minAge && Number(age) <= band.maxAge
     ) ? String(age) : "";
   });
-  const enabledTimeSlots = (rules.timeSlots || []).filter((slot) => slot.enabled);
-  const effectiveTimeSlot = enabledTimeSlots[0];
-  const effectiveTimeOfDay = effectiveTimeSlot?.id || "";
   const pickupCities = useMemo(
     () => (Array.isArray(rules.pickupCities) && rules.pickupCities.length
       ? rules.pickupCities
@@ -890,13 +886,12 @@ const TripPlan = () => {
     kidAges: effectiveKidAges,
     travellers: effectiveTravellers,
     travelType: effectiveTravelType,
-    timeOfDay: effectiveTimeOfDay,
     rooms: hasDays && Number(effectiveDays) === 1 ? 0 : undefined,
     interests: [],
     hotel: null,
     transportOption: undefined,
     pickup,
-  }), [selectedBudget, hasDays, effectiveDays, effectiveAdults, effectiveKids, effectiveKidAges, effectiveTravellers, effectiveTravelType, effectiveTimeOfDay, pickup]);
+  }), [selectedBudget, hasDays, effectiveDays, effectiveAdults, effectiveKids, effectiveKidAges, effectiveTravellers, effectiveTravelType, pickup]);
   const places = Array.isArray(planner?.places) ? planner.places : [];
   const availableActivityKeys = new Set(places.flatMap((place) => [activityKey(place),
     ...(place.activities || []).map((activity) => `${activityKey(place)}:${activity.id}`)]));
@@ -931,7 +926,6 @@ const TripPlan = () => {
     kids: effectiveKids,
     kidAges: effectiveKidAges,
     travelType: effectiveTravelType,
-    timeOfDay: effectiveTimeOfDay,
     budget: effectiveBudget,
     budgetPreference: effectiveBudget,
     rooms: effectiveRooms,

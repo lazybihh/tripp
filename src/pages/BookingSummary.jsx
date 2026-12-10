@@ -81,7 +81,6 @@ const buildBooking = ({
   adults,
   kids,
   kidAges,
-  timeOfDay: trip.timeOfDay || rules.timeSlots?.find((slot) => slot.enabled)?.id || "",
   budget: trip.budget || "",
   totalBudget: totalAmount,
   travelType: trip.travelType || "Solo",

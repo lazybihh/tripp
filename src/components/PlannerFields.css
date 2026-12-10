@@ -442,7 +442,6 @@
 }
 .schedule-warnings ul { display: flex; flex-direction: column; gap: 5px; margin: 0; padding-left: 18px; }
 .schedule-warnings p { margin: 7px 0 0; font-weight: 700; }
-.schedule-preview-card { gap: 12px; border-color: var(--admin-border); }
 .schedule-place-editor-list { display: grid; gap: 10px; }
 .schedule-place-editor { overflow: hidden; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-card); }
 .schedule-place-editor > summary { display: flex; justify-content: space-between; gap: 12px; padding: 13px 15px; cursor: pointer; color: var(--admin-text); list-style: none; }
@@ -459,11 +458,6 @@
 .schedule-activity-editor > label:last-of-type { grid-column: 1 / -1; }
 .schedule-activity-editor > button { justify-self: end; }
 .schedule-place-editor-fields > button { justify-self: end; }
-.schedule-preview-place-title { display: block; padding: 6px; color: var(--admin-text); }
-.schedule-preview-activity-list > div { padding-bottom: 4px; border-bottom: 1px solid var(--admin-canvas); }
-.schedule-preview-card > strong { color: var(--admin-text); font-size: 14px; }
-.schedule-preview-controls { display: grid; grid-template-columns: minmax(0, 1fr) 116px 140px; align-items: end; gap: 10px; }
-.schedule-preview-interests { display: flex; min-width: 0; flex-wrap: wrap; gap: 6px; }
 .schedule-interest-chip {
   display: inline-flex;
   min-height: 32px;
@@ -479,32 +473,6 @@
 }
 .schedule-interest-chip input { width: 13px; height: 13px; margin: 0; accent-color: var(--admin-primary); }
 .schedule-interest-chip.is-selected { border-color: var(--admin-primary-soft); background: var(--admin-success-bg); color: var(--admin-primary-strong); }
-.schedule-preview-activity-picker { position: relative; min-width: 0; }
-.schedule-preview-activity-picker > summary { display: flex; min-height: 36px; align-items: center; justify-content: space-between; padding: 7px 10px; border: 1px solid var(--admin-border); border-radius: 7px; background: var(--admin-card); color: var(--admin-text); font-size: 12px; cursor: pointer; list-style: none; }
-.schedule-preview-activity-picker > summary::-webkit-details-marker { display: none; }
-.schedule-preview-activity-picker > summary::after { content: "⌄"; color: var(--admin-text-muted); }
-.schedule-preview-activity-picker[open] > summary { border-radius: 7px 7px 0 0; }
-.schedule-preview-activity-panel { position: absolute; z-index: 5; top: 100%; right: 0; left: 0; display: grid; gap: 9px; padding: 10px; border: 1px solid var(--admin-border); border-top: 0; border-radius: 0 0 8px 8px; background: var(--admin-card); box-shadow: var(--admin-shadow); }
-.schedule-preview-activity-panel > input { width: 100%; min-height: 34px; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--admin-border); border-radius: 6px; font: inherit; }
-.schedule-preview-filters { display: flex; flex-wrap: wrap; gap: 5px; }
-.schedule-preview-filters button { padding: 4px 8px; border: 1px solid var(--admin-border); border-radius: 999px; background: var(--admin-card); color: var(--admin-text-muted); font-size: 10px; cursor: pointer; }
-.schedule-preview-filters button.active { border-color: var(--admin-primary-soft); background: var(--admin-success-bg); color: var(--admin-primary-strong); }
-.schedule-preview-activity-list { display: grid; max-height: 220px; gap: 4px; overflow: auto; }
-.schedule-preview-activity-list label { display: flex; align-items: center; gap: 7px; padding: 6px; border-radius: 5px; color: var(--admin-text); font-size: 11px; cursor: pointer; }
-.schedule-preview-activity-list label:hover { background: var(--admin-canvas); }
-.schedule-preview-activity-list label > input { accent-color: var(--admin-primary); }
-.schedule-preview-activity-list label > span { display: grid; flex: 1; gap: 2px; }
-.schedule-preview-activity-list small, .schedule-preview-activity-list > p { margin: 0; color: var(--admin-text-muted); font-size: 10px; }
-.schedule-preview-activity-list label:has(input:disabled) { cursor: not-allowed; opacity: .5; }
-.schedule-preview-select { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: var(--admin-text-muted); font-size: 11px; font-weight: 700; }
-.schedule-preview-select select { width: 100%; min-width: 0; height: 36px; padding: 5px 8px; border: 1px solid var(--admin-border); border-radius: 7px; background: var(--admin-card); color: var(--admin-text); font: inherit; }
-.schedule-preview-day { padding: 11px 12px; border-left: 3px solid var(--admin-primary-soft); border-radius: 0 7px 7px 0; background: var(--admin-canvas); }
-.schedule-preview-day > strong { display: block; margin-bottom: 8px; color: var(--admin-text); font-size: 13px; }
-.schedule-preview-list { display: flex; flex-direction: column; gap: 6px; }
-.schedule-preview-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 12px; }
-.schedule-preview-row time { color: var(--admin-text-muted); font-variant-numeric: tabular-nums; }
-.schedule-preview-row strong { color: var(--admin-text); font-size: 12px; }
-.schedule-preview-row p { margin: 2px 0 0; color: var(--admin-text-muted); line-height: 1.4; }
 
 @media (max-width: 760px) {
   .schedule-place-header { display: none; }
@@ -515,8 +483,6 @@
 @media (max-width: 540px) {
   .schedule-rules-grid,
   .schedule-message-row { grid-template-columns: minmax(0, 1fr); }
-  .schedule-preview-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .schedule-preview-interests { grid-column: 1 / -1; }
 }
 
 /* Plain look for planner inputs without a style of their own (zero specificity, so class rules win). */
@@ -1437,28 +1403,6 @@
   gap: 12px;
 }
 
-.places-auto-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--pa-line);
-  border-radius: 10px;
-  background: var(--pa-soft);
-  color: var(--pa-ink);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.places-auto-toggle input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--pa-accent);
-}
 
 /* ---- Buttons (consistent 36px height, nowrap) ---- */
 .places-btn {

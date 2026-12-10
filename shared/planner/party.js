@@ -76,10 +76,8 @@ export function normalizeTripParty(trip = {}, rules = DEFAULT_PLANNER_RULES, {
   if (!legacyParty && trip.travellers !== undefined && Number(trip.travellers) !== travellers) {
     return { ok: false, message: "Traveller count must equal adults plus kids." };
   }
-  const firstSlot = settings.timeSlots.find((slot) => slot.enabled);
-  const timeOfDay = firstSlot?.id || "";
   return {
     ok: true,
-    party: { adults, kids, kidAges, travellers, travelType, timeOfDay },
+    party: { adults, kids, kidAges, travellers, travelType },
   };
 }

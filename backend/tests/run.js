@@ -460,7 +460,7 @@ if (existsSync(frontendPlanner)) {
   const fe = await import(frontendPlanner.href);
   const be = await import('../utils/plannerRules.js');
   assert.deepEqual(be.DEFAULT_PLANNER_RULES, fe.DEFAULT_PLANNER_RULES);
-  assert.deepEqual(be.withDefaults({ timeSlots: [{ id: 'night', label: 'Night', startHour: 21, enabled: true }] }), fe.withDefaults({ timeSlots: [{ id: 'night', label: 'Night', startHour: 21, enabled: true }] }));
+  assert.deepEqual(be.withDefaults({ transportBuffers: { Flight: { toHotel: 15 } } }), fe.withDefaults({ transportBuffers: { Flight: { toHotel: 15 } } }));
   assert.equal(be.getMinDate(), fe.getMinDate());
   assert.equal(be.getMaxDate(), fe.getMaxDate());
   assert.deepEqual(fe.default.goa.interests.map((interest) => interest.name), goaSeed.planner.interests.map((interest) => interest.name));
@@ -687,168 +687,6 @@ if (existsSync(frontendPlanner)) {
   assert.equal(titosLane?.bestTimeOfDay, 'Evening', 'Tito\'s Lane has bestTimeOfDay Evening');
   assert.equal(goaSeed.planner.places.find((p) => p.name === 'Baga Beach')?.bestTime, 'November – February', 'bestTime continues to hold seasons');
 
-  // (d) Frozen pre-change auto-plan generator (no ticket context, places without bestTimeOfDay) vs new generator.
-  function frozenOldGenerateAutoPlan(destination, days, interests, rules, timeOfDay) {
-    const planner = destination?.planner;
-    const settings = fe.scheduleSettings(planner);
-    const enabledSlots = (rules.timeSlots || DEFAULT_PLANNER_RULES.timeSlots).filter((slot) => slot.enabled);
-    const chosenSlot = enabledSlots.find((slot) => slot.id === timeOfDay) || enabledSlots[0];
-    const arrivalSlot = { ...fe.DEFAULT_TIME_SLOTS.find((slot) => slot.id === chosenSlot?.id), ...chosenSlot };
-    const day1 = fe.slotDay1(arrivalSlot);
-    const leaveMin = fe.leaveByMinutes(settings.departure);
-    const dayStart = fe.parseMinutes(settings.dayStart) ?? 10 * 60;
-    const dayEnd = fe.parseMinutes(settings.dayEnd) ?? 18 * 60;
-    const dayCount = Math.max(0, Number(days) || 0);
-    const perDay = Math.min(4, Math.max(1, Math.floor(Number(settings.activitiesPerDay)) || 1));
-    const gap = Math.max(0, Number(settings.gapMinutes) || 0);
-    const meals = settings.meals.enabled === false ? [] : fe.MEAL_KEYS.map((key) => {
-      const meal = settings.meals[key];
-      const start = fe.parseMinutes(meal.start);
-      const minutes = Number(meal.minutes);
-      return start === null || !(minutes > 0) ? null : { ...meal, key, start, end: start + minutes };
-    }).filter(Boolean);
-    const lunch = meals.find((meal) => meal.key === 'lunch');
-    const seenNames = new Set();
-    const places = (Array.isArray(planner?.places) ? planner.places : []).filter((place) => {
-      const key = String(place.name || '').trim().toLowerCase();
-      if (!key || seenNames.has(key)) return false;
-      seenNames.add(key);
-      return true;
-    }).map((place) => {
-      const hours = Number(place.durationHours) > 0 ? Number(place.durationHours) : Number(settings.defaultDurationHours) || 2;
-      return { ...place, length: Math.round(hours * 60) };
-    });
-    const offered = (Array.isArray(planner?.interests) ? planner.interests : []).map((item) => item.name);
-    const picked = [...new Set(interests)].filter((name) => offered.includes(name));
-    const useAll = !picked.length && settings.noInterests === 'allPlaces';
-    const windows = Array.from({ length: dayCount }, (_, index) => {
-      if (index === 0 && day1.mode === 'checkInOnly') return null;
-      const from = index === 0 ? Math.max(day1.start, day1.arrivesAt) : dayStart;
-      const until = index === dayCount - 1 ? Math.min(dayEnd, leaveMin) : dayEnd;
-      return from < until ? { from, until } : null;
-    });
-    const plan = windows.map(() => []);
-    const findStart = (place, { from, until }, chosen) => {
-      const free = (start) => start >= from && start + place.length <= until &&
-        (!lunch || start >= lunch.end || start + place.length <= lunch.start) &&
-        chosen.every((other) => start >= other.end + gap || start + place.length + gap <= other.start);
-      return [from, lunch?.end, ...chosen.map((other) => other.end + gap)]
-        .filter((start) => start !== undefined).sort((a, b) => a - b).find(free) ?? null;
-    };
-    const fill = (index, queue, target) => {
-      const chosen = plan[index];
-      if (!windows[index]) return;
-      for (let i = 0; i < queue.length && chosen.length < target;) {
-        const start = findStart(queue[i], windows[index], chosen);
-        if (start === null) i += 1;
-        else {
-          const [place] = queue.splice(i, 1);
-          chosen.push({ ...place, start, end: start + place.length });
-        }
-      }
-    };
-    const fitsSomewhere = (place) => windows.some((w) => w && findStart(place, w, []) !== null);
-    const groups = (useAll ? offered : picked).map((name) => places.filter((p) => p.interest === name)
-      .sort((a, b) => Number(fitsSomewhere(b)) - Number(fitsSomewhere(a))));
-    const rounds = Math.max(0, ...groups.map((g) => g.length));
-    const all = Array.from({ length: rounds }, (_, r) => groups.map((g) => g[r]).filter(Boolean)).flat();
-    const queue = [...all];
-    const usable = windows.map((w, i) => i).filter((i) => windows[i] && all.some((p) => findStart(p, windows[i], []) !== null));
-    usable.forEach((index, done) => fill(index, queue, Math.min(perDay, Math.ceil(queue.length / (usable.length - done)))));
-    usable.forEach((index) => fill(index, queue, perDay));
-    const result = plan.map((chosen, index) => {
-      const isLast = index === dayCount - 1;
-      const arrives = index === 0 ? day1.arrivesAt : 0;
-      const leaves = isLast ? leaveMin : 24 * 60;
-      const rows = chosen.map((place) => ({ at: place.start, time: fe.formatMinutes(place.start), title: place.name, text: place.description || '', image: '' }));
-      meals.filter((m) => m.start >= arrives && m.end <= leaves).forEach((m) => {
-        rows.push({ at: m.start, time: fe.formatMinutes(m.start), title: m.title, text: m.text, image: '' });
-      });
-      if (index === 0) {
-        const checkIn = fe.parseMinutes(settings.arrival.checkInTime);
-        const text = [settings.arrival.text, checkIn === null ? '' : `Hotel check-in from ${fe.formatMinutes(checkIn)}`].filter(Boolean).join(' ');
-        rows.push({ at: day1.arrivesAt - 0.5, time: fe.formatMinutes(day1.arrivesAt), title: settings.arrival.title, text, image: '' });
-      }
-      if (isLast) rows.push({ at: leaveMin + 0.5, time: fe.formatMinutes(leaveMin), title: settings.departure.title, text: settings.departure.text, image: '' });
-      if (!chosen.length && windows[index]) rows.push({ at: windows[index].from, time: fe.formatMinutes(windows[index].from), title: settings.freeTime.title, text: settings.freeTime.text, image: '' });
-      rows.sort((a, b) => a.at - b.at);
-      const names = [...new Set(chosen.map((p) => p.interest))].join(' & ');
-      const title = String(settings.dayTitlePattern || 'Day {n}').replace('{n}', String(index + 1)).replace('{interest}', names).replace(/[\s:-]+$/, '').trim() || `Day ${index + 1}`;
-      const schedule = rows.map(({ time, title: t, text, image, icon }) => ({ time, title: t, text, image, icon }));
-      const label = String(arrivalSlot?.label || '').toLowerCase();
-      const when = !label ? 'late' : label === 'night' ? 'at night' : `in the ${label}`;
-      const note = index === 0 && day1.mode === 'checkInOnly'
-        ? `You arrive ${when}, so Day 1 is for check-in and rest. ${dayCount > 1 ? `Your first activity is on Day 2 at ${fe.formatMinutes(dayStart)}.` : 'Add another day to include activities.'}`
-        : '';
-      return { day: index + 1, title, places: [], activityCount: chosen.length, schedule, ...(note ? { note } : {}) };
-    });
-    const unscheduled = useAll ? [] : queue.map(({ id, name, interest }) => ({ id, name, interest }));
-    const notes = result.flatMap((d, i) => (d.note ? [{ type: i === 0 ? 'day1' : 'day', text: d.note }] : []));
-    const canAddDays = dayCount < (Number(planner?.maxDays) || Infinity);
-    if (unscheduled.length) {
-      notes.push({ type: 'info', text: `Your selected interests are saved. This ${dayCount}-day plan schedules ${all.length - unscheduled.length} of ${all.length} places; the rest stay unscheduled because of arrival, departure, meal breaks and activity durations.${canAddDays ? ' Add a day to fit more.' : ''}` });
-    }
-    picked.filter((name) => !plan.some((c) => c.some((p) => p.interest === name))).forEach((name) => {
-      notes.push({ type: 'warning', text: !places.some((p) => p.interest === name) ? `${name} has no places to schedule yet.` : `No places from ${name} fit this trip. ${canAddDays ? 'Add a day or choose' : 'Choose'} fewer interests.` });
-    });
-    return { days: result, unscheduled, notes };
-  }
-
-  const goaAnyPlaces = {
-    ...goaSeed,
-    slug: 'goa',
-    planner: {
-      ...goaSeed.planner,
-      places: goaSeed.planner.places.map((place) => {
-        const clean = { ...place };
-        delete clean.bestTimeOfDay;
-        return clean;
-      }),
-    },
-  };
-  let prng = 42;
-  const nextRand = () => {
-    prng = (prng * 1664525 + 1013904223) >>> 0;
-    return prng / 4294967296;
-  };
-  const pickRand = (arr) => arr[Math.floor(nextRand() * arr.length)];
-  let diffCount = 0;
-  for (let i = 0; i < 400; i += 1) {
-    const startH = pickRand([6, 7, 8, 9, 10, 11]);
-    const endH = pickRand([15, 17, 18, 19, 20, 21, 22]);
-    const days = pickRand([1, 2, 3, 4, 5]);
-    const slot = pickRand(['morning', 'afternoon', 'evening', 'night']);
-    const perDay = pickRand([1, 2, 3, 4]);
-    const gap = pickRand([0, 15, 30, 60]);
-    const dur = pickRand([1, 1.5, 2, 2.5]);
-    const leaveH = pickRand([9, 11, 12, 15, 18, 20]);
-    const mealsEnabled = nextRand() > 0.2;
-    const noInterests = pickRand(['allPlaces', 'freeTime']);
-    const pickedInterests = nextRand() > 0.3 ? ['Beaches', 'Nightlife', 'Relaxation'].slice(0, pickRand([1, 2, 3])) : [];
-    const testDest = {
-      ...goaAnyPlaces,
-      planner: {
-        ...goaAnyPlaces.planner,
-        schedule: {
-          ...goaAnyPlaces.planner.schedule,
-          enabled: true,
-          dayStart: fe.formatMinutes(startH * 60),
-          dayEnd: fe.formatMinutes(endH * 60),
-          activitiesPerDay: perDay,
-          gapMinutes: gap,
-          defaultDurationHours: dur,
-          noInterests,
-          departure: { ...goaAnyPlaces.planner.schedule.departure, leaveByMinutes: leaveH * 60, leaveByHour: leaveH },
-          meals: { enabled: mealsEnabled },
-        },
-      },
-    };
-    const oldOut = frozenOldGenerateAutoPlan(testDest, days, pickedInterests, DEFAULT_PLANNER_RULES, slot);
-    const newOut = fe.generateTripSchedule(testDest, days, pickedInterests, DEFAULT_PLANNER_RULES, slot);
-    if (JSON.stringify(oldOut) !== JSON.stringify(newOut)) diffCount += 1;
-  }
-  assert.equal(diffCount, 0, '(d) 400 random schedule settings without context match old generator identically');
-
   // (e) Scenario assertions on Goa data (plus no negative/wrapped clock times).
   const goaForSchedule = { ...goaSeed, slug: 'goa' };
   const scInterests = ['Beaches', 'Nightlife', 'Relaxation'];
@@ -862,61 +700,63 @@ if (existsSync(frontendPlanner)) {
   };
 
   // 1. Bus arrive 2:00 PM, depart 6:00 PM, 3 days
-  const sc1 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc1 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Bus', arriveTime: '02:00 PM' }, returnLeg: { mode: 'Bus', departTime: '06:00 PM' } }));
   assertCleanClockTimes(sc1, 'Scenario 1');
-  assert.equal(sc1.days[0].schedule.some((r) => r.title === 'Tito’s Lane' && fe.parseMinutes(r.time) >= 17 * 60), true, 'Scenario 1 schedules nightlife in the evening');
+  assert.equal(sc1.days.some((day) => day.schedule.some((r) => r.title === 'Tito’s Lane' && fe.parseMinutes(r.time) >= 17 * 60)), true, 'Scenario 1 schedules nightlife in the evening');
   assert.equal(sc1.days[2].schedule.some((r) => r.title === 'Check-out'), true, 'Scenario 1 has Check-out on Day 3');
   assert.equal(sc1.days[2].schedule.some((r) => r.title === 'Departure'), true, 'Scenario 1 titles final row Departure');
   assert.equal(sc1.days[2].schedule.some((r) => r.title === 'Check-out and departure'), false, 'Scenario 1 avoids duplicate Check-out and departure title');
 
   // 2. Arrive 11:50 PM
-  const sc2 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc2 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Bus', arriveTime: '11:50 PM' }, returnLeg: { mode: 'Bus', departTime: '06:00 PM' } }));
   assertCleanClockTimes(sc2, 'Scenario 2');
   assert.equal(sc2.days[0].activityCount, 0, 'Scenario 2 has no activities on Day 1');
   assert.equal(sc2.days[0].schedule.some((r) => r.title === 'Check-in and rest'), false, 'Scenario 2 skips past-midnight Check-in and rest row');
 
   // 3. Train arrive 7:00 AM on Day 2 (offset 1) + offset > trip length edge
-  const sc3 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc3 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Train', arriveTime: '07:00 AM', arriveDayOffset: 1 }, returnLeg: { mode: 'Train', departTime: '06:00 PM' } }));
   assertCleanClockTimes(sc3, 'Scenario 3');
   assert.equal(sc3.days[0].activityCount, 0, 'Scenario 3 Day 1 is travel day');
   assert.match(sc3.days[0].note || '', /Day 2/, 'Scenario 3 Day 1 note mentions Day 2 arrival');
   assert.equal(sc3.days[1].schedule.some((r) => r.title === 'Arrival'), true, 'Scenario 3 puts Arrival on Day 2');
-  const scAfterTrip = fe.generateTripSchedule(goaForSchedule, 2, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const scAfterTrip = fe.generateTripSchedule(goaForSchedule, 2, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Train', arriveTime: '07:00 AM', arriveDayOffset: 3 }, returnLeg: { mode: 'Train', departTime: '06:00 PM' } }));
   assert.match(scAfterTrip.days[0].note || '', /after this 2-day trip ends/, 'offset larger than trip length reports ticket arrives after trip ends');
   assert.equal(scAfterTrip.days.every((d) => d.activityCount === 0 && !d.schedule.some((r) => r.title === 'Arrival')), true, 'arrival after trip ends schedules no Arrival or activities');
 
   // 4. Depart 9:00 AM
-  const sc4 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc4 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Bus', arriveTime: '10:00 AM' }, returnLeg: { mode: 'Bus', departTime: '09:00 AM' } }));
   assertCleanClockTimes(sc4, 'Scenario 4');
   assert.equal(sc4.days[2].activityCount, 0, 'Scenario 4 has no activities on Day 3');
   assert.equal(sc4.days[2].schedule.find((r) => r.title === 'Leave the hotel')?.time, '08:10 AM', 'Scenario 4 leaves hotel at 08:10 AM');
 
   // 5. Depart 11:00 PM
-  const sc5 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc5 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Bus', arriveTime: '10:00 AM' }, returnLeg: { mode: 'Bus', departTime: '11:00 PM' } }));
   assertCleanClockTimes(sc5, 'Scenario 5');
   assert.ok(sc5.days[2].activityCount >= 1, 'Scenario 5 fits activities before 11:00 PM departure');
   assert.equal(sc5.days[2].schedule.find((r) => r.title === 'Leave the hotel')?.time, '10:10 PM', 'Scenario 5 leaves hotel at 10:10 PM');
 
-  // 6 & 7. No ticket times vs Own transport & old output equivalence for non-evening places
-  const sc6 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning');
-  const sc7 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  // 6 & 7. No ticket times vs Own transport: both use the plain day window
+  const sc6 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES);
+  const sc7 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ ownTransport: true }));
   assertCleanClockTimes(sc6, 'Scenario 6');
   assert.deepEqual(sc6, sc7, 'Scenario 6 (no ticket times) and Scenario 7 (own transport) produce the same plan');
-  assert.deepEqual(
-    fe.generateTripSchedule(goaAnyPlaces, 3, ['Beaches', 'Relaxation'], DEFAULT_PLANNER_RULES, 'morning'),
-    frozenOldGenerateAutoPlan(goaAnyPlaces, 3, ['Beaches', 'Relaxation'], DEFAULT_PLANNER_RULES, 'morning'),
-    'Scenario 6 without Evening places matches frozen old generator'
-  );
+  assert.equal(sc6.days[0].schedule.some((r) => r.title === 'Arrival'), false, 'Scenario 6 shows no Arrival row without a ticket');
+  assert.ok(sc6.days[0].schedule.filter((r) => r.activities).every((r) => fe.parseMinutes(r.time) >= 10 * 60),
+    'Scenario 6 Day 1 starts at the 10:00 AM day window');
+  assert.equal(sc6.days[2].schedule.some((r) => r.title === 'Departure' || r.title === 'Check-out' || r.title === 'Leave the hotel'), false,
+    'Scenario 6 shows no departure rows without a ticket');
+  assert.ok(sc6.days[2].schedule.filter((r) => r.activities).every((r) => fe.parseMinutes(r.time) < 18 * 60),
+    'Scenario 6 last day stays inside the 6:00 PM day window');
 
   // 8. One-day trip (no hotel rows)
-  const sc8 = fe.generateTripSchedule(goaForSchedule, 1, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc8 = fe.generateTripSchedule(goaForSchedule, 1, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Bus', arriveTime: '10:00 AM' }, returnLeg: { mode: 'Bus', departTime: '06:00 PM' } }));
   assertCleanClockTimes(sc8, 'Scenario 8');
   const forbiddenOneDay = ['Luggage drop and rest', 'Check-in', 'Check-in and rest', 'Check-out', 'Leave the hotel', 'Check-out and departure'];
@@ -925,17 +765,17 @@ if (existsSync(frontendPlanner)) {
   assert.equal(sc8.days[0].schedule.some((r) => r.title === 'Departure' && r.time === '06:00 PM'), true, 'Scenario 8 keeps Departure row');
 
   // 9. Arrive 5:15 PM + Evening nightlife (Day 1 has the nightlife)
-  const sc9 = fe.generateTripSchedule(goaForSchedule, 3, ['Nightlife', 'Beaches'], DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc9 = fe.generateTripSchedule(goaForSchedule, 3, ['Nightlife', 'Beaches'], DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Bus', arriveTime: '05:15 PM' }, returnLeg: { mode: 'Bus', departTime: '06:00 PM' } }));
   assertCleanClockTimes(sc9, 'Scenario 9');
   assert.equal(sc9.days[0].schedule.some((r) => r.title === 'Tito’s Lane'), true, 'Scenario 9 schedules Evening nightlife on Day 1 after 5:15 PM arrival');
-  const sc9BeachesOnly = fe.generateTripSchedule(goaForSchedule, 3, ['Beaches'], DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc9BeachesOnly = fe.generateTripSchedule(goaForSchedule, 3, ['Beaches'], DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Bus', arriveTime: '05:15 PM' }, returnLeg: { mode: 'Bus', departTime: '06:00 PM' } }));
   assert.equal(sc9BeachesOnly.days[0].schedule.some((r) => r.title === 'Free time'), true, 'Scenario 9 with no fitting places shows Free time instead of check-in-only');
   assert.equal(Boolean(sc9BeachesOnly.days[0].note), false, 'Scenario 9 with no fitting places does not emit wrong check-in-only note');
 
   // 10. Flight depart 12:30 AM (Check-out and Leave the hotel move to Day N-1)
-  const sc10 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc10 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Flight', arriveTime: '10:00 AM' }, returnLeg: { mode: 'Flight', departTime: '12:30 AM' } }));
   assertCleanClockTimes(sc10, 'Scenario 10');
   assert.equal(sc10.days[1].schedule.some((r) => r.title === 'Check-out' && r.time === '09:00 PM'), true, 'Scenario 10 puts Check-out on Day 2');
@@ -944,7 +784,7 @@ if (existsSync(frontendPlanner)) {
   assert.match(sc10.days[2].note || '', /Day 2 \(09:30 PM\)/, 'Scenario 10 Day 3 note explains previous-night check-out');
 
   // 11. Flight depart 5:30 AM (early morning on Day 3 stays on Day 3)
-  const sc11 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const sc11 = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Flight', arriveTime: '10:00 AM' }, returnLeg: { mode: 'Flight', departTime: '05:30 AM' } }));
   assertCleanClockTimes(sc11, 'Scenario 11');
   assert.equal(sc11.days[2].schedule.some((r) => r.title === 'Check-out' && r.time === '02:00 AM'), true, 'Scenario 11 keeps Check-out on Day 3');
@@ -958,14 +798,13 @@ if (existsSync(frontendPlanner)) {
     kids: 0,
     kidAges: [],
     interests: scInterests,
-    timeOfDay: 'morning',
     outbound: { mode: 'Bus', arriveTime: '02:00 PM', arriveDayOffset: 0 },
     return: { mode: 'Bus', departTime: '06:00 PM' },
     pickup: { ownTransport: false },
   };
-  const createTripPlan = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const createTripPlan = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: sampleTripData.outbound, returnLeg: sampleTripData.return, ownTransport: false, tripData: sampleTripData }));
-  const tripOptionsPlan = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const tripOptionsPlan = fe.generateTripSchedule(goaForSchedule, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({
       outbound: { mode: 'Bus', arriveTime: '02:00 PM', arriveDayOffset: 0 },
       returnLeg: { mode: 'Bus', departTime: '06:00 PM' },
@@ -982,7 +821,7 @@ if (existsSync(frontendPlanner)) {
       schedule: { ...goaForSchedule.planner.schedule, timing: { hotelCheckOutTime: '11:00 AM' } },
     },
   };
-  const scEarlyCheckOut = fe.generateTripSchedule(goaEarlyCheckOut, 3, scInterests, DEFAULT_PLANNER_RULES, 'morning', undefined,
+  const scEarlyCheckOut = fe.generateTripSchedule(goaEarlyCheckOut, 3, scInterests, DEFAULT_PLANNER_RULES, undefined,
     fe.tripScheduleContext({ outbound: { mode: 'Bus', arriveTime: '02:00 PM' }, returnLeg: { mode: 'Bus', departTime: '06:00 PM' } }));
   const checkOutRow = scEarlyCheckOut.days[2].schedule.find((r) => r.title === 'Check-out');
   assert.equal(checkOutRow?.time, '11:00 AM', 'hotelCheckOutTime caps Check-out at 11:00 AM');

@@ -109,7 +109,7 @@ export const ticketLabel = (ticket) => `${ticket.name}${ticket.className ? ` · 
 
 // The saved copy of the trip: everything the booking pages need (icons removed so it can be stored as JSON).
 export const buildTripSnapshot = ({
-  tripData, adults, kids, kidAges, travellers, timeSlot, managedDestination, destination,
+  tripData, adults, kids, kidAges, travellers, managedDestination, destination,
   selectedHotel, selectedTicket, selectedTicketKey, selectedReturnTicketKey, outboundLeg, returnLeg, ticketCost, totalBudget, itinerary, unscheduled,
 }) =>
   !tripData || !selectedHotel
@@ -120,7 +120,6 @@ export const buildTripSnapshot = ({
         kids,
         kidAges,
         travellers,
-        timeOfDay: timeSlot?.id || "",
         destinationId: managedDestination.id,
         country: tripData.country || destination.country,
         image:

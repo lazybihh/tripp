@@ -33,7 +33,6 @@ export const DEFAULT_PLANNER_RULES = {
       "max": null
     }
   ],
-  "foodPerPersonPerDay": 600,
   "mealPrices": {
     "Breakfast": {
       "veg": 150,
@@ -88,44 +87,6 @@ export const DEFAULT_PLANNER_RULES = {
       "safety": 45
     }
   },
-  "timeSlots": [
-    {
-      "id": "morning",
-      "label": "Morning",
-      "startHour": 8,
-      "enabled": true,
-      "day1Mode": "activities",
-      "day1Start": "03:00 PM",
-      "arrivesAt": "02:00 PM"
-    },
-    {
-      "id": "afternoon",
-      "label": "Afternoon",
-      "startHour": 13,
-      "enabled": true,
-      "day1Mode": "checkInOnly",
-      "day1Start": "10:00 AM",
-      "arrivesAt": "05:00 PM"
-    },
-    {
-      "id": "evening",
-      "label": "Evening",
-      "startHour": 18,
-      "enabled": true,
-      "day1Mode": "checkInOnly",
-      "day1Start": "10:00 AM",
-      "arrivesAt": "09:00 PM"
-    },
-    {
-      "id": "night",
-      "label": "Night",
-      "startHour": 21,
-      "enabled": true,
-      "day1Mode": "activities",
-      "day1Start": "10:00 AM",
-      "arrivesAt": "07:00 AM"
-    }
-  ],
   "travelTypes": [
     {
       "name": "Solo",

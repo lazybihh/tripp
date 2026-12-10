@@ -41,14 +41,14 @@ const keysForPackage = (planner, recommended) => {
   return places.filter((place) => categories.includes(place.interest)).flatMap((place) =>
     (place.activities || []).length ? place.activities.map((activity) => `${placeKey(place)}:${activity.id}`) : [placeKey(place)]);
 };
-const packageActivitiesThatFit = (planner, activityKeys, days, timeOfDay, rules) => {
+const packageActivitiesThatFit = (planner, activityKeys, days, rules) => {
   const places = Array.isArray(planner?.places) ? planner.places : [];
   const resolved = expandPackageKeys(planner, activityKeys);
   const selected = places.filter((place) => resolved.includes(placeKey(place)) ||
     (place.activities || []).some((activity) => resolved.includes(`${placeKey(place)}:${activity.id}`)));
   const categories = [...new Set(selected.map((place) => place.interest).filter(Boolean))];
   const schedule = generateTripSchedule(
-    { planner }, Number(days) || 1, categories, rules, timeOfDay, resolved
+    { planner }, Number(days) || 1, categories, rules, resolved
   ).days;
   const scheduledNames = new Set((schedule || []).flatMap((day) =>
     (day.schedule || []).map((activity) => String(activity.title || "").trim().toLowerCase())
@@ -57,7 +57,7 @@ const packageActivitiesThatFit = (planner, activityKeys, days, timeOfDay, rules)
     .flatMap((place) => resolved.filter((key) => key === placeKey(place) || key.startsWith(`${placeKey(place)}:`)));
 };
 
-// Warnings for a SAVED recommended package that points at a hotel, transport option, time slot or
+// Warnings for a SAVED recommended package that points at a hotel, transport option or
 // activity that no longer exists (for example after a hotel was removed on the Stays page).
 export function getPackageWarnings(planner, rules = DEFAULT_PLANNER_RULES) {
   const recommended = planner?.recommendedPackage;
@@ -76,9 +76,6 @@ export function getPackageWarnings(planner, rules = DEFAULT_PLANNER_RULES) {
   }
   if (recommended.returnTransportOption && !returnOptions.some((option) => transportOptionKey(option) === recommended.returnTransportOption)) {
     warnings.push("The recommended package uses a return transport option that no longer exists.");
-  }
-  if (recommended.timeOfDay && !(rules?.timeSlots || []).some((slot) => slot.enabled && slot.id === recommended.timeOfDay)) {
-    warnings.push("The recommended package uses a time of day that is no longer available.");
   }
   if (Array.isArray(recommended.activities)) {
     const missing = recommended.activities.length - resolvePlaceActivityKeys({ planner }, recommended.activities).length;
@@ -107,7 +104,6 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
   const transport = Array.isArray(planner.transport) ? planner.transport : [];
   const interests = Array.isArray(planner.interests) ? planner.interests : [];
   const recommendedPackage = planner.recommendedPackage || {};
-  const enabledTimeSlots = useMemo(() => (rules.timeSlots || []).filter((slot) => slot.enabled), [rules.timeSlots]);
   const [packageActivitySearch, setPackageActivitySearch] = useState("");
   const [packageActivityFilter, setPackageActivityFilter] = useState("All");
   const packagePlaces = Array.isArray(planner.places) ? planner.places : [];
@@ -116,9 +112,8 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     planner,
     keysForPackage(planner, recommendedPackage),
     packageDays,
-    recommendedPackage.timeOfDay || enabledTimeSlots[0]?.id,
     rules || DEFAULT_PLANNER_RULES
-  ), [planner, recommendedPackage.activities, recommendedPackage.interests, packageDays, recommendedPackage.timeOfDay, enabledTimeSlots, rules]);
+  ), [planner, recommendedPackage.activities, recommendedPackage.interests, packageDays, rules]);
   const selectedPackageActivities = packagePlaces.filter((place) => selectedPackageActivityKeys.includes(placeKey(place)) ||
     (place.activities || []).some((activity) => selectedPackageActivityKeys.includes(`${placeKey(place)}:${activity.id}`)));
   const selectedPackageInterests = [...new Set(selectedPackageActivities.map((place) => place.interest).filter(Boolean))];
@@ -136,11 +131,10 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     const proposed = [...selectedPackageActivityKeys, key];
     const fit = packageActivitiesThatFit(
       planner, proposed, packageDays,
-      recommendedPackage.timeOfDay || enabledTimeSlots[0]?.id,
       rules || DEFAULT_PLANNER_RULES
     );
     return proposed.every((activityKey) => fit.includes(activityKey));
-  })), [packageActivityKeys.join("|"), selectedPackageActivityKeys, planner, packageDays, recommendedPackage.timeOfDay, enabledTimeSlots, rules]);
+  })), [packageActivityKeys.join("|"), selectedPackageActivityKeys, planner, packageDays, rules]);
   const transportChoices = transport.flatMap(transportOptions);
   const outboundChoices = transportChoices.filter((option) => !option.direction || ["both", "checkin"].includes(option.direction));
   const returnChoices = transportChoices.filter((option) => !option.direction || ["both", "checkout"].includes(option.direction));
@@ -153,7 +147,6 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
         interests: [],
         ...recommendedPackage,
         ...patch,
-        timeOfDay: enabledTimeSlots[0]?.id || "",
       };
     const keys = Array.isArray(patch.activities)
       ? patch.activities
@@ -162,7 +155,6 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
         : keysForPackage(planner, next);
     const activities = packageActivitiesThatFit(
       planner, keys, next.days,
-      next.timeOfDay || enabledTimeSlots[0]?.id,
       rules || DEFAULT_PLANNER_RULES
     );
     const categories = [...new Set(packagePlaces
@@ -186,7 +178,6 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
       ...recommendedPackage,
       activities: selectedPackageActivityKeys,
       interests: selectedPackageInterests,
-      timeOfDay: enabledTimeSlots[0]?.id || "",
     },
   };
   const packageEstimate = getPackageEstimate({ published: true, planner: packageForEstimate }, rules || DEFAULT_PLANNER_RULES);
@@ -216,8 +207,13 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
       (optionalNumber(second.pricePerPersonPerDay ?? second.pricePerNight) ?? Infinity)
     );
     const middleHotel = sortedHotels[Math.floor(sortedHotels.length / 2)];
-    const cityOutbound = packagePickupCityId
-      ? outboundChoices.filter((option) => option.pickupId === packagePickupCityId)
+    // Keep the saved pickup city. If it has no transport, pick a city that does, so the
+    // suggested legs never come from an unrelated city.
+    const pickupWithRoutes = packagePickupCityId && outboundChoices.some((option) => option.pickupId === packagePickupCityId)
+      ? packagePickupCityId
+      : pickupCities.find((city) => outboundChoices.some((option) => option.pickupId === city.id))?.id || "";
+    const cityOutbound = pickupWithRoutes
+      ? outboundChoices.filter((option) => option.pickupId === pickupWithRoutes)
       : outboundChoices;
     const intercityOutbound = cityOutbound.filter((option) => Boolean(option.pickupId));
     const outboundPool = intercityOutbound.length ? intercityOutbound : cityOutbound;
@@ -242,10 +238,10 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     updatePackage({
       days: Math.min(maxDays, Math.max(minDays, Number(recommendedPackage.days) || minDays)),
       hotelId: middleHotel?.id || "",
+      pickupCityId: pickupWithRoutes,
       transportOption: cheapestTransport ? transportOptionKey(cheapestTransport) : "",
       returnTransportOption: cheapestReturn ? transportOptionKey(cheapestReturn) : "",
       activities: suggestedActivities,
-      timeOfDay: enabledTimeSlots[0]?.id || "",
     });
   };
 
@@ -1161,6 +1157,10 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                   const fromLabel = item.pickupId ? `from ${cityMap.get(item.pickupId) || item.pickupId}` : "Any city";
                   const goingArrivalError = item.departTime && item.arriveTime && (optionalNumber(item.arriveDayOffset) ?? 0) === 0 && item.arriveTime < item.departTime;
                   const returnArrivalError = item.returnDepartTime && item.returnArriveTime && (optionalNumber(item.returnArriveDayOffset) ?? 0) === 0 && item.returnArriveTime < item.returnDepartTime;
+                  const needsGoing = !item.direction || item.direction !== "checkout";
+                  const needsReturn = !item.direction || item.direction !== "checkin";
+                  const missingTimes = (needsGoing && (!item.departTime || !item.arriveTime)) ||
+                    (needsReturn && (!item.returnDepartTime || !item.returnArriveTime));
 
                   return (
                     <div className={`tp-item-card${isExpanded ? " is-expanded" : ""}`} key={item.id}>
@@ -1183,6 +1183,7 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                             {item.pickupType === "point" && <em className="tp-badge is-info">Point</em>}
                             {item.active === false && <em className="tp-badge is-muted">Draft</em>}
                             {item.needsPriceReview && <em className="tp-badge is-warn">Needs price review</em>}
+                            {missingTimes && <em className="tp-badge is-warn">Add ticket times</em>}
                             {issues.missingPrice && <em className="tp-badge is-bad">Not priced</em>}
                             {issues.deletedCity && <em className="tp-badge is-bad">Deleted city</em>}
                           </span>
@@ -1333,13 +1334,14 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
 
                             <details className="planner-transport-panel">
                               <summary>Schedule times (going &amp; return)</summary>
-                              <p className="tp-helper">Departure and arrival times for each leg. Leave them blank when the route has no fixed time.</p>
+                              <p className="tp-helper">Departure and arrival times are required for every leg. A return-only route needs only the return times; a going-only route needs only the going times.</p>
+                              {missingTimes && <p className="tp-ticket-warning" role="status">Add ticket times for this route.</p>}
                               <div className="tp-two-col">
-                                <label>Outbound departure<input type="time" value={item.departTime || ""} onChange={(e) => updateRow(item.id, { departTime: e.target.value })} /></label>
-                                <label>Outbound arrival<input type="time" aria-invalid={Boolean(goingArrivalError)} value={item.arriveTime || ""} onChange={(e) => updateRow(item.id, { arriveTime: e.target.value })} />{goingArrivalError && <small role="alert">Arrival before departure.</small>}</label>
+                                <label>Outbound departure<input type="time" required={needsGoing} value={item.departTime || ""} onChange={(e) => updateRow(item.id, { departTime: e.target.value })} /></label>
+                                <label>Outbound arrival<input type="time" required={needsGoing} aria-invalid={Boolean(goingArrivalError)} value={item.arriveTime || ""} onChange={(e) => updateRow(item.id, { arriveTime: e.target.value })} />{goingArrivalError && <small role="alert">Arrival before departure.</small>}</label>
                                 <label>Going +N days<input type="number" min="0" max="7" step="1" value={numberInput(item.arriveDayOffset ?? 0)} onChange={(e) => updateRow(item.id, { arriveDayOffset: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
-                                <label>Return departure<input type="time" value={item.returnDepartTime || ""} onChange={(e) => updateRow(item.id, { returnDepartTime: e.target.value })} /></label>
-                                <label>Return arrival<input type="time" aria-invalid={Boolean(returnArrivalError)} value={item.returnArriveTime || ""} onChange={(e) => updateRow(item.id, { returnArriveTime: e.target.value })} />{returnArrivalError && <small role="alert">Arrival before departure.</small>}</label>
+                                <label>Return departure<input type="time" required={needsReturn} value={item.returnDepartTime || ""} onChange={(e) => updateRow(item.id, { returnDepartTime: e.target.value })} /></label>
+                                <label>Return arrival<input type="time" required={needsReturn} aria-invalid={Boolean(returnArrivalError)} value={item.returnArriveTime || ""} onChange={(e) => updateRow(item.id, { returnArriveTime: e.target.value })} />{returnArrivalError && <small role="alert">Arrival before departure.</small>}</label>
                                 <label>Return +N days<input type="number" min="0" max="7" step="1" value={numberInput(item.returnArriveDayOffset ?? 0)} onChange={(e) => updateRow(item.id, { returnArriveDayOffset: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
                               </div>
                             </details>

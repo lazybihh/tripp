@@ -123,7 +123,6 @@ export function buildCases() {
   add("rules:validate-default", "validatePlannerRules", RULES);
   add("rules:validate-empty", "validatePlannerRules", {});
   add("rules:validate-null", "validatePlannerRules", null);
-  add("rules:validate-empty-slots", "validatePlannerRules", { ...RULES, timeSlots: [] });
   add("rules:validate-bad-tiers", "validatePlannerRules", { ...RULES, budgetTiers: [{ label: "bad", min: 10, max: 5 }] });
   add("rules:validate-last-tier-max", "validatePlannerRules", { ...RULES, budgetTiers: RULES.budgetTiers.map((tier) => ({ ...tier, max: tier.max ?? 999999 })) });
   add("rules:validate-max-travellers-0", "validatePlannerRules", { ...RULES, maxTravellers: 0 });

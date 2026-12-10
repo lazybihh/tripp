@@ -110,9 +110,6 @@ function useCreateTrip() {
   const travelType = tripData?.travelType || "Solo";
   const stay = tripData?.stay || "Any";
   const transport = tripData?.transport || "Any";
-  const enabledTimeSlots = (rules.timeSlots || []).filter((slot) => slot.enabled);
-  const timeSlot = enabledTimeSlots.find((slot) => slot.id === tripData?.timeOfDay) ||
-    enabledTimeSlots[0];
   const partyText = describePartyText(adults, kids, kidAges);
 
   const stayHotels = useMemo(() => pickStayHotels(destination, stay), [destination, stay]);
@@ -228,13 +225,13 @@ function useCreateTrip() {
 
   // The real tickets (or own transport) decide when Day 1 starts and when the last day ends.
   const { days: itinerary, unscheduled, notes } = useMemo(
-    () => generateTripSchedule(destination, totalDays, interests, rules, timeSlot?.id, tripData?.activities,
+    () => generateTripSchedule(destination, totalDays, interests, rules, tripData?.activities,
       tripScheduleContext({ outbound: outboundLeg, returnLeg, ownTransport, tripData })),
-    [destination, interests, rules, timeSlot?.id, totalDays, tripData, outboundLeg, returnLeg, ownTransport]
+    [destination, interests, rules, totalDays, tripData, outboundLeg, returnLeg, ownTransport]
   );
 
   const tripSnapshot = buildTripSnapshot({
-    tripData, adults, kids, kidAges, travellers, timeSlot, managedDestination, destination,
+    tripData, adults, kids, kidAges, travellers, managedDestination, destination,
     selectedHotel, selectedTicket, selectedTicketKey, selectedReturnTicketKey, outboundLeg, returnLeg, ticketCost, totalBudget, itinerary, unscheduled,
   });
   const tripSnapshotJson = JSON.stringify(tripSnapshot);
@@ -277,7 +274,7 @@ function useCreateTrip() {
 
   return {
     tripData, draftError, destination, selectedHotel, selectedTicket, selectedReturnTicket, outboundLeg, returnLeg,
-    totalDays, adults, kids, kidAges, partyText, budgetText, travelType, stay, transport, timeSlot,
+    totalDays, adults, kids, kidAges, partyText, budgetText, travelType, stay, transport,
     interests, costBreakdown, totalBudget, withinBudget, overBudgetMessage, budgetBreakdown,
     ticketCost, itinerary, notes, currentDay, activeDay, setActiveDay, viewStay, viewPlace, continueToBooking,
     budgetCap, viewer, closeViewer,

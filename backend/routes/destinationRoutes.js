@@ -121,6 +121,7 @@ function checkPlanner(planner) {
   }
   if (planner.recommendedPackage !== undefined && planner.recommendedPackage !== null) {
     const recommended = planner.recommendedPackage;
+    // "timeOfDay" is still allowed on old saved packages; it is ignored.
     const fields = ["days", "date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
     if (!recommended || typeof recommended !== "object" || Array.isArray(recommended) ||
       Object.keys(recommended).some((key) => !fields.includes(key))) {
@@ -250,6 +251,15 @@ function checkPlanner(planner) {
     for (const field of ["departTime", "arriveTime", "returnDepartTime", "returnArriveTime"]) {
       if (!validTime(item[field])) throw new HttpError(400, `Planner transport ${field} must be a valid 24-hour time.`);
     }
+    // Ticket times are required. Old routes that have no times at all still load (the admin
+    // shows an "Add ticket times" warning); a leg with only one of its two times is rejected.
+    for (const [depart, arrive, label] of [["departTime", "arriveTime", "going"], ["returnDepartTime", "returnArriveTime", "return"]]) {
+      const hasDepart = Boolean(item[depart]);
+      const hasArrive = Boolean(item[arrive]);
+      if (hasDepart !== hasArrive) {
+        throw new HttpError(400, `Set both the ${label} departure and arrival times, or leave both blank.`);
+      }
+    }
     const earlierSameDay = (depart, arrive, offset) => depart && arrive && Number(offset || 0) === 0 && arrive < depart;
     if (earlierSameDay(item.departTime, item.arriveTime, item.arriveDayOffset)) throw new HttpError(400, "Going arrival cannot be before departure on the same day.");
     if (earlierSameDay(item.returnDepartTime, item.returnArriveTime, item.returnArriveDayOffset)) throw new HttpError(400, "Return arrival cannot be before departure on the same day.");
@@ -355,10 +365,12 @@ function checkPlanner(planner) {
         throw new HttpError(400, `Planner schedule ${label} must be a number from ${min} to ${max}.`);
       }
     };
-    range(schedule.activitiesPerDay, 1, 4, "activities per day");
+    if (schedule.activitiesPerDay !== undefined &&
+      (typeof schedule.activitiesPerDay !== "number" || !(schedule.activitiesPerDay >= 1 && schedule.activitiesPerDay <= 4))) {
+      throw new HttpError(400, "Planner schedule maximum places per day must be a number from 1 to 4.");
+    }
     range(schedule.gapMinutes, 0, 180, "gap");
     range(schedule.defaultDurationHours, 0.5, 12, "default hours");
-    range(schedule.departure?.leaveByHour, 0, 23, "leave-by hour");
     range(schedule.timing?.restMinutes, 0, 240, "rest minutes");
     range(schedule.timing?.extraTransferMinutes, 0, 240, "extra transfer minutes");
     range(schedule.timing?.checkOutMinutes, 0, 180, "check-out minutes");
@@ -367,15 +379,6 @@ function checkPlanner(planner) {
     }
     const timeError = scheduleTimeError(schedule);
     if (timeError) throw new HttpError(400, timeError);
-    if (schedule.enabled !== undefined && typeof schedule.enabled !== "boolean") {
-      throw new HttpError(400, "Planner schedule enabled must be true or false.");
-    }
-    if (schedule.mixInterests !== undefined && typeof schedule.mixInterests !== "boolean") {
-      throw new HttpError(400, "Planner schedule mix interests must be true or false.");
-    }
-    if (schedule.whenPlacesRunOut !== undefined && !["repeat", "freeTime"].includes(schedule.whenPlacesRunOut)) {
-      throw new HttpError(400, "Planner schedule run-out option is not supported.");
-    }
     if (schedule.noInterests !== undefined && !["allPlaces", "freeTime"].includes(schedule.noInterests)) {
       throw new HttpError(400, "Planner schedule no-interest option is not supported.");
     }

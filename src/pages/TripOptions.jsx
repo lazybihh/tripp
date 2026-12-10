@@ -1723,9 +1723,6 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
   const partyUnits = getPartyUnits(tripData || {}, rules)?.totalUnits || 0;
   const activityOverBudget = (place, activity) => Number.isFinite(currentTotal) ? Math.max(0,
     currentTotal + (Number(activity?.costPerPerson ?? place.entryCostPerPerson) || 0) * partyUnits - budgetCap) : 0;
-  // The slot the traveller picked on the form, exactly like the review page.
-  const timeOfDay = rules.timeSlots?.find((slot) => slot.enabled && slot.id === tripData?.timeOfDay)?.id ||
-    rules.timeSlots?.find((slot) => slot.enabled)?.id || "";
   const selectedPlaces = (keys) => places.filter((place) => {
     const key = String(place.id || place.name || "");
     return keys.includes(key) || (place.activities || []).some((item) => keys.includes(`${key}:${item.id}`));
@@ -1733,7 +1730,7 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
   const canSchedule = (keys) => {
     const selected = selectedPlaces(keys);
     const interests = [...new Set(selected.map((place) => place.interest).filter(Boolean))];
-    const result = generateTripSchedule(destination, Number(tripData?.days) || 1, interests, rules, timeOfDay, keys,
+    const result = generateTripSchedule(destination, Number(tripData?.days) || 1, interests, rules, keys,
       scheduleContext || tripScheduleContext({ tripData }));
     const unscheduled = new Set((result.unscheduled || []).map((place) => String(place.id || place.name || "")));
     return selected.every((place) => !unscheduled.has(String(place.id || place.name || "")));

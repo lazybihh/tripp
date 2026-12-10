@@ -1,0 +1,17 @@
+import dotenv from "dotenv";
+import mongoose from "mongoose";
+import { generateTripSchedule, scheduleSettings, DEFAULT_PLANNER_RULES } from "../src/services/plannerService.js";
+dotenv.config();
+await mongoose.connect(process.env.MONGODB_URI);
+const docs = await mongoose.connection.db.collection("destinations").find({}).toArray();
+const d = docs.find((x) => x.id === "kerala").data;
+const p = d.planner;
+const s = scheduleSettings(p);
+console.log("settings:", JSON.stringify({ enabled: s.enabled, perDay: s.activitiesPerDay, start: s.dayStart, end: s.dayEnd, noInterests: s.noInterests, meals: s.meals.enabled, timing: s.timing }));
+console.log("interests:", (p.interests || []).map((i) => i.name));
+const keys = ["place-kovalam-beach:activity-kovalam-lighthouse-walk", "place-varkala-cliff:activity-varkala-cliff-walk"];
+const res = generateTripSchedule({ id: "kerala", name: "Kerala", planner: { ...p, schedule: { ...s, enabled: true } } }, 3, [], DEFAULT_PLANNER_RULES, "morning", keys);
+console.log("notes:", JSON.stringify(res.notes));
+for (const day of res.days) console.log(`Day ${day.day} count=${day.activityCount}`, day.schedule.map((r) => `${r.time} ${r.title}`).join(" | "), "note:", day.note || "");
+await mongoose.disconnect();
+process.exit(0);

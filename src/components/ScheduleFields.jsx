@@ -1,5 +1,5 @@
-// ScheduleFields: admin editor for Places & Activities, auto-schedule rules and live preview.
-import { useEffect, useMemo, useRef, useState } from "react";
+// ScheduleFields: admin editor for Places & Activities and the auto-schedule rules.
+import { useMemo, useState } from "react";
 import {
   FiAlertTriangle,
   FiChevronDown,
@@ -16,8 +16,6 @@ import {
   arrivalDepartureExample,
   formatMinutes,
   generateSamplePlaces,
-  generateTripSchedule,
-  leaveByMinutes,
   normalizeBestTime,
   parseMinutes,
   scheduleSettings,
@@ -29,41 +27,6 @@ import { uploadService } from "../services/uploadService.js";
 const newId = (prefix = "place") => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const num = (value) => (value === "" ? "" : Number(value));
 const EMPTY_ITEMS = [];
-const activityKey = (place) => String(place?.id || place?.name || "");
-
-function activityKeysThatFit(planner, keys, days, rules, timeOfDay) {
-  const places = Array.isArray(planner?.places) ? planner.places : [];
-  const selected = places.filter((place) => keys.includes(activityKey(place)) ||
-    (place.activities || []).some((activity) => keys.includes(`${activityKey(place)}:${activity.id}`)));
-  const interests = [...new Set(selected.map((place) => place.interest).filter(Boolean))];
-  const result = generateTripSchedule({
-    planner: { ...planner, schedule: { ...scheduleSettings(planner), enabled: true } },
-  }, days, interests, rules, timeOfDay, keys);
-  const scheduled = new Set((result.days || []).flatMap((day) =>
-    (day.schedule || []).map((item) => String(item.title || "").trim().toLowerCase())
-  ));
-  return selected.filter((place) => scheduled.has(String(place.name || "").trim().toLowerCase()))
-    .flatMap((place) => keys.filter((key) => key === activityKey(place) || key.startsWith(`${activityKey(place)}:`)));
-}
-
-function seedPreviewActivities(planner, days, rules, timeOfDay, perDay) {
-  const places = Array.isArray(planner?.places) ? planner.places : [];
-  const interests = Array.isArray(planner?.interests) ? planner.interests : [];
-  const groups = interests.map((interest) => places.filter((place) => place.interest === interest.name)
-    .flatMap((place) => (place.activities || []).length
-      ? place.activities.map((activity) => `${activityKey(place)}:${activity.id}`) : [activityKey(place)]));
-  const chosen = [];
-  const rounds = Math.max(0, ...groups.map((group) => group.length));
-  for (let round = 0; round < rounds && chosen.length < days * perDay; round += 1) {
-    for (const group of groups) {
-      const key = group[round];
-      if (!key || chosen.length >= days * perDay) continue;
-      const proposed = [...chosen, key];
-      if (activityKeysThatFit(planner, proposed, days, rules, timeOfDay).length === proposed.length) chosen.push(key);
-    }
-  }
-  return chosen;
-}
 
 function placeAttentionReasons(place, settings) {
   const reasons = [];
@@ -100,7 +63,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
   const settings = scheduleSettings(planner);
   const places = Array.isArray(planner.places) ? planner.places : EMPTY_ITEMS;
   const interests = Array.isArray(planner.interests) ? planner.interests : EMPTY_ITEMS;
-  const slots = useMemo(() => (rules.timeSlots || []).filter((slot) => slot.enabled), [rules.timeSlots]);
 
   // Toolbar & accordion UI state (collapsed by default)
   const [search, setSearch] = useState("");
@@ -112,27 +74,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
   const [editingActivity, setEditingActivity] = useState(null); // { placeId, activityId }
   const [entryFeeModes, setEntryFeeModes] = useState({});
   const [settingsSearch, setSettingsSearch] = useState("");
-
-  // Preview state
-  const previewInitialized = useRef(places.length > 0);
-  const [previewDays, setPreviewDays] = useState(3);
-  const [previewSlot, setPreviewSlot] = useState(() => slots[0]?.id || "");
-  const [previewPickerOpen, setPreviewPickerOpen] = useState(false);
-  const [previewActivityKeys, setPreviewActivityKeys] = useState(() => seedPreviewActivities(
-    planner, Math.min(3, Math.max(1, Number(planner.maxDays) || 1)), rules,
-    slots[0]?.id || "", Number(settings.activitiesPerDay) || 3
-  ));
-  const [previewActivitySearch, setPreviewActivitySearch] = useState("");
-  const [previewActivityFilter, setPreviewActivityFilter] = useState("All");
-
-  useEffect(() => {
-    if (previewInitialized.current || !places.length) return;
-    setPreviewActivityKeys(seedPreviewActivities(
-      planner, Math.min(3, Math.max(1, Number(planner.maxDays) || 1)), rules,
-      slots[0]?.id || "", Number(settings.activitiesPerDay) || 3
-    ));
-    previewInitialized.current = true;
-  }, [places.length, planner, rules, settings.activitiesPerDay, slots]);
 
   const setSchedule = (patch) => onChange({ schedule: { ...(planner.schedule || {}), ...patch } });
   const setNested = (key, patch) => setSchedule({ [key]: { ...(planner.schedule?.[key] || {}), ...patch } });
@@ -268,38 +209,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
   };
   const setTab = (placeId, tab) => setActiveTabs((prev) => ({ ...prev, [placeId]: tab }));
 
-  const maxDays = Math.max(1, Number(planner.maxDays) || 1);
-  const actualPreviewDays = Math.min(previewDays, maxDays);
-  const previewPlaces = useMemo(() => places.filter((place) => previewActivityKeys.includes(activityKey(place)) ||
-    (place.activities || []).some((activity) => previewActivityKeys.includes(`${activityKey(place)}:${activity.id}`))),
-  [places, previewActivityKeys]);
-  const previewInterests = useMemo(() => [...new Set(previewPlaces.map((place) => place.interest).filter(Boolean))], [previewPlaces]);
-  const previewDestination = useMemo(
-    () => ({ planner: { ...planner, schedule: { ...settings, enabled: true } } }),
-    [planner, settings]
-  );
-  const preview = useMemo(
-    () => generateTripSchedule(previewDestination, actualPreviewDays, previewInterests, rules, previewSlot || slots[0]?.id, previewActivityKeys),
-    [actualPreviewDays, previewActivityKeys, previewDestination, previewInterests, previewSlot, rules, slots]
-  );
-  const addablePreviewActivityKeys = useMemo(() => {
-    if (!previewPickerOpen) return new Set();
-    const allPreviewKeys = places.flatMap((place) => (place.activities || []).length
-      ? place.activities.map((activity) => `${activityKey(place)}:${activity.id}`) : [activityKey(place)]);
-    return new Set(allPreviewKeys.filter((key) => {
-      if (previewActivityKeys.includes(key) || previewActivityKeys.includes(key.split(":")[0])) return false;
-      const proposed = [...previewActivityKeys, key];
-      return activityKeysThatFit(previewDestination.planner, proposed, actualPreviewDays, rules,
-        previewSlot || slots[0]?.id).length === proposed.length;
-    }));
-  }, [actualPreviewDays, places, previewActivityKeys, previewDestination.planner, previewPickerOpen, previewSlot, rules, slots]);
-
-  const visiblePreviewActivities = places.filter((place) => (place.activities || []).length
-    ? place.activities.some((activity) => (previewActivityFilter === "All" || activity.interest === previewActivityFilter) &&
-      `${place.name || ""} ${activity.name || ""} ${activity.description || ""}`.toLowerCase().includes(previewActivitySearch.trim().toLowerCase()))
-    : (previewActivityFilter === "All" || place.interest === previewActivityFilter) &&
-      `${place.name || ""} ${place.description || ""}`.toLowerCase().includes(previewActivitySearch.trim().toLowerCase()));
-
   const timeError = scheduleTimeError(planner.schedule || {});
   const timeMinutes = (value, fallback) => parseMinutes(value) ?? fallback;
   const timelineStart = 6 * 60;
@@ -339,14 +248,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
           </div>
         </div>
         <div className="places-header-actions">
-          <label className="places-auto-toggle">
-            <input
-              type="checkbox"
-              checked={settings.enabled === true}
-              onChange={(event) => setSchedule({ enabled: event.target.checked })}
-            />
-            <span>Auto schedule on</span>
-          </label>
           <button type="button" className="places-btn places-btn-primary" onClick={() => addPlace()}>
             <FiPlus aria-hidden="true" /> Add place
           </button>
@@ -853,7 +754,7 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
       {/* COLLAPSIBLE SCHEDULE RULES */}
       <div className="places-section-head">
         <h3>Schedule</h3>
-        <p>Automatic day-by-day rules. These timings drive the generated plan exactly as before.</p>
+        <p>Automatic day-by-day rules. These timings drive the generated plan.</p>
       </div>
       <details className="places-secondary-section schedule-settings-section" open>
         <summary>
@@ -876,9 +777,19 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
           {timeError && <p className="schedule-warnings" role="alert">{timeError}</p>}
           <div className="schedule-settings-card" id="schedule-rules"><strong>Daily window</strong><small>Morning, Afternoon and Any places are scheduled inside this window.</small>
           <div className="schedule-rules-grid">
-            <label className="schedule-field">Maximum activities per day
-              <input type="number" min="1" max="4" placeholder={String(DEFAULT_SCHEDULE.activitiesPerDay)} value={planner.schedule?.activitiesPerDay ?? ""} onChange={(event) => setSchedule({ activitiesPerDay: num(event.target.value) })} />
-              <small>Choose 1 to 4 places each day.</small>
+            <label className="schedule-field">Maximum places per day
+              <input
+                type="number"
+                min="1"
+                max="4"
+                placeholder={String(DEFAULT_SCHEDULE.activitiesPerDay)}
+                value={planner.schedule?.activitiesPerDay ?? ""}
+                onChange={(event) => {
+                  const raw = event.target.value;
+                  setSchedule({ activitiesPerDay: raw === "" ? "" : Math.min(4, Math.max(1, Number(raw))) });
+                }}
+              />
+              <small>The most places shown on one day. Places the traveller picked are spread across the days.</small>
             </label>
             <label className="schedule-field">Gap (minutes)
               <input type="number" min="0" max="180" placeholder={String(DEFAULT_SCHEDULE.gapMinutes)} value={planner.schedule?.gapMinutes ?? ""} onChange={(event) => setSchedule({ gapMinutes: num(event.target.value) })} />
@@ -888,10 +799,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
               <input type="number" min="0.5" max="12" step="0.5" placeholder={String(DEFAULT_SCHEDULE.defaultDurationHours)} value={planner.schedule?.defaultDurationHours ?? ""} onChange={(event) => setSchedule({ defaultDurationHours: num(event.target.value) })} />
               <small>Used when a place has no duration.</small>
             </label>
-            {searchable("Leave-by time") && <label className="schedule-field">Leave-by time
-              <ClockTimeInput value={leaveByMinutes(settings.departure)} onChange={(minutes) => setNested("departure", { leaveByMinutes: minutes, leaveByHour: Math.floor(minutes / 60) })} />
-              <small>Used only when the trip has no return ticket time or travels by own transport.</small>
-            </label>}
             {searchable("Day starts") && <label className="schedule-field">Day starts
               <ClockTimeInput value={parseMinutes(settings.dayStart)} onChange={(minutes) => setSchedule({ dayStart: formatMinutes(minutes) })} />
               <small>First activity time from Day 2.</small>
@@ -904,14 +811,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
               <ClockTimeInput value={parseMinutes(settings.arrival.checkInTime)} onChange={(minutes) => setNested("arrival", { checkInTime: formatMinutes(minutes) })} />
               <small>Shown on the Day 1 arrival row only.</small>
               {settings.arrival.checkInTime && <button type="button" className="places-btn places-btn-ghost" onClick={() => setNested("arrival", { checkInTime: "" })}>Clear check-in time</button>}
-            </label>
-            <label className="schedule-field">Mix interests in a day
-              <select value={settings.mixInterests ? "yes" : "no"} onChange={(event) => setSchedule({ mixInterests: event.target.value === "yes" })}><option value="yes">Yes, rotate interests</option><option value="no">No, one interest per day</option></select>
-              <small>Not used now: places are always taken in turn from each picked interest.</small>
-            </label>
-            <label className="schedule-field">When places run out
-              <select value="freeTime" onChange={() => setSchedule({ whenPlacesRunOut: "freeTime" })}><option value="freeTime">Show free time</option></select>
-              <small>Choose what appears after all places are used.</small>
             </label>
             <label className="schedule-field">If no interest is picked
               <select value={settings.noInterests} onChange={(event) => setSchedule({ noInterests: event.target.value })}><option value="allPlaces">Use all places</option><option value="freeTime">Free time only</option></select>
@@ -1024,120 +923,13 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
             <button type="button" className="places-btn places-btn-secondary" onClick={fillSamples}>
               Fill sample places (test data)
             </button>
-            <button type="button" className="places-btn places-btn-secondary" onClick={() => onChange({ schedule: { enabled: settings.enabled } })}>
+            <button type="button" className="places-btn places-btn-secondary" onClick={() => onChange({ schedule: { ...DEFAULT_SCHEDULE } })}>
               Reset schedule rules to defaults
             </button>
           </div>
         </div>
       </details>
 
-      {/* COLLAPSIBLE LIVE PREVIEW */}
-      <details className="places-secondary-section">
-        <summary>
-          <span>
-            <strong>Live schedule preview</strong>
-            <small>Preview {actualPreviewDays}-day itinerary using the same generator as the client trip plan</small>
-          </span>
-        </summary>
-        <div className="places-secondary-body">
-          <div className="schedule-preview-controls">
-            <details
-              className="schedule-preview-activity-picker"
-              onToggle={(event) => setPreviewPickerOpen(event.currentTarget.open)}
-            >
-              <summary>{previewPlaces.length ? `${previewPlaces.length} activities selected` : "Choose activities"}</summary>
-              <div className="schedule-preview-activity-panel">
-                <input
-                  type="search"
-                  aria-label="Search preview activities"
-                  placeholder="Search activities..."
-                  value={previewActivitySearch}
-                  onChange={(event) => setPreviewActivitySearch(event.target.value)}
-                />
-                <div className="schedule-preview-filters" role="group" aria-label="Filter preview activities by interest">
-                  {["All", ...interests.map((interest) => interest.name).filter((name) => name !== "All")].map((name) => (
-                    <button
-                      type="button"
-                      key={name}
-                      className={previewActivityFilter === name ? "active" : ""}
-                      onClick={() => setPreviewActivityFilter(name)}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-                <div className="schedule-preview-activity-list">
-                  {visiblePreviewActivities.length ? visiblePreviewActivities.map((place) => {
-                    const key = activityKey(place);
-                    const matchingActs = (place.activities || []).filter((activity) =>
-                      (previewActivityFilter === "All" || activity.interest === previewActivityFilter) &&
-                      `${place.name || ""} ${activity.name || ""} ${activity.description || ""}`.toLowerCase().includes(previewActivitySearch.trim().toLowerCase())
-                    );
-                    return (
-                      <div key={key}>
-                        <strong className="schedule-preview-place-title">{place.name || "Unnamed place"}</strong>
-                        {matchingActs.length ? matchingActs.map((activity) => {
-                          const childKey = `${key}:${activity.id}`;
-                          const selected = previewActivityKeys.includes(childKey);
-                          const canAdd = selected || addablePreviewActivityKeys.has(childKey);
-                          return (
-                            <label key={childKey} title={!canAdd ? "This activity does not fit the current schedule." : undefined}>
-                              <input
-                                type="checkbox"
-                                checked={selected}
-                                disabled={!canAdd}
-                                onChange={() => setPreviewActivityKeys((current) => selected ? current.filter((item) => item !== childKey) : [...current, childKey])}
-                              />
-                              <span><strong>{activity.name || "Unnamed activity"}</strong><small>{place.interest} · ₹{Number(activity.costPerPerson) || 0}/person</small></span>
-                            </label>
-                          );
-                        }) : !(place.activities || []).length ? (
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={previewActivityKeys.includes(key)}
-                              disabled={!previewActivityKeys.includes(key) && !addablePreviewActivityKeys.has(key)}
-                              onChange={() => setPreviewActivityKeys((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])}
-                            />
-                            <span><strong>Visit {place.name}</strong><small>{place.interest}</small></span>
-                          </label>
-                        ) : null}
-                      </div>
-                    );
-                  }) : <p>No activities match this search.</p>}
-                </div>
-              </div>
-            </details>
-            <label className="schedule-preview-select">Days
-              <select value={Math.min(previewDays, maxDays)} onChange={(event) => setPreviewDays(Number(event.target.value))}>
-                {Array.from({ length: maxDays }, (_, index) => index + 1).map((days) => <option key={days} value={days}>{days} days</option>)}
-              </select>
-            </label>
-            <label className="schedule-preview-select">Arrival
-              <select value={previewSlot || slots[0]?.id || ""} onChange={(event) => setPreviewSlot(event.target.value)}>
-                {slots.map((slot) => <option key={slot.id} value={slot.id}>{slot.label}</option>)}
-              </select>
-            </label>
-          </div>
-          {preview.unscheduled.length > 0 && (
-            <p role="status">Not scheduled: {preview.unscheduled.map((place) => place.name).join(", ")}</p>
-          )}
-          {preview.days.map((day) => (
-            <div className="schedule-preview-day" key={day.day}>
-              <strong>{day.title}</strong>
-              {day.note && <p>{day.note}</p>}
-              <div className="schedule-preview-list">
-                {day.schedule.map((item, index) => (
-                  <div className="schedule-preview-row" key={`${item.time}-${index}`}>
-                    <time>{item.time}</time>
-                    <div><strong>{item.title}</strong>{item.text && <p>{item.text}</p>}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </details>
     </div>
   );
 }

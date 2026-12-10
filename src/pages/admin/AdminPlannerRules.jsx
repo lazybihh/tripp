@@ -5,12 +5,10 @@ import { mergePlannerRules } from "../../services/plannerService.js";
 import { DEFAULT_SETTINGS, settingsService } from "../../services/adminService";
 import { useDestinations } from "../../services/destinationService";
 import { validatePlannerRules } from "../../services/plannerService.js";
-import { arrivalDepartureExample, formatMinutes, slotDay1, slotStartMinutes } from "../../services/plannerService.js";
-import ClockTimeInput from "../../components/ClockTimeInput";
+import { arrivalDepartureExample } from "../../services/plannerService.js";
 import "./AdminPlannerRules.css";
 
 const copyDefaults = () => mergePlannerRules();
-const newId = () => `slot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 export default function AdminPlannerRules() {
   const { destinations } = useDestinations();
@@ -68,13 +66,6 @@ export default function AdminPlannerRules() {
   const updateRow = (field, index, patch) =>
     updateRule(field, rules[field].map((row, rowIndex) =>
       rowIndex === index ? { ...row, ...patch } : row));
-  const moveRow = (field, index, direction) => {
-    const target = index + direction;
-    if (target < 0 || target >= rules[field].length) return;
-    const rows = [...rules[field]];
-    [rows[index], rows[target]] = [rows[target], rows[index]];
-    updateRule(field, rows);
-  };
   const resetAllRules = () => {
     setRules(copyDefaults());
     setSaved(false);
@@ -85,7 +76,6 @@ export default function AdminPlannerRules() {
     const defaults = copyDefaults();
     setRules((current) => ({
       ...current,
-      timeSlots: defaults.timeSlots,
       travelTypes: defaults.travelTypes,
       maxKids: defaults.maxKids,
       kidAgeBands: defaults.kidAgeBands,
@@ -231,11 +221,10 @@ export default function AdminPlannerRules() {
           <section className="planner-rules-card">
             <h3>Cost and travel limits</h3>
             <div className="planner-rules-grid">
-              <label>Food per person per day (₹)<input type="number" min="0" step="1" value={rules.foodPerPersonPerDay} onChange={(event) => updateRule("foodPerPersonPerDay", Number(event.target.value))} required /></label>
               <label>Minimum days ahead<input type="number" min="0" max="730" step="1" value={rules.minDaysAhead} onChange={(event) => updateRule("minDaysAhead", Number(event.target.value))} required /></label>
               <label>Maximum days in advance<input type="number" min="1" max="730" step="1" value={rules.maxAdvanceDays} onChange={(event) => updateRule("maxAdvanceDays", Number(event.target.value))} required /></label>
               <label>Maximum travellers<input type="number" min="1" step="1" value={rules.maxTravellers} onChange={(event) => updateRule("maxTravellers", Number(event.target.value))} required /></label>
-              <label>Pickup edit cutoff (days before trip)<input type="number" min="0" max="365" step="1" value={rules.pickupEditDaysBefore ?? 2} onChange={(event) => updateRule("pickupEditDaysBefore", Number(event.target.value))} required /></label>
+                            <label>Pickup edit cutoff (days before trip)<input type="number" min="0" max="365" step="1" value={rules.pickupEditDaysBefore ?? 2} onChange={(event) => updateRule("pickupEditDaysBefore", Number(event.target.value))} required /></label>
             </div>
           </section>
 
@@ -270,34 +259,6 @@ export default function AdminPlannerRules() {
             <h2 className="planner-group-title">Time configuration</h2>
             <p>When the day starts, and the time allowed around real travel tickets.</p>
           </div>
-
-          <section className="planner-rules-card">
-            <div className="planner-rules-card-heading">
-              <h3>Preferred time of day</h3>
-              <button type="button" onClick={() => updateRule("timeSlots", [
-                ...rules.timeSlots,
-                { id: newId(), label: "New time slot", startHour: 22, enabled: true, day1Mode: "activities", day1Start: "10:00 PM", arrivesAt: "10:00 PM" },
-              ])}>+ Add time slot</button>
-            </div>
-            <p>Enabled slots are available to travellers. Arrival time and the Day 1 settings control the first day of the auto schedule.</p>
-            {rules.timeSlots.map((slot, index) => (
-              <div className="planner-tier-row planner-slot-row" key={slot.id}>
-                <label>Label<input value={slot.label} onChange={(event) => updateRow("timeSlots", index, { label: event.target.value })} required /></label>
-                <label>Start time<ClockTimeInput value={slotStartMinutes(slot)} onChange={(minutes) => updateRow("timeSlots", index, { startMinutes: minutes, startHour: Math.floor(minutes / 60) })} /></label>
-                <label>Arrives at<ClockTimeInput value={slotDay1(slot).arrivesAt} onChange={(minutes) => updateRow("timeSlots", index, { arrivesAt: formatMinutes(minutes) })} /></label>
-                <label>Day 1<select value={slotDay1(slot).mode} onChange={(event) => updateRow("timeSlots", index, { day1Mode: event.target.value })}><option value="activities">Activities</option><option value="checkInOnly">Check-in only</option></select></label>
-                {slotDay1(slot).mode === "activities" && (
-                  <label>Day 1 activities from<ClockTimeInput value={slotDay1(slot).start} onChange={(minutes) => updateRow("timeSlots", index, { day1Start: formatMinutes(minutes) })} /></label>
-                )}
-                <label className="destination-checkbox-option"><input type="checkbox" checked={slot.enabled} onChange={(event) => updateRow("timeSlots", index, { enabled: event.target.checked })} /><span>Enabled</span></label>
-                <div className="planner-tier-actions">
-                  <button type="button" aria-label="Move time slot up" disabled={index === 0} onClick={() => moveRow("timeSlots", index, -1)}>↑</button>
-                  <button type="button" aria-label="Move time slot down" disabled={index === rules.timeSlots.length - 1} onClick={() => moveRow("timeSlots", index, 1)}>↓</button>
-                  <button type="button" className="planner-tier-delete" disabled={rules.timeSlots.length <= 1} onClick={() => updateRule("timeSlots", rules.timeSlots.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
-                </div>
-              </div>
-            ))}
-          </section>
 
           <section className="planner-rules-card">
             <h3>Arrival and departure buffers</h3>
@@ -346,7 +307,7 @@ export default function AdminPlannerRules() {
               <h3>Adults, kids and travel types</h3>
               {resetConfirm === "options" ? (
                 <div className="planner-confirm" role="group" aria-label="Confirm reset">
-                  <span>Reset time slots, traveller rules, kid age bands, and messages to their defaults?</span>
+                  <span>Reset meal prices, traveller rules, kid age bands, and messages to their defaults?</span>
                   <button type="button" className="planner-confirm-yes" onClick={resetNewRules}>Reset</button>
                   <button type="button" className="planner-confirm-cancel" onClick={() => setResetConfirm("")}>Cancel</button>
                 </div>

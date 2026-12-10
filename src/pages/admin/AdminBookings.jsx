@@ -354,7 +354,7 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
           <Field label="Adults" value={adults} />
           <Field label="Kids" value={kids} />
           {kids > 0 && <Field label="Kids' ages" value={kidAges.join(", ")} />}
-          <Field label="Arrival" value={booking.timeOfDay} />
+          {booking.timeOfDay && <Field label="Arrival" value={booking.timeOfDay} />}
           <Field label="Travel type" value={booking.travelType} />
           <Field label="Budget range" value={booking.budget} />
           <Field label="Interests" value={(booking.interests || []).join(", ")} />

@@ -170,15 +170,6 @@ export function parseMinutes(value) {
   return hour * 60 + minute;
 }
 
-// The optional time fields of a slot. Older saved slots have none of them.
-function slotTimesAreValid(slot) {
-  const time = (value) => value === undefined || (typeof value === "string" && parseMinutes(value) !== null);
-  return (slot.startMinutes === undefined ||
-      (Number.isInteger(slot.startMinutes) && slot.startMinutes >= 0 && slot.startMinutes < 1440)) &&
-    (slot.day1Mode === undefined || ["activities", "checkInOnly"].includes(slot.day1Mode)) &&
-    time(slot.day1Start) && time(slot.arrivesAt);
-}
-
 // Defaults of the destination schedule times; keep equal to DEFAULT_SCHEDULE in the frontend.
 const DEFAULT_DAY = { dayStart: "10:00 AM", dayEnd: "06:00 PM" };
 export const DEFAULT_TIMING = {
@@ -204,8 +195,6 @@ export function scheduleTimeError(schedule = {}) {
   const dayStart = time(schedule.dayStart ?? DEFAULT_DAY.dayStart);
   const dayEnd = time(schedule.dayEnd ?? DEFAULT_DAY.dayEnd);
   if (dayStart === null || dayEnd === null || dayStart >= dayEnd) return "The day must start before it ends.";
-  const leave = schedule.departure?.leaveByMinutes;
-  if (leave !== undefined && !(Number.isInteger(leave) && leave >= 0 && leave < 1440)) return "Choose a valid leave-by time.";
   const checkIn = schedule.arrival?.checkInTime;
   if (checkIn && time(checkIn) === null) return "Choose a valid hotel check-in time.";
   const timing = { ...DEFAULT_TIMING, ...(schedule.timing || {}) };
@@ -258,7 +247,7 @@ export function validatePlannerRules(input) {
     throw new HttpError(400, "Trip planner rules must be an object.");
   }
   const rules = withDefaults(input);
-  const nonNegative = ["foodPerPersonPerDay", "minDaysAhead", "maxAdvanceDays", "maxTravellers"];
+  const nonNegative = ["minDaysAhead", "maxAdvanceDays", "maxTravellers"];
   for (const field of nonNegative) {
     if (!finite(rules[field]) || Number(rules[field]) < 0) {
       throw new HttpError(400, `${field} must be a number greater than or equal to zero.`);
@@ -279,31 +268,6 @@ export function validatePlannerRules(input) {
   if (!Number.isInteger(rules.maxKids) || rules.maxKids < 0 || rules.maxKids > 100) {
     throw new HttpError(400, "Maximum kids must be a whole number from 0 to 100.");
   }
-  if (!Array.isArray(rules.timeSlots) || !rules.timeSlots.length || rules.timeSlots.length > 24) {
-    throw new HttpError(400, "Add at least one time-of-day slot.");
-  }
-  const timeSlotIds = new Set();
-  const timeSlotLabels = new Set();
-  let enabledTimeSlots = 0;
-  for (const slot of rules.timeSlots) {
-    const label = typeof slot?.label === "string" ? slot.label.trim() : "";
-    if (!label || typeof slot.id !== "string" || !slot.id.trim() ||
-      !Number.isInteger(slot.startHour) || slot.startHour < 0 || slot.startHour > 23 ||
-      typeof slot.enabled !== "boolean") {
-      throw new HttpError(400, "Each time slot needs an ID, label, start hour from 0 to 23, and enabled state.");
-    }
-    if (!slotTimesAreValid(slot)) {
-      throw new HttpError(400, `Choose a valid Day 1 setting, Day 1 start and arrival time for "${label}".`);
-    }
-    if (timeSlotIds.has(slot.id) || timeSlotLabels.has(label.toLowerCase())) {
-      throw new HttpError(400, "Time slot IDs and labels must be unique.");
-    }
-    timeSlotIds.add(slot.id);
-    timeSlotLabels.add(label.toLowerCase());
-    if (slot.enabled) enabledTimeSlots += 1;
-  }
-  if (!enabledTimeSlots) throw new HttpError(400, "At least one time-of-day slot must stay enabled.");
-
   // Minutes around a real ticket, per transport mode (0 to 240 each).
   for (const [mode, row] of Object.entries(mergeTransportBuffers(rules.transportBuffers))) {
     for (const key of ["toHotel", "toStation", "safety"]) {

@@ -17,18 +17,17 @@ export function transportBuffersFor(mode, rules) {
 }
 
 export function withDefaults(rules = {}) {
+  // Fields from old saved settings (time slots, food per day) are ignored on read
+  // and dropped the next time the rules are saved.
+  const { timeSlots, foodPerPersonPerDay, ...saved } = rules || {};
+  void timeSlots;
+  void foodPerPersonPerDay;
   return {
     ...DEFAULT_PLANNER_RULES,
-    ...rules,
+    ...saved,
     budgetTiers: Array.isArray(rules?.budgetTiers)
       ? rules.budgetTiers.map((tier) => ({ ...tier }))
       : DEFAULT_PLANNER_RULES.budgetTiers.map((tier) => ({ ...tier })),
-    timeSlots: Array.isArray(rules?.timeSlots)
-      ? rules.timeSlots.map((slot) => ({
-          ...(DEFAULT_PLANNER_RULES.timeSlots.find((item) => item.id === slot.id) || {}),
-          ...slot,
-        }))
-      : DEFAULT_PLANNER_RULES.timeSlots.map((slot) => ({ ...slot })),
     travelTypes: Array.isArray(rules?.travelTypes)
       ? rules.travelTypes.map((type) => {
           const defaults = DEFAULT_PLANNER_RULES.travelTypes.find((item) => item.name === type.name) || {};

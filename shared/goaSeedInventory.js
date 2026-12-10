@@ -102,6 +102,8 @@ const goaStaySamples = {
       { id: "goa-comfort-family", label: "Family room", capacity: 4, pricePerRoomPerNight: 8500, available: true },
     ],
     mealPlan: "Breakfast",
+    vegPricePerPersonPerDay: 150,
+    nonVegPricePerPersonPerDay: 250,
     inclusions: ["Breakfast for registered guests", "Air conditioning", "Wi-Fi", "Swimming pool access"],
     foodMenu: [
       { id: "goa-comfort-breakfast-veg", name: "Goan vegetarian breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
@@ -116,6 +118,8 @@ const goaStaySamples = {
       { id: "goa-palm-family", label: "Family suite", capacity: 4, pricePerRoomPerNight: 11800, available: true },
     ],
     mealPlan: "Breakfast",
+    vegPricePerPersonPerDay: 150,
+    nonVegPricePerPersonPerDay: 250,
     inclusions: ["Breakfast", "Pool access", "Wi-Fi", "Garden seating"],
     foodMenu: [
       { id: "goa-palm-breakfast", name: "Resort breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
@@ -129,6 +133,8 @@ const goaStaySamples = {
       { id: "goa-coconut-family", label: "Family cottage", capacity: 4, pricePerRoomPerNight: 15000, available: true },
     ],
     mealPlan: "Half board",
+    vegPricePerPersonPerDay: 450,
+    nonVegPricePerPersonPerDay: 650,
     inclusions: ["Breakfast and dinner", "Wi-Fi", "Pool access", "Beach shuttle"],
     foodMenu: [
       { id: "goa-coconut-breakfast", name: "Cottage breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
@@ -142,6 +148,8 @@ const goaStaySamples = {
       { id: "goa-bay-suite", label: "Family bay suite", capacity: 4, pricePerRoomPerNight: 25000, available: true },
     ],
     mealPlan: "Breakfast",
+    vegPricePerPersonPerDay: 150,
+    nonVegPricePerPersonPerDay: 250,
     inclusions: ["Breakfast", "Sea-view balcony", "Pool and fitness access", "Wi-Fi"],
     foodMenu: [
       { id: "goa-bay-breakfast", name: "Resort breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
@@ -154,6 +162,8 @@ const goaStaySamples = {
       { id: "goa-sea-pearl-suite", label: "Sea-view suite", capacity: 4, pricePerRoomPerNight: 30000, available: true },
     ],
     mealPlan: "Full board",
+    vegPricePerPersonPerDay: 750,
+    nonVegPricePerPersonPerDay: 1000,
     inclusions: ["Breakfast, lunch and dinner", "Sea-view balcony", "Pool access", "Wi-Fi"],
     foodMenu: [
       { id: "goa-sea-pearl-breakfast", name: "Boutique breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
@@ -178,6 +188,8 @@ const goaStaySamples = {
       { id: "goa-fontainhas-family", label: "Family heritage room", capacity: 4, pricePerRoomPerNight: 7600, available: true },
     ],
     mealPlan: "Breakfast",
+    vegPricePerPersonPerDay: 150,
+    nonVegPricePerPersonPerDay: 250,
     inclusions: ["Breakfast", "Heritage courtyard", "Wi-Fi", "Air conditioning"],
     foodMenu: [
       { id: "goa-fontainhas-breakfast", name: "Continental breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
@@ -324,7 +336,6 @@ const samplePackage = {
   hotelId: "hotel-goa-comfort-stay-1",
   transportOption: "transport-scooter-local-bus-1::goa-bus-ac-seater",
   returnTransportOption: "transport-scooter-local-bus-1::goa-bus-ac-seater",
-  timeOfDay: "morning",
   activities: [
     "place-baga-beach:activity-parasailing",
     "place-titos-lane:activity-nightlife-clubs",
@@ -359,6 +370,10 @@ function addGoaPlannerSamples(planner) {
       ...hotel,
       rooms,
       mealPlan: isBlank(hotel.mealPlan) ? sample.mealPlan : hotel.mealPlan,
+      vegPricePerPersonPerDay: isBlank(hotel.vegPricePerPersonPerDay)
+        ? sample.vegPricePerPersonPerDay : hotel.vegPricePerPersonPerDay,
+      nonVegPricePerPersonPerDay: isBlank(hotel.nonVegPricePerPersonPerDay)
+        ? sample.nonVegPricePerPersonPerDay : hotel.nonVegPricePerPersonPerDay,
       inclusions: Array.isArray(hotel.inclusions) && hotel.inclusions.length ? hotel.inclusions : sample.inclusions,
       foodMenu: Array.isArray(hotel.foodMenu) && hotel.foodMenu.length ? hotel.foodMenu : sample.foodMenu,
     };

@@ -48,6 +48,8 @@ export function defaultMealPrice(plan, diet, rules = DEFAULT_PLANNER_RULES) {
 export function resolveMealPrices(hotel, rules = DEFAULT_PLANNER_RULES) {
   const plan = mealPlanOf(hotel);
   if (plan === "Room only") return null;
+  // The hotel's own price, then its legacy menu price, then the global default.
+  // A blank field means "use the default"; an explicit 0 (free or included) is respected.
   const priceFor = (field, diet, legacyDiet) => {
     const own = optionalNumber(hotel?.[field]);
     if (own !== undefined) return own;
