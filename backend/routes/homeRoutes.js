@@ -10,7 +10,7 @@
 import { Router } from "express";
 import { wrap } from "../middleware/errors.js";
 import { adminOnly } from "../middleware/adminAuth.js";
-import HomeContent from "../models/HomeContent.js";
+import HomeContent, { homeContentMeta } from "../models/HomeContent.js";
 import { HttpError } from "../middleware/errors.js";
 
 
@@ -30,7 +30,6 @@ const LIMITS = {
   "home.popular.destinations": 6,
   "home.tape.destinations": 10,
   "home.detours.detours": 4,
-  "home.stays.stays": 3,
   "home.notes.notes": 3,
   "home.before.beforeItems": 4
 };
@@ -54,7 +53,7 @@ export async function getHome(req, res) {
 
 export async function getHomeEditor(req, res) {
   const page = await findPage();
-  res.json({ content: page.content, saved: page.saved, original: page.original });
+  res.json({ content: page.content, saved: page.saved, original: page.original, meta: homeContentMeta });
 }
 
 export async function saveHome(req, res) {

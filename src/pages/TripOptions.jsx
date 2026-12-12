@@ -4,13 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
-  FiAlertCircle, FiArrowLeft, FiArrowRight, FiCalendar, FiCheck, FiChevronLeft, FiChevronRight, FiClock, FiCoffee, FiCompass,
+  FiAlertCircle, FiArrowRight, FiCalendar, FiCheck, FiChevronLeft, FiChevronRight, FiClock, FiCoffee, FiCompass,
   FiHome, FiLock, FiMaximize2, FiX, FiMapPin, FiMinus, FiMoon, FiNavigation, FiPlus, FiSearch, FiSliders, FiStar, FiSun,
   FiSunrise, FiSunset, FiTag, FiUsers,
 } from "react-icons/fi";
-import { FaBus, FaCar, FaPlane, FaShip, FaTrain } from "react-icons/fa";
+import { FaBed, FaBus, FaCar, FaPlane, FaShip, FaTrain } from "react-icons/fa";
 
 import "./TripOptions.css";
+
+import BackButton from "../components/BackButton";
 
 import { DEFAULT_DESTINATION_BANNER_URL, getDestinationBannerImage, useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
@@ -18,12 +20,13 @@ import { useAuth } from "../context/AuthContext";
 import { tripDraftService } from "../services/tripService";
 import {
   getBudgetCap,
-  getBestMatchTripSelection,
+  getCheapestTripSelection,
   generateTripSchedule,
   tripScheduleContext,
   getHotelRoomTypes,
   getMaxDate,
   getMinDate,
+  getPackageEstimate,
   getPartyUnits,
   hotelMealMenu,
   mealPlanOf,
@@ -43,6 +46,9 @@ import {
 import { describePartyText, formatTripDate } from "../services/format";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import {
+  bedPlaces, describeBeds, extraBedsForRooms, extraBedsOf, hotelBedPolicy, roomBeds, roomsForParty,
+} from "../../shared/planner/beds.js";
+import {
   createEmptyPickup,
   findManagedDestination,
   toPlannableDestination,
@@ -50,10 +56,12 @@ import {
 } from "../services/createTripModel.js";
 
 const DEFAULT_BUDGET = "₹10,000 – ₹25,000";
+const OWN_PICKUP = "__own__";
 
-// Rounds to whole rupees; differs from createTripModel.js formatCurrency, so it stays local.
+// Rounds to whole units; differs from createTripModel.js formatCurrency, so it stays local.
+import { currencySymbol } from "../services/siteSettings.js";
 const formatCurrency = (value) =>
-  `₹${Math.round(Number(value) || 0).toLocaleString("en-IN")}`;
+  `${currencySymbol()}${Math.round(Number(value) || 0).toLocaleString("en-IN")}`;
 const optionFare = (ticket, isReturn = false) => optionalNumber(isReturn ? ticket?.returnPrice : ticket?.price) ?? optionalNumber(ticket?.price) ?? 0;
 // The saved diet when it is still valid for this hotel, else Veg (the first generated item).
 const dietSelectionFor = (hotel, selected = [], rules) => {
@@ -87,6 +95,16 @@ const ticketMatchesDate = (ticket, isoDate) => {
 
 const nearestDateForTicket = (ticket, baseIsoDate, minIsoDate, maxIsoDate) => {
   if (!baseIsoDate) return "";
+  // Exact dates can be months away, so read them directly instead of only looking 14 days around.
+  const available = Array.isArray(ticket?.availableDates) ? ticket.availableDates : [];
+  if (available.length) {
+    const distance = (iso) => Math.abs(new Date(`${iso}T00:00:00`) - new Date(`${baseIsoDate}T00:00:00`));
+    const nearest = available
+      .filter((iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso) &&
+        (!minIsoDate || iso >= minIsoDate) && (!maxIsoDate || iso <= maxIsoDate))
+      .sort((first, second) => distance(first) - distance(second))[0];
+    if (nearest) return nearest;
+  }
   for (let delta = 1; delta <= 14; delta += 1) {
     for (const sign of [1, -1]) {
       const candidate = datePlusDays(baseIsoDate, delta * sign);
@@ -116,9 +134,10 @@ function useTripOptions() {
   const [selectedTicketKey, setSelectedTicketKey] = useState("");
   const [selectedReturnKey, setSelectedReturnKey] = useState("");
   const [selectedRoomTypeId, setSelectedRoomTypeId] = useState("");
+  // null means "add the beds the group needs". A number means the traveller picked the count.
+  const [extraBedsChoice, setExtraBedsChoice] = useState(null);
   const [roomsCount, setRoomsCount] = useState(0);
   const [foodSelections, setFoodSelections] = useState(null);
-  const [bestMatchActivityKeys, setBestMatchActivityKeys] = useState(null);
   const [pickupState, setPickupState] = useState(null);
   const [pickupTouched, setPickupTouched] = useState(false);
   const [draftError, setDraftError] = useState("");
@@ -220,41 +239,39 @@ function useTripOptions() {
     const party = getPartyUnits(tripData || {}, rules);
     return price * (party?.totalUnits ?? 0);
   };
-  const initialPair = useMemo(() => destination
-    ? getBestMatchTripSelection(destination, {
+  // Display-only estimates ("from" prices) use the cheapest stay and transport. They are never
+  // written into the draft as the visitor's choice.
+  const cheapestPair = useMemo(() => destination
+    ? getCheapestTripSelection(destination, {
         ...tripData,
         activities: tripData?.activities || [],
         foodSelections: tripData?.foodSelections || [],
-      }, getBudgetCap(budgetPreference, rules), rules)
-    : null, [budgetPreference, destination, rules, tripData]);
+      }, rules)
+    : null, [destination, rules, tripData]);
 
-  // Lock the initially suggested choices into state once. Changing the budget later must not
-  // silently swap the customer's hotel, room or transport selections.
+  // Restore only choices the draft actually holds. Nothing is chosen for a fresh trip.
   useEffect(() => {
     if (!tripData || !destination) return;
-    setSelectedHotelId((current) => current || String(tripData.hotel?.id || tripData.hotel || initialPair?.hotel?.id || ""));
-    setSelectedTicketKey((current) => current || tripData.outbound?.transportOption || tripData.transportOption || (initialPair?.outbound ? transportOptionKey(initialPair.outbound) : ""));
-    setSelectedReturnKey((current) => current || tripData.return?.transportOption || (initialPair?.returnLeg ? transportOptionKey(initialPair.returnLeg) : ""));
-    setSelectedRoomTypeId((current) => current || tripData.roomTypeId || initialPair?.room?.id || "");
-    setRoomsCount((current) => current || optionalNumber(tripData.rooms) || initialPair?.rooms || 0);
-    const targetHotel = hotels.find((hotel) => String(hotel.id) === String(tripData.hotel?.id || tripData.hotel || initialPair?.hotel?.id)) || initialPair?.hotel;
+    setSelectedHotelId((current) => current || String(tripData.hotel?.id || tripData.hotel || ""));
+    setSelectedTicketKey((current) => current || tripData.outbound?.transportOption || tripData.transportOption || "");
+    setSelectedReturnKey((current) => current || tripData.return?.transportOption || "");
+    setSelectedRoomTypeId((current) => current || tripData.roomTypeId || "");
+    setRoomsCount((current) => current || optionalNumber(tripData.rooms) || 0);
+    setExtraBedsChoice((current) => current ?? optionalNumber(tripData.extraBeds) ?? null);
+    const targetHotel = hotels.find((hotel) => String(hotel.id) === String(tripData.hotel?.id || tripData.hotel));
     setFoodSelections((current) => current ?? dietSelectionFor(targetHotel, tripData.foodSelections || [], rules));
-    setBestMatchActivityKeys((current) => current ?? resolvePlaceActivityKeys(destination, tripData.activities || []));
-  }, [destination, hotels, initialPair, tripData, rules]);
+  }, [destination, hotels, tripData, rules]);
 
   const selectedHotel =
     hotels.find((hotel) => String(hotel.id) === String(selectedHotelId)) ||
-    initialPair?.hotel ||
     null;
   const selectedTicket = ownTransport
     ? null
     : tickets.find((ticket) => transportOptionKey(ticket) === selectedTicketKey) ||
-      initialPair?.outbound ||
       null;
   const selectedReturnTicket = ownTransport
     ? null
     : returnTickets.find((ticket) => transportOptionKey(ticket) === selectedReturnKey) ||
-      initialPair?.returnLeg ||
       null;
   const needsDoorPickup = !ownTransport && (selectedTicket?.pickupType === "door" || selectedReturnTicket?.pickupType === "door");
   const needsPickupDetails = !ownTransport && (needsDoorPickup ||
@@ -277,12 +294,15 @@ function useTripOptions() {
   }, [needsPickupDetails, needsDoorPickup, pickup, selectedTicket, selectedReturnTicket]);
   const pickupValid = !needsPickupDetails || Object.keys(pickupErrors).length === 0;
   const activeRooms = getHotelRoomTypes(selectedHotel);
+  // Fall back to the first bookable room, so the price, the bed rule and the saved draft always
+  // point at a real room even when an old draft has no room type in it.
   const selectedRoom = activeRooms.find((room) => room.id === selectedRoomTypeId) ||
-    activeRooms.find((room) => room.id === tripData?.roomTypeId) || initialPair?.room || activeRooms[0] || null;
+    activeRooms.find((room) => room.id === tripData?.roomTypeId) ||
+    activeRooms.find((room) => room.available !== false) || activeRooms[0] || null;
   const needsOvernightRoom = Number(tripData?.days) > 1;
   const partyForRooms = getPartyUnits(tripData || {}, rules);
   const minimumRooms = !needsOvernightRoom ? 0 : selectedRoom && partyForRooms
-    ? Math.max(1, Math.ceil(partyForRooms.countedGuests / Number(selectedRoom.capacity || 2)))
+    ? Math.max(1, roomsForParty(selectedHotel, selectedRoom, partyForRooms).rooms)
     : 1;
   const partySignature = `${adults}:${kids}:${kidAges.join(",")}`;
   const lastPartyRef = useRef("");
@@ -293,7 +313,12 @@ function useTripOptions() {
     }
     lastPartyRef.current = partySignature;
   }, [partySignature, minimumRooms, tripData]);
-  const activeRoomsCount = needsOvernightRoom ? Math.max(minimumRooms, optionalNumber(roomsCount || tripData?.rooms) || initialPair?.rooms || minimumRooms) : 0;
+  const activeRoomsCount = needsOvernightRoom ? Math.max(minimumRooms, optionalNumber(roomsCount || tripData?.rooms) || minimumRooms) : 0;
+  const neededExtraBeds = needsOvernightRoom && selectedRoom && partyForRooms
+    ? extraBedsForRooms(selectedHotel, selectedRoom, partyForRooms, activeRoomsCount) : 0;
+  const maxExtraBeds = needsOvernightRoom && selectedRoom ? activeRoomsCount * extraBedsOf(selectedHotel) : 0;
+  const activeExtraBeds = Math.min(maxExtraBeds, Math.max(neededExtraBeds,
+    Number.isInteger(extraBedsChoice) ? extraBedsChoice : neededExtraBeds));
   // Always a valid diet id for the selected hotel: old drafts that stored a removed
   // food-menu id resolve to Veg instead of failing the trip validation.
   const activeFoodSelections = useMemo(
@@ -313,6 +338,7 @@ function useTripOptions() {
             transport: ownTransport ? "Any" : selectedTicket.mode,
             roomTypeId: selectedRoom?.id,
             rooms: activeRoomsCount,
+            extraBeds: activeExtraBeds,
             foodSelections: activeFoodSelections,
             // With own travel, drop any transport leg left over from an earlier draft or
             // package booking, so no intercity fare is charged.
@@ -340,11 +366,12 @@ function useTripOptions() {
   const [mealFilter, setMealFilter] = useState("All");
   const [amenityFilter, setAmenityFilter] = useState("All");
   const [minimumRating, setMinimumRating] = useState(0);
-  const [staySort, setStaySort] = useState("best");
+  const [staySort, setStaySort] = useState("recommended");
+  const recommendedHotelId = destination?.planner?.recommendedPackage?.hotelId || "";
   const amenityOptions = [...new Set(hotels.flatMap((hotel) => hotel.inclusions || []))].sort();
   const hotelEstimateMap = useMemo(() => new Map(hotels.map((hotel) => {
     const estimate = getHotelRoomTypes(hotel).map((room) => {
-      const minimum = Math.max(1, Math.ceil((partyForRooms?.countedGuests || adults + kids) / Number(room.capacity || 2)));
+      const minimum = Math.max(1, roomsForParty(hotel, room, partyForRooms || getPartyUnits(tripData || {}, rules)).rooms);
       const roomCount = String(hotel.id) === String(currentHotelId) && room.id === selectedRoom?.id
         ? Math.max(minimum, activeRoomsCount) : minimum;
       const foodSelections = dietSelectionFor(
@@ -355,13 +382,13 @@ function useTripOptions() {
       return getTripCostBreakdown(destination, {
         ...tripData, hotel: hotel.id, roomTypeId: room.id, rooms: roomCount,
         foodSelections,
-        outbound: { transportOption: currentTicketKey || (initialPair?.outbound ? transportOptionKey(initialPair.outbound) : "") },
-        return: { transportOption: selectedReturnKey || (initialPair?.returnLeg ? transportOptionKey(initialPair.returnLeg) : "") },
+        outbound: { transportOption: currentTicketKey || (cheapestPair?.outbound ? transportOptionKey(cheapestPair.outbound) : "") },
+        return: { transportOption: selectedReturnKey || (cheapestPair?.returnLeg ? transportOptionKey(cheapestPair.returnLeg) : "") },
       }, rules)?.total ?? Infinity;
     }).sort((a, b) => a - b)[0] ?? Infinity;
     return [String(hotel.id), estimate];
   })), [hotels, destination, tripData, activeFoodSelections, currentHotelId, selectedRoom?.id, activeRoomsCount,
-    currentTicketKey, selectedReturnKey, initialPair, rules, partyForRooms?.countedGuests, adults, kids]);
+    currentTicketKey, selectedReturnKey, cheapestPair, rules, partyForRooms]);
   const hotelEstimate = (hotel) => hotelEstimateMap.get(String(hotel.id)) ?? Infinity;
   const stayPriceMax = { all: Infinity, 10000: 10000, 25000: 25000, 50000: 50000 };
   const [stayPriceFilter, setStayPriceFilter] = useState("all");
@@ -375,6 +402,7 @@ function useTripOptions() {
         hotel: { id: selectedHotel.id },
         roomTypeId: selectedRoom?.id || "",
         rooms: needsOvernightRoom ? activeRoomsCount : 0,
+        extraBeds: needsOvernightRoom ? activeExtraBeds : 0,
         mealPlan: selectedHotel.mealPlan || "Room only",
         foodSelections: activeFoodSelections,
         ...(ownTransport ? {
@@ -386,13 +414,13 @@ function useTripOptions() {
           outbound: { transportOption: currentTicketKey },
           return: { transportOption: transportOptionKey(selectedReturnTicket) },
         }),
-        totalBudget: Number.isFinite(total) ? total : tripData.totalBudget,
+        ...(Number.isFinite(total) ? { totalBudget: total } : {}),
       };
       tripDraftService.set(draft, customer?.id).catch((cause) => setDraftError(cause.message || "Could not save your trip choices."));
     }, 300);
     return () => window.clearTimeout(timer);
   }, [tripData, destination, pickup, ownTransport, selectedHotel, selectedTicket, selectedReturnTicket, selectedRoom?.id,
-    needsOvernightRoom, activeRoomsCount, activeFoodSelections, currentTicketKey, total, customer?.id]);
+    needsOvernightRoom, activeRoomsCount, activeExtraBeds, activeFoodSelections, currentTicketKey, total, customer?.id]);
 
   const visibleHotels = hotels
     .filter((hotel) => (!starFilter || hotelStars(hotel) === starFilter) &&
@@ -404,14 +432,16 @@ function useTripOptions() {
     .sort((a, b) => staySort === "rating"
       ? Number(b.rating || 0) - Number(a.rating || 0)
       : staySort === "cheapest" ? hotelEstimate(a) - hotelEstimate(b)
-        : (String(a.id) === String(initialPair?.hotel?.id) ? -1 : 0) - (String(b.id) === String(initialPair?.hotel?.id) ? -1 : 0));
+        : ((String(a.id) === String(recommendedHotelId) ? -1 : 0) - (String(b.id) === String(recommendedHotelId) ? -1 : 0)) ||
+          Number(b.rating || 0) - Number(a.rating || 0));
   const selectHotel = (hotelId) => {
     const nextHotel = hotels.find((hotel) => String(hotel.id) === String(hotelId));
     setSelectedHotelId(String(hotelId));
     const firstRoom = getHotelRoomTypes(nextHotel)[0];
     setSelectedRoomTypeId(firstRoom?.id || "");
+    setExtraBedsChoice(null);
     setRoomsCount(firstRoom
-      ? Math.max(1, Math.ceil((partyForRooms?.countedGuests || adults + kids) / Number(firstRoom.capacity || 2)))
+      ? Math.max(1, roomsForParty(nextHotel, firstRoom, partyForRooms || getPartyUnits(tripData || {}, rules)).rooms)
       : 1);
     // Keep the traveller's veg / non-veg choice when they switch hotels.
     const diet = selectedHotel ? dietForFoodSelections(selectedHotel, foodSelections || []) : "veg";
@@ -428,11 +458,148 @@ function useTripOptions() {
     )[0];
     setSelectedReturnKey(defaultReturn ? transportOptionKey(defaultReturn) : "");
   };
+  // The recommended package the admin saved for this destination.
+  const packageEstimate = useMemo(
+    () => (destination ? getPackageEstimate(destination, rules) : null),
+    [destination, rules]
+  );
+  const packageTrip = packageEstimate?.ok ? packageEstimate.trip : null;
+  const savedPackageDate = destination?.planner?.recommendedPackage?.date || "";
+  const packageDate = /^\d{4}-\d{2}-\d{2}$/.test(savedPackageDate)
+    ? savedPackageDate
+    : packageTrip?.date || "";
+  const packageApplied = Boolean(packageTrip && tripData &&
+    String(tripData.hotel?.id || "") === String(packageTrip.hotel?.id || "") &&
+    packageTrip.date && tripData.date === packageTrip.date);
+  const persistTrip = (nextTrip) => {
+    if (!nextTrip) return;
+    tripDraftService
+      .set(nextTrip, customer?.id)
+      .catch((cause) => setDraftError(cause.message || "Could not save your trip choices."));
+  };
+  // A date change clears any selected ticket that does not run on the new date.
+  const changeTripDate = (nextTripDate, options = {}) => {
+    if (!nextTripDate || !tripData) return;
+    const returnDate = datePlusDays(nextTripDate, Math.max(0, Number(tripData.days || 1) - 1));
+    const resetTransport = Boolean(options.resetTransport);
+    const outboundKey = options.keepOutbound !== undefined
+      ? options.keepOutbound
+      : resetTransport ? "" : selectedTicketKey;
+    const returnKey = options.keepReturn !== undefined
+      ? options.keepReturn
+      : resetTransport ? "" : selectedReturnKey;
+    const outboundTicket = tickets.find((ticket) => transportOptionKey(ticket) === outboundKey);
+    const returnTicket = returnTickets.find((ticket) => transportOptionKey(ticket) === returnKey);
+    const nextOutboundKey = outboundTicket && ticketMatchesDate(outboundTicket, nextTripDate) ? outboundKey : "";
+    const nextReturnKey = returnTicket && ticketMatchesDate(returnTicket, returnDate) ? returnKey : "";
+    setSelectedTicketKey(nextOutboundKey);
+    setSelectedReturnKey(nextReturnKey);
+    // The draft must lose the old tickets too, or the restore effect brings them back.
+    const nextTrip = {
+      ...tripData,
+      date: nextTripDate,
+      ...(nextOutboundKey
+        ? { outbound: { transportOption: nextOutboundKey }, transportOption: nextOutboundKey }
+        : { outbound: undefined, transportOption: "" }),
+      ...(nextReturnKey ? { return: { transportOption: nextReturnKey } } : { return: undefined }),
+    };
+    setTripData(nextTrip);
+    persistTrip(nextTrip);
+  };
   const changeTravelDate = (nextTripDate, ticketKey, isReturnLeg = false) => {
     if (!nextTripDate) return;
-    setTripData((previous) => (previous ? { ...previous, date: nextTripDate } : previous));
-    if (isReturnLeg) setSelectedReturnKey(ticketKey);
-    else selectOutboundTicket(ticketKey);
+    if (isReturnLeg) changeTripDate(nextTripDate, { keepReturn: ticketKey });
+    else {
+      changeTripDate(nextTripDate, { keepOutbound: ticketKey });
+      selectOutboundTicket(ticketKey);
+    }
+  };
+  // "Starting from": a new city changes the transport list, so old picks are cleared.
+  const changePickupCity = (value) => {
+    if (!tripData) return;
+    const own = value === OWN_PICKUP;
+    const city = pickupCities.find((item) => item.id === value) || null;
+    const nextPickup = createEmptyPickup({
+      ...(pickupState || tripData.pickup),
+      ownTransport: own,
+      cityId: own ? "" : city?.id || "",
+      cityName: own ? "" : city?.name || "",
+    });
+    setPickupTouched(true);
+    setPickupState(nextPickup);
+    setSelectedTicketKey("");
+    setSelectedReturnKey("");
+    const nextTrip = { ...tripData, pickup: nextPickup };
+    setTripData(nextTrip);
+    persistTrip(nextTrip);
+  };
+  // "Add package": fills the stay, the places and both transport legs from the package.
+  const applyPackage = () => {
+    if (!packageTrip || !tripData) return;
+    const nextPickup = createEmptyPickup({
+      ...(pickupState || tripData.pickup),
+      ...packageTrip.pickup,
+    });
+    const nextBudget = budgetTiers.some((tier) => tier.label === packageTrip.budgetPreference)
+      ? packageTrip.budgetPreference
+      : selectedBudget;
+    const packageDay = packageTrip.date || tripData.date;
+    const packageReturnDate = datePlusDays(packageDay, Math.max(0, Number(packageTrip.days || 1) - 1));
+    // The package can start in another city, so read its own transport list first.
+    const packageRoutes = transportForPickup(
+      destination?.planner?.transport || [],
+      packageTrip.pickup?.ownTransport ? "" : packageTrip.pickup?.cityId || "",
+      Boolean(packageTrip.pickup?.ownTransport)
+    );
+    const packageTickets = packageRoutes
+      .filter((item) => !item.direction || ["both", "checkin"].includes(item.direction))
+      .flatMap(transportOptions);
+    const packageReturnTickets = packageRoutes
+      .filter((item) => !item.direction || ["both", "checkout"].includes(item.direction))
+      .flatMap(transportOptions);
+    const outboundList = packageTickets.length ? packageTickets : tickets;
+    const returnList = packageReturnTickets.length ? packageReturnTickets : returnTickets;
+    const outboundTicket = outboundList.find((ticket) => transportOptionKey(ticket) === packageTrip.outbound?.transportOption);
+    const returnTicket = returnList.find((ticket) => transportOptionKey(ticket) === packageTrip.return?.transportOption);
+    // The saved ticket may not run on the package date. Then take the cheapest one that does.
+    const cheapestOn = (list, date, returnLeg = false) => [...list]
+      .filter((ticket) => ticketMatchesDate(ticket, date))
+      .sort((first, second) => optionFare(first, returnLeg) - optionFare(second, returnLeg))[0] || null;
+    const outboundChoice = outboundTicket && ticketMatchesDate(outboundTicket, packageDay)
+      ? outboundTicket : cheapestOn(outboundList, packageDay);
+    const returnChoice = returnTicket && ticketMatchesDate(returnTicket, packageReturnDate)
+      ? returnTicket : cheapestOn(returnList, packageReturnDate, true);
+    const outboundKey = outboundChoice ? transportOptionKey(outboundChoice) : "";
+    const returnKey = returnChoice ? transportOptionKey(returnChoice) : "";
+    const nextTrip = {
+      ...tripData,
+      date: packageDay,
+      days: packageTrip.days || tripData.days,
+      rooms: 0,
+      budget: nextBudget,
+      budgetPreference: nextBudget,
+      pickup: nextPickup,
+      stay: packageTrip.stay || tripData.stay,
+      transport: packageTrip.transport || "Any",
+      hotel: { id: packageTrip.hotel?.id || "" },
+      roomTypeId: packageTrip.roomTypeId || "",
+      mealPlan: packageTrip.mealPlan || "",
+      foodSelections: packageTrip.foodSelections || [],
+      activities: packageTrip.activities || [],
+      interests: packageTrip.interests || [],
+      outbound: outboundKey ? { transportOption: outboundKey } : undefined,
+      return: returnKey ? { transportOption: returnKey } : undefined,
+    };
+    setPickupTouched(true);
+    setPickupState(nextPickup);
+    setSelectedHotelId(String(packageTrip.hotel?.id || ""));
+    setSelectedRoomTypeId(packageTrip.roomTypeId || "");
+    setRoomsCount(0);
+    setFoodSelections(packageTrip.foodSelections || []);
+    setSelectedTicketKey(outboundKey);
+    setSelectedReturnKey(returnKey);
+    setTripData(nextTrip);
+    persistTrip(nextTrip);
   };
   const tripPlanPath = "/trip-plan?edit=1";
 
@@ -444,7 +611,7 @@ function useTripOptions() {
         ...tripData,
         budget: tier.label,
         budgetPreference: tier.label,
-        totalBudget: Number.isFinite(total) ? total : tripData.totalBudget,
+        ...(Number.isFinite(total) ? { totalBudget: total } : {}),
       };
       await tripDraftService.set(updatedTrip, customer?.id);
       setTripData(updatedTrip);
@@ -556,13 +723,14 @@ function useTripOptions() {
     scheduleContext,
     pickup, ownTransport, pickupCityId, pickupCityName, updatePickup, needsDoorPickup, needsPickupDetails, pickupErrors, pickupValid, pickupTouched,
     selectedHotel, selectedTicket, currentHotelId, currentTicketKey, breakdown, total, selectedBudget,
-    initialPair, hotelEstimate,
-    bestMatchActivityKeys,
-    selectedReturnTicket, selectedReturnKey, setSelectedReturnKey, selectedRoom, activeRooms, minimumRooms,
+    recommendedHotelId, hotelEstimate,
+    selectedReturnTicket, selectedReturnKey, setSelectedReturnKey, selectedRoom, activeRooms, minimumRooms, partyForRooms,
     activeRoomsCount, setRoomsCount, setSelectedRoomTypeId, activeFoodSelections, setFoodSelections,
+    extraBeds: activeExtraBeds, minExtraBeds: neededExtraBeds, maxExtraBeds, setExtraBeds: setExtraBedsChoice,
     budgetTiers, canContinue, starsAvailable, starFilter, setStarFilter, visibleHotels,
-    setSelectedHotelId: selectHotel, setSelectedTicketKey, selectOutboundTicket, changeTravelDate, updateBudget, continueToReview,
-    raiseBudget, updateActivities,
+    setSelectedHotelId: selectHotel, setSelectedTicketKey, selectOutboundTicket, changeTravelDate, changeTripDate, updateBudget, continueToReview,
+    raiseBudget, updateActivities, pickupCities, changePickupCity,
+    packageTrip, packageEstimate, packageDate, packageApplied, applyPackage,
     stayTypeFilter, setStayTypeFilter, mealFilter, setMealFilter, amenityFilter, setAmenityFilter,
     amenityOptions, minimumRating, setMinimumRating, staySort, setStaySort, stayPriceFilter, setStayPriceFilter,
   };
@@ -580,19 +748,6 @@ const modeIcon = (mode = "") => {
   if (/car|cab|taxi|rental|drive/.test(value)) return FaCar;
   if (/ship|ferry|boat|cruise/.test(value)) return FaShip;
   return FiNavigation;
-};
-
-// The icon element for a transport mode. Kept as a plain render helper (not a component
-// created during render), which keeps the React lint rules happy.
-const modeIconElement = (mode = "") => {
-  const value = String(mode).toLowerCase();
-  const Icon = /flight|air|plane/.test(value) ? FaPlane
-    : /train|rail/.test(value) ? FaTrain
-    : /bus|coach/.test(value) ? FaBus
-    : /car|cab|taxi|rental|drive/.test(value) ? FaCar
-    : /ship|ferry|boat|cruise/.test(value) ? FaShip
-    : FiNavigation;
-  return <Icon aria-hidden="true" />;
 };
 
 const ratingWord = (rating) => {
@@ -639,8 +794,8 @@ const TripOptions = () => {
   const [activeTab, setActiveTab] = useState("stays");
   const [transportDirection, setTransportDirection] = useState("going");
   const [pickupModalOpen, setPickupModalOpen] = useState(false);
-  const [stripViewer, setStripViewer] = useState(false);
   const [roomsOpen, setRoomsOpen] = useState(false);
+  const [pendingPackageDate, setPendingPackageDate] = useState("");
   const tabsRef = useRef(null);
   const { navigate, tripPlanPath, tripData, destination, draftError } = options;
   const closePickupModal = useCallback(() => setPickupModalOpen(false), []);
@@ -668,15 +823,11 @@ const TripOptions = () => {
   const dateText = dayTrip
     ? formatTripDate(tripData.date)
     : `${formatTripDate(tripData.date)} → ${formatTripDate(returnDate)}`;
-  const hotelPhoto = options.selectedHotel ? hotelImages(options.selectedHotel)[0] || FALLBACK_HOTEL_IMAGE : "";
-  const activityNames = activityLabels(destination, selectedActivityKeys);
-  const transportIcon = modeIconElement(options.selectedTicket?.mode);
+  const packageHotel = options.hotels.find(
+    (hotel) => String(hotel.id) === String(options.packageTrip?.hotel?.id || "")
+  );
+  const packagePhoto = packageHotel ? hotelImages(packageHotel)[0] || "" : "";
 
-  // "Change" buttons jump to the right tab and bring it into view
-  const openTab = (id) => {
-    setActiveTab(id);
-    window.requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
   const startReview = () => {
     if (!options.canContinue || options.saving) return;
     if (options.needsPickupDetails) setPickupModalOpen(true);
@@ -707,10 +858,6 @@ const TripOptions = () => {
     ["activities", "Places & Activities", FiMapPin, selectedActivityKeys.length ? `${selectedActivityKeys.length} picked` : "Optional"],
   ];
 
-  const staySummary = dayTrip
-    ? { title: "Day trip", detail: "No overnight stay" }
-    : { title: options.selectedHotel?.name || "Choose a stay", detail: `${options.activeRoomsCount} room${options.activeRoomsCount === 1 ? "" : "s"}${options.selectedRoom ? ` · ${options.selectedRoom.label}` : ""}` };
-
   return (
     <main className="to-page">
       {/* ---------- HERO ---------- */}
@@ -719,18 +866,16 @@ const TripOptions = () => {
         <div className="to-hero-shade" aria-hidden="true" />
         <div className="to-hero-inner">
           <div className="to-hero-top">
-            <button type="button" className="to-back" onClick={() => navigate(tripPlanPath)}>
-              <FiArrowLeft aria-hidden="true" /> Edit trip details
-            </button>
+            <BackButton to="/trip-plan?edit=1" tone="dark" label="Edit trip details" />
             <TripSteps />
           </div>
 
           <p className="to-kicker"><FiCompass aria-hidden="true" /> STEP 2 OF 3 · CHOOSE</p>
           <h1>Build your trip to <em>{destination.name}</em></h1>
           <p className="to-lede">
-            {options.initialPair
-              ? "We preselected the best stay and two-way transport that fit your chosen budget. Adjust them below."
-              : "No complete stay and two-way transport combination fits this budget yet. Choose a higher budget to see available matches."}
+            {tripData.hotel?.id
+              ? "We added the recommended package. Change anything below."
+              : "Choose your stay and transport to continue."}
           </p>
 
           <ul className="to-facts" aria-label="Your trip details">
@@ -747,58 +892,106 @@ const TripOptions = () => {
 
       <div className="to-shell">
         {/* ---------- WHAT YOU'RE GETTING ---------- */}
-        {stripViewer && options.selectedHotel && <PhotoViewer photos={hotelImages(options.selectedHotel).length ? hotelImages(options.selectedHotel) : [hotelPhoto]} title={options.selectedHotel.name} onClose={() => setStripViewer(false)} />}
-        <section className="to-strip" aria-label="What you're getting">
-          <button type="button" className="to-strip-card" onClick={() => openTab("stays")} aria-label="Change stay">
+        <section className="to-strip" aria-label="Starting point, date and recommended package">
+          <div className="to-strip-card">
+            <span className="to-strip-thumb is-icon"><FiNavigation aria-hidden="true" /></span>
+            <label className="to-strip-text">
+              <small>Starting from</small>
+              <select
+                className="to-strip-select"
+                aria-label="Starting city"
+                value={options.ownTransport ? OWN_PICKUP : options.pickupCityId}
+                onChange={(event) => options.changePickupCity(event.target.value)}
+              >
+                {options.pickupCities.map((city) => (
+                  <option key={city.id} value={city.id}>{city.state ? `${city.name}, ${city.state}` : city.name}</option>
+                ))}
+                <option value={OWN_PICKUP}>My own travel</option>
+              </select>
+              <span>{destination.name}{destination.state ? `, ${destination.state}` : ""}</span>
+            </label>
+          </div>
+
+          <div className="to-strip-card">
+            <span className="to-strip-thumb is-icon"><FiCalendar aria-hidden="true" /></span>
+            <label className="to-strip-text">
+              <small>Date</small>
+              <input
+                className="to-strip-date"
+                type="date"
+                aria-label="Trip start date"
+                value={tripData.date || ""}
+                min={getMinDate(options.rules)}
+                max={getMaxDate(options.rules)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (!value) return;
+                  if (options.packageApplied && options.packageDate && value !== options.packageDate) {
+                    setPendingPackageDate(value);
+                    return;
+                  }
+                  options.changeTripDate(value);
+                }}
+              />
+              <span>{dayTrip ? "Day trip" : `Return ${formatTripDate(returnDate)} · ${days} day${days === 1 ? "" : "s"}`}</span>
+            </label>
+          </div>
+
+          <div className="to-strip-card is-package">
             <span className="to-strip-thumb">
-              {hotelPhoto && !dayTrip ? <img src={hotelPhoto} alt="" onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} /> : <FiHome aria-hidden="true" />}
-              {hotelPhoto && !dayTrip && (
-                <span role="button" tabIndex={0} className="to-view-btn is-mini" aria-label="View stay photos"
-                  onClick={(event) => { event.stopPropagation(); setStripViewer(true); }}
-                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); setStripViewer(true); } }}>
-                  <FiMaximize2 aria-hidden="true" />
-                </span>
-              )}
+              {packagePhoto ? <img src={packagePhoto} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <FiCompass aria-hidden="true" />}
             </span>
             <span className="to-strip-text">
-              <small>Stay</small>
-              <strong>{staySummary.title}</strong>
-              <span>{staySummary.detail}</span>
+              <small>Recommended package</small>
+              <strong>{options.packageTrip?.hotel?.name || `${destination.name} package`}</strong>
+              <span>
+                {options.packageTrip
+                  ? `${formatTripDate(options.packageTrip.date)} · ${options.packageTrip.days} day${options.packageTrip.days === 1 ? "" : "s"} · ${formatCurrency(options.packageEstimate.total)}`
+                  : "No package for this destination yet"}
+              </span>
             </span>
-            <span className="to-strip-change">Change</span>
-          </button>
-
-          <button type="button" className="to-strip-card" onClick={() => openTab("transport")} aria-label="Change transport">
-            <span className="to-strip-thumb is-icon">
-              {transportIcon}
-            </span>
-            <span className="to-strip-text">
-              <small>Transport</small>
-              {options.ownTransport ? (
-                <>
-                  <strong>Own travel</strong>
-                  <span>No intercity transport</span>
-                </>
-              ) : (
-                <>
-                  <strong>{options.selectedTicket?.name || "Going not selected"}</strong>
-                  <span>↩ {options.selectedReturnTicket?.name || "Return not selected"}</span>
-                </>
-              )}
-            </span>
-            <span className="to-strip-change">Change</span>
-          </button>
-
-          <button type="button" className="to-strip-card" onClick={() => openTab("activities")} aria-label="Change activities">
-            <span className="to-strip-thumb is-icon"><FiMapPin aria-hidden="true" /></span>
-            <span className="to-strip-text">
-              <small>Activities</small>
-              <strong>{selectedActivityKeys.length ? `${selectedActivityKeys.length} selected` : "None yet"}</strong>
-              <span>{activityNames.length ? activityNames.slice(0, 2).join(" · ") : "Add places to your plan"}</span>
-            </span>
-            <span className="to-strip-change">Change</span>
-          </button>
+            <button
+              type="button"
+              className="to-strip-change"
+              disabled={!options.packageTrip || options.packageApplied}
+              onClick={options.applyPackage}
+            >
+              {options.packageApplied ? "Added" : "Add package"}
+            </button>
+          </div>
         </section>
+
+        {pendingPackageDate && (
+          <div className="to-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingPackageDate(""); }}>
+            <section className="to-date-modal" role="dialog" aria-modal="true" aria-labelledby="to-package-date-title">
+              <header>
+                <div>
+                  <small>PACKAGE DATE</small>
+                  <h2 id="to-package-date-title">Use your own date?</h2>
+                </div>
+                <button type="button" aria-label="Close" onClick={() => setPendingPackageDate("")}>×</button>
+              </header>
+              <p className="to-date-modal-copy">
+                Your package date is <strong>{formatTripDate(options.packageDate)}</strong>. You picked{" "}
+                <strong>{formatTripDate(pendingPackageDate)}</strong>.
+              </p>
+              <p className="to-date-modal-question">Your package date is {formatTripDate(options.packageDate)}. Do you want your own custom trip?</p>
+              <footer>
+                <button type="button" className="to-modal-back" onClick={() => setPendingPackageDate("")}>No, keep package date</button>
+                <button
+                  type="button"
+                  className="to-modal-save"
+                  onClick={() => {
+                    options.changeTripDate(pendingPackageDate, { resetTransport: true });
+                    setPendingPackageDate("");
+                  }}
+                >
+                  Yes, my own trip <FiArrowRight aria-hidden="true" />
+                </button>
+              </footer>
+            </section>
+          </div>
+        )}
 
         {draftError && <p role="alert" className="to-error"><FiAlertCircle aria-hidden="true" /> {draftError}</p>}
 
@@ -876,8 +1069,7 @@ const TripOptions = () => {
                   roomsOpen={roomsOpen}
                   onEditRooms={() => setRoomsOpen(true)}
                   onCloseRooms={() => setRoomsOpen(false)}
-                  bestMatchHotelId={options.initialPair?.hotel?.id}
-                  recommendedHotelId={destination.planner?.recommendedPackage?.hotelId || ""}
+                  recommendedHotelId={options.recommendedHotelId}
                   stayTypeFilter={options.stayTypeFilter}
                   onStayTypeFilter={options.setStayTypeFilter}
                   mealFilter={options.mealFilter}
@@ -903,8 +1095,12 @@ const TripOptions = () => {
                       selectedRoom={options.selectedRoom}
                       roomCount={options.activeRoomsCount}
                       minimumRooms={options.minimumRooms}
+                      extraBeds={options.extraBeds}
+                      minExtraBeds={options.minExtraBeds}
+                      maxExtraBeds={options.maxExtraBeds}
                       foodSelections={options.activeFoodSelections}
-                      onSelectRoom={options.setSelectedRoomTypeId}
+                      onExtraBedsChange={options.setExtraBeds}
+                      onSelectRoom={(roomId) => { options.setSelectedRoomTypeId(roomId); options.setExtraBeds(null); }}
                       onRoomsChange={options.setRoomsCount}
                       onFoodChange={options.setFoodSelections}
                       rules={options.rules}
@@ -950,7 +1146,6 @@ const TripOptions = () => {
                           minDate={getMinDate(options.rules)}
                           maxDate={getMaxDate(options.rules)}
                           isReturn={false}
-                          bestMatchKey={options.initialPair?.outbound ? transportOptionKey(options.initialPair.outbound) : ""}
                           pickupCityName={options.pickupCityName}
                           destinationName={destination.name}
                         />
@@ -966,7 +1161,6 @@ const TripOptions = () => {
                           minDate={getMinDate(options.rules)}
                           maxDate={getMaxDate(options.rules)}
                           isReturn
-                          bestMatchKey={options.initialPair?.returnLeg ? transportOptionKey(options.initialPair.returnLeg) : ""}
                           pickupCityName={options.pickupCityName}
                           destinationName={destination.name}
                         />
@@ -986,7 +1180,6 @@ const TripOptions = () => {
                   currentTotal={options.total}
                   onChange={options.updateActivities}
                   onRaiseBudget={options.raiseBudget}
-                  bestMatchActivityKeys={options.bestMatchActivityKeys || []}
                 />
               )}
             </div>
@@ -1000,7 +1193,7 @@ const TripOptions = () => {
         <div className="to-mobilebar">
           <div>
             <small>Trip total</small>
-            <strong>{Number.isFinite(options.total) ? formatCurrency(options.total) : "Unavailable"}</strong>
+            <strong>{Number.isFinite(options.total) ? formatCurrency(options.total) : "Choose a stay and transport to see your total"}</strong>
             {Number.isFinite(options.total) && options.total > budgetCap && <span className="to-over-budget-note">Over your budget</span>}
           </div>
           <button type="button" disabled={!options.canContinue || options.saving} title={!options.canContinue ? continueDisabledReason : undefined} onClick={startReview}>
@@ -1016,20 +1209,6 @@ const TripOptions = () => {
 };
 
 export default TripOptions;
-
-// The names of the chosen places and activities, for the "Activities" summary card.
-function activityLabels(destination, keys = []) {
-  const places = destination?.planner?.places || [];
-  return resolvePlaceActivityKeys(destination, keys).map((key) => {
-    const separator = key.indexOf(":");
-    const placeId = separator < 0 ? key : key.slice(0, separator);
-    const place = places.find((item) => String(item.id || item.name || "") === placeId);
-    if (!place) return "";
-    const activity = separator < 0 ? null : (place.activities || []).find((item) => `${placeId}:${item.id}` === key);
-    const visitLabel = Number(place.entryCostPerPerson) > 0 ? "Entry fee" : "Visit only";
-    return activity?.name || `${place.name} (${visitLabel})`;
-  }).filter(Boolean);
-}
 
 /* ---------------------------------------------------------
    STAYS
@@ -1071,7 +1250,7 @@ function PhotoViewer({ photos, title, start = 0, onClose }) {
   );
 }
 
-function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, bestMatch = false, recommended = false, overBudget = 0, estimate, children }) {
+function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, recommended = false, overBudget = 0, estimate, children }) {
   const photos = hotelImages(hotel);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [viewing, setViewing] = useState(false);
@@ -1079,6 +1258,10 @@ function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, bestMatch = f
   const stars = hotelStars(hotel);
   const rooms = getHotelRoomTypes(hotel).filter((room) => room.available !== false);
   const cheapestRoom = rooms.length ? Math.min(...rooms.map((room) => Number(room.pricePerRoomPerNight) || 0)) : 0;
+  const cheapestRoomType = rooms.length
+    ? rooms.reduce((best, room) => !best || (Number(room.pricePerRoomPerNight) || 0) < (Number(best.pricePerRoomPerNight) || 0) ? room : best, null)
+    : null;
+  const cheapestBeds = cheapestRoomType ? roomBeds(cheapestRoomType) : null;
   const inclusions = Array.isArray(hotel.inclusions) ? hotel.inclusions : [];
   const rating = Number(hotel.rating) > 0 ? Number(hotel.rating).toFixed(1) : "";
 
@@ -1094,7 +1277,6 @@ function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, bestMatch = f
           />
           <button type="button" className="to-view-btn" onClick={() => setViewing(true)} aria-label={`View ${hotel.name} photos`}><FiMaximize2 aria-hidden="true" /> View</button>
           {viewing && <PhotoViewer photos={photos.length ? photos : [image]} title={hotel.name} start={photoIndex} onClose={() => setViewing(false)} />}
-          {bestMatch && <span className="to-ribbon"><FiStar aria-hidden="true" /> Best match</span>}
           {recommended && <span className="to-ribbon is-recommended"><FiStar aria-hidden="true" /> Recommended</span>}
           <span className="to-hotel-type">{hotel.type || "Hotel"}</span>
           {photos.length > 1 && (
@@ -1134,6 +1316,12 @@ function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, bestMatch = f
               ? <>{rooms.length} room type{rooms.length === 1 ? "" : "s"} · from <strong>{formatCurrency(cheapestRoom)}</strong> / room / night</>
               : "Standard 2-person room"}
           </p>
+          {cheapestBeds && (
+            <p className="to-hotel-beds">
+              <FaBed aria-hidden="true" />
+              {describeBeds(cheapestBeds)} · sleeps {bedPlaces(cheapestBeds)}
+            </p>
+          )}
 
           <ul className="to-chips">
             <li><FiCoffee aria-hidden="true" />{hotel.mealPlan || "Room only"}</li>
@@ -1143,7 +1331,7 @@ function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, bestMatch = f
 
           <div className="to-hotel-foot">
             <div className="to-price">
-              <small>Trip total with this stay</small>
+              <small>From, with this stay</small>
               <strong>{Number.isFinite(estimate) ? formatCurrency(estimate) : "—"}</strong>
               {overBudget > 0 && <span className="to-over"><FiAlertCircle aria-hidden="true" /> +{formatCurrency(overBudget)} over budget</span>}
             </div>
@@ -1166,7 +1354,7 @@ function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, bestMatch = f
 }
 
 function StaySection({
-  starsAvailable, starFilter, onStarFilter, visibleHotels, currentHotelId, onSelectHotel, bestMatchHotelId, recommendedHotelId,
+  starsAvailable, starFilter, onStarFilter, visibleHotels, currentHotelId, onSelectHotel, recommendedHotelId,
   stayTypeFilter, onStayTypeFilter, mealFilter, onMealFilter, mealOptions = [], amenityFilter, onAmenityFilter, amenityOptions,
   minimumRating, onMinimumRating, staySort, onStaySort, stayPriceFilter, onStayPriceFilter, hotelEstimate, budgetCap,
   totalHotels, renderDetails, roomsOpen = false, onEditRooms, onCloseRooms,
@@ -1218,7 +1406,7 @@ function StaySection({
         <label className="to-sort">
           <span>Sort</span>
           <select value={staySort} onChange={(event) => onStaySort(event.target.value)}>
-            <option value="best">Best match</option>
+            <option value="recommended">Recommended</option>
             <option value="cheapest">Cheapest</option>
             <option value="rating">Rating</option>
           </select>
@@ -1240,7 +1428,6 @@ function StaySection({
             key={hotel.id}
             hotel={hotel}
             selected={String(hotel.id) === String(currentHotelId)}
-            bestMatch={String(hotel.id) === String(bestMatchHotelId)}
             recommended={Boolean(recommendedHotelId) && String(hotel.id) === String(recommendedHotelId)}
             overBudget={Math.max(0, hotelEstimate(hotel) - budgetCap)}
             estimate={hotelEstimate(hotel)}
@@ -1267,8 +1454,13 @@ function StaySection({
 }
 
 // The room, number of rooms and meals for the selected hotel (shown inside its card).
-function StaySelectionDetails({ hotel, dayTrip = false, rooms, selectedRoom, roomCount, minimumRooms, foodSelections, onSelectRoom, onRoomsChange, onFoodChange, rules }) {
+function StaySelectionDetails({
+  hotel, dayTrip = false, rooms, selectedRoom, roomCount, minimumRooms, extraBeds = 0, minExtraBeds = 0, maxExtraBeds = 0,
+  foodSelections, onSelectRoom, onRoomsChange, onExtraBedsChange, onFoodChange, rules,
+}) {
   if (!hotel) return null;
+  const policy = hotelBedPolicy(hotel);
+  const extraBedCost = extraBeds * policy.extraBedPricePerNight;
   const menu = hotelMealMenu(hotel, rules);
   const mealPlan = mealPlanOf(hotel);
   const mealsCovered = mealsCoveredOf(hotel);
@@ -1286,7 +1478,10 @@ function StaySelectionDetails({ hotel, dayTrip = false, rooms, selectedRoom, roo
       <div className="to-custom-grid">
         <fieldset className="to-rooms" disabled={dayTrip}>
           <legend>Room type</legend>
-          {rooms.map((room) => (
+          {rooms.map((room) => {
+            const beds = roomBeds(room);
+            const places = bedPlaces(beds);
+            return (
             <label key={room.id} className={`to-room${selectedRoom?.id === room.id ? " is-on" : ""}${room.available === false ? " is-off" : ""}`}>
               <input
                 type="radio"
@@ -1297,11 +1492,22 @@ function StaySelectionDetails({ hotel, dayTrip = false, rooms, selectedRoom, roo
               />
               <span className="to-room-text">
                 <b>{room.label}</b>
-                <small><FiUsers aria-hidden="true" /> Up to {room.capacity} guests{room.available === false ? " · unavailable" : ""}</small>
+                <small>
+                  <FiUsers aria-hidden="true" />
+                  Up to {room.capacity} guests{policy.extraBedsPerRoom > 0 ? ` + ${policy.extraBedsPerRoom} extra bed${policy.extraBedsPerRoom === 1 ? "" : "s"}` : ""}
+                  {room.available === false ? " · unavailable" : ""}
+                </small>
+                <small className="to-room-beds"><FaBed aria-hidden="true" /> {places ? describeBeds(beds) : "No beds set"}</small>
+                {policy.freeBedAge > 0 && (
+                  <small className="to-room-kids">
+                    <FiUsers aria-hidden="true" /> A child up to {policy.freeBedAge} shares free
+                  </small>
+                )}
               </span>
               <span className="to-room-price">{formatCurrency(room.pricePerRoomPerNight)}<small>/ room / night</small></span>
             </label>
-          ))}
+            );
+          })}
         </fieldset>
 
         <div className="to-stepper-box">
@@ -1314,6 +1520,51 @@ function StaySelectionDetails({ hotel, dayTrip = false, rooms, selectedRoom, roo
           {!dayTrip && <small>Your group needs at least {minimumRooms} room{minimumRooms === 1 ? "" : "s"}.</small>}
         </div>
       </div>
+
+      {!dayTrip && (
+        <div className="to-bed-notes">
+          <p className="to-bed-rule">
+            <FaBed aria-hidden="true" />
+            Children up to {policy.freeBedAge} share a bed free
+            <span>
+              {policy.extraBedsPerRoom > 0
+                ? `Up to ${policy.extraBedsPerRoom} extra bed${policy.extraBedsPerRoom === 1 ? "" : "s"} per room${
+                  policy.extraBedPricePerNight > 0 ? ` at ${formatCurrency(policy.extraBedPricePerNight)} / night` : " at no extra cost"
+                }`
+                : "No extra beds in these rooms"}
+            </span>
+          </p>
+          {policy.extraBedsPerRoom > 0 && (
+            <div className={`to-bed-extra${extraBeds > 0 ? " is-on" : ""}`}>
+              <FaBed aria-hidden="true" />
+              <span className="to-bed-extra-text">
+                Extra beds
+                <small>
+                  {minExtraBeds > 0
+                    ? `${minExtraBeds} needed for your group`
+                    : maxExtraBeds > 0 ? "Optional, up to the hotel limit" : "Not available"}
+                </small>
+              </span>
+              <div className="to-bed-stepper">
+                <button
+                  type="button"
+                  aria-label="One less extra bed"
+                  disabled={extraBeds <= minExtraBeds}
+                  onClick={() => onExtraBedsChange(extraBeds - 1)}
+                >−</button>
+                <output aria-live="polite">{extraBeds}</output>
+                <button
+                  type="button"
+                  aria-label="One more extra bed"
+                  disabled={extraBeds >= maxExtraBeds}
+                  onClick={() => onExtraBedsChange(extraBeds + 1)}
+                >+</button>
+              </div>
+              <b>{extraBeds === 0 ? "Not added" : extraBedCost > 0 ? `${formatCurrency(extraBedCost)} / night` : "Free"}</b>
+            </div>
+          )}
+        </div>
+      )}
 
       <p className="to-mealplan">
         <FiCoffee aria-hidden="true" /> Meal plan: <strong>{mealPlan}</strong>
@@ -1361,7 +1612,7 @@ function StaySelectionDetails({ hotel, dayTrip = false, rooms, selectedRoom, roo
 
 function TicketSection({
   tickets, currentTicketKey, onSelectTicket, onChangeTravelDate, tripDate, tripDays = 1,
-  minDate = "", maxDate = "", isReturn = false, bestMatchKey = "",
+  minDate = "", maxDate = "", isReturn = false,
   pickupCityName = "", destinationName = "",
 }) {
   const [modeFilter, setModeFilter] = useState("All");
@@ -1435,7 +1686,7 @@ function TicketSection({
             </span>
             {isOtherDate
               ? <span className="to-ribbon is-other-date"><FiCalendar aria-hidden="true" /> {formatTripDate(nextLegDate)}</span>
-              : key === bestMatchKey && <span className="to-ribbon is-inline"><FiStar aria-hidden="true" /> Best match</span>}
+              : null}
           </span>
 
           {(reportPoint || ticket.pickupType === "door") && (
@@ -1713,7 +1964,7 @@ const BEST_TIME_ICON = {
   Night: FiMoon,
 };
 
-function ActivityOptionsSection({ destination, tripData, rules, budgetCap, currentTotal, onChange, onRaiseBudget, bestMatchActivityKeys = [], scheduleContext }) {
+function ActivityOptionsSection({ destination, tripData, rules, budgetCap, currentTotal, onChange, onRaiseBudget, scheduleContext }) {
   const [previewPlace, setPreviewPlace] = useState(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
@@ -1861,7 +2112,6 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
                           <span className="to-act-check" aria-hidden="true"><FiCheck /></span>
                           <span className="to-act-name">
                             {activity ? activity.name : visitLabel}
-                            {bestMatchActivityKeys.includes(key) && <em>Best match</em>}
                           </span>
                           <span className="to-act-price">{cost > 0 ? <>{formatCurrency(cost)}<small> / person</small></> : "Free"}</span>
                         </label>

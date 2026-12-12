@@ -7,6 +7,7 @@
 //   footer                           { label, note, linkText, to, state }  the "switch to the other page" block
 import { Link } from "react-router-dom";
 import { FiArrowRight } from "react-icons/fi";
+import BackButton from "./BackButton";
 import "./AuthShell.css";
 
 export default function AuthShell({ kicker, title, accent, text, points = [], heading, footer, className = "", children }) {
@@ -14,6 +15,9 @@ export default function AuthShell({ kicker, title, accent, text, points = [], he
     <main className={`auth-page ${className}`.trim()}>
       <div className="auth-card">
         <aside className="auth-visual">
+          <div className="auth-back">
+            <BackButton to="/" tone="dark" />
+          </div>
           <div className="auth-visual-content">
             {kicker && <span className="auth-kicker">{kicker}</span>}
             <p className="auth-visual-title">

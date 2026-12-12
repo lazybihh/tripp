@@ -1,0 +1,248 @@
+/* AdminDestinationTransport: styling for Destination > Transport (routes, filters, ticket classes, schedule times).
+   Scoped to .destination-transport-editor. Header, tabs, section cards and the save bar are in AdminDestinationForm.css. */
+
+/* ---------- Inputs ---------- */
+.destination-transport-editor .sf-field > span,
+.destination-transport-editor .tp-two-col label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-text);
+}
+.destination-transport-editor .planner-fields-group input:not([type="checkbox"]):not([type="file"]):not(.sf-hotel-name),
+.destination-transport-editor .planner-fields-group select,
+.destination-transport-editor .planner-fields-group textarea {
+  box-sizing: border-box;
+  min-height: var(--dp-field-h);
+  padding: 8px 12px;
+  border: 1px solid #c9d9ea;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.destination-transport-editor .planner-fields-group textarea { line-height: 1.5; }
+.destination-transport-editor .planner-fields-group input:focus,
+.destination-transport-editor .planner-fields-group select:focus,
+.destination-transport-editor .planner-fields-group textarea:focus {
+  outline: none;
+  border-color: var(--admin-primary);
+  box-shadow: var(--dp-ring);
+}
+.destination-transport-editor ::placeholder { color: #8da2b6; }
+.destination-transport-editor input[type="checkbox"] { accent-color: var(--admin-primary); }
+
+/* ---------- Shared button system ---------- */
+.destination-transport-editor .tp-btn,
+.destination-transport-editor .sf-btn,
+.destination-transport-editor .planner-fields-group-title button,
+.destination-transport-editor .planner-class-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #c9d9ea;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.destination-transport-editor .tp-btn:hover,
+.destination-transport-editor .sf-btn:hover,
+.destination-transport-editor .planner-fields-group-title button:hover,
+.destination-transport-editor .planner-class-actions button:hover {
+  border-color: var(--admin-primary);
+  background: var(--admin-info-bg);
+  color: var(--admin-primary);
+}
+.destination-transport-editor .tp-btn:focus-visible,
+.destination-transport-editor .sf-btn:focus-visible { outline: none; box-shadow: var(--dp-ring); border-color: var(--admin-primary); }
+.destination-transport-editor .tp-btn:disabled,
+.destination-transport-editor .sf-btn:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+
+.destination-transport-editor .tp-btn-primary,
+.destination-transport-editor .sf-btn-primary,
+.destination-transport-editor .planner-fields-group-title .tp-btn-primary {
+  border-color: var(--admin-primary);
+  background: var(--admin-primary);
+  color: #fff;
+}
+.destination-transport-editor .tp-btn-primary:hover,
+.destination-transport-editor .sf-btn-primary:hover,
+.destination-transport-editor .planner-fields-group-title .tp-btn-primary:hover {
+  border-color: var(--admin-accent-strong);
+  background: var(--admin-accent-strong);
+  color: #fff;
+}
+.destination-transport-editor .tp-btn-danger,
+.destination-transport-editor .sf-btn-danger {
+  border-color: #efc4bf;
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
+}
+.destination-transport-editor .tp-btn-danger:hover,
+.destination-transport-editor .sf-btn-danger:hover {
+  border-color: var(--admin-danger);
+  background: var(--admin-danger);
+  color: #fff;
+}
+.destination-transport-editor .tp-btn-soft {
+  border-color: transparent;
+  background: var(--admin-info-bg);
+  color: var(--admin-primary);
+}
+.destination-transport-editor .tp-btn-icon { width: 36px; padding: 0; font-size: 18px; }
+.destination-transport-editor .sf-btn-quiet { color: var(--admin-danger); border-color: transparent; background: transparent; }
+.destination-transport-editor .sf-btn-quiet:hover { background: var(--admin-danger-bg); border-color: #efc4bf; color: var(--admin-danger); }
+
+/* ---------- Group titles inside the editors ---------- */
+.destination-transport-editor .planner-fields-group { padding-top: 0; border-top: 0; gap: 16px; }
+.destination-transport-editor .planner-fields-group-title h4 { font-size: 16px; font-weight: 700; }
+.destination-transport-editor .planner-fields-hint { font-size: 13.5px; line-height: 1.55; }
+
+/* =========================================================
+   TRANSPORT
+========================================================= */
+.destination-transport-editor .tp-coverage-details {
+  padding: 0;
+  border: 1px solid var(--dp-line);
+  border-radius: var(--dp-radius);
+  background: #fff;
+  overflow: hidden;
+}
+.destination-transport-editor .tp-coverage-details > summary {
+  padding: 13px 16px;
+  font-size: 14px;
+  color: var(--admin-text);
+  background: var(--dp-soft);
+}
+.destination-transport-editor .tp-coverage-details > summary small { font-size: 12.5px; }
+.destination-transport-editor .tp-coverage-wrap { margin: 0; padding: 12px 16px 16px; }
+.destination-transport-editor .tp-coverage-table { font-size: 13px; }
+.destination-transport-editor .tp-coverage-table th,
+.destination-transport-editor .tp-coverage-table td { padding: 8px 10px; border-bottom: 1px solid var(--dp-line); }
+.destination-transport-editor .tp-cov-cell { min-width: 52px; min-height: 30px; font-size: 12px; border-radius: 6px; }
+.destination-transport-editor .tp-cov-cell:hover { border-color: currentColor; }
+
+.destination-transport-editor .tp-filter-bar {
+  top: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--dp-line);
+  border-radius: var(--dp-radius);
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(11, 41, 66, 0.06);
+}
+.destination-transport-editor .tp-filter-controls { gap: 10px; }
+.destination-transport-editor .tp-filter-controls input[type="search"] { min-width: 200px; }
+.destination-transport-editor .tp-problems-toggle { font-size: 13px; padding: 0 6px; }
+.destination-transport-editor .tp-filter-meta { font-size: 13px; }
+.destination-transport-editor .tp-clear-filters { min-height: 32px; }
+
+.destination-transport-editor .tp-empty-state {
+  padding: 28px;
+  border: 1px dashed #b7cde3;
+  border-radius: var(--dp-radius);
+  background: var(--dp-soft);
+  font-size: 14px;
+}
+
+.destination-transport-editor .tp-groups { gap: 16px; }
+.destination-transport-editor .tp-group {
+  border: 1px solid var(--dp-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(11, 41, 66, 0.05);
+}
+.destination-transport-editor .tp-group-head {
+  padding: 12px 18px;
+  background: var(--dp-soft);
+  border-bottom: 1px solid var(--dp-line);
+  font-size: 14px;
+}
+.destination-transport-editor .tp-group-head span { background: var(--admin-primary); color: #fff; font-size: 12px; padding: 2px 9px; }
+
+.destination-transport-editor .tp-row { padding: 14px 18px; gap: 16px; }
+.destination-transport-editor .tp-row:hover { background: #f8fbfe; }
+.destination-transport-editor .tp-item-card + .tp-item-card { border-top: 1px solid var(--dp-line); }
+.destination-transport-editor .tp-item-card.is-expanded > .tp-row { background: var(--admin-info-bg); }
+.destination-transport-editor .tp-row-main { gap: 14px; }
+.destination-transport-editor .tp-row-icon { width: 38px; height: 38px; border-radius: 10px; font-size: 16px; }
+.destination-transport-editor .tp-row-title strong { font-size: 14.5px; }
+.destination-transport-editor .tp-row-title small { font-size: 13px; }
+.destination-transport-editor .tp-row-price { font-size: 14px; }
+.destination-transport-editor .tp-badge { padding: 3px 9px; font-size: 12px; }
+.destination-transport-editor .tp-row-actions { gap: 8px; }
+
+.destination-transport-editor .tp-dup-bar {
+  padding: 12px 18px;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border-top: 1px solid #ecd9a8;
+}
+
+.destination-transport-editor .tp-expand-panel {
+  gap: 18px;
+  padding: 20px 18px;
+  background: var(--dp-soft);
+  border-top: 1px solid var(--dp-line);
+}
+.destination-transport-editor .tp-expand-section {
+  padding: 16px 18px;
+  border: 1px solid var(--dp-line);
+  border-radius: var(--dp-radius);
+  background: #fff;
+}
+.destination-transport-editor .tp-expand-section h5 { margin: 0 0 4px; font-size: 13px; letter-spacing: 0.05em; }
+.destination-transport-editor .tp-helper { margin: 0 0 14px; font-size: 13px; line-height: 1.5; }
+.destination-transport-editor .tp-two-col { gap: 14px 18px; }
+.destination-transport-editor .tp-two-col label { gap: 6px; }
+.destination-transport-editor .tp-active-toggle {
+  padding: 0 12px;
+  border: 1px solid var(--dp-line);
+  border-radius: 8px;
+  background: var(--dp-soft);
+}
+.destination-transport-editor .planner-transport-panel {
+  margin-top: 14px;
+  padding: 0 14px 14px;
+  border: 1px solid var(--dp-line);
+  border-radius: var(--dp-radius);
+  background: var(--dp-soft);
+}
+.destination-transport-editor .planner-transport-panel > summary { padding: 12px 0; font-size: 13.5px; font-weight: 700; color: var(--admin-primary); cursor: pointer; }
+.destination-transport-editor .tp-price-review input { border-color: #d9a521 !important; background: var(--admin-warning-bg) !important; }
+.destination-transport-editor .tp-ticket-warning { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--admin-warning-bg); color: var(--admin-warning); font-size: 13px; font-weight: 600; }
+
+.destination-transport-editor .tp-class-table { border: 1px solid var(--dp-line); border-radius: var(--dp-radius); border-collapse: separate; border-spacing: 0; overflow: hidden; margin-bottom: 14px; }
+.destination-transport-editor .tp-class-table th {
+  padding: 10px 12px;
+  background: var(--dp-soft);
+  border-bottom: 1px solid var(--dp-line);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.destination-transport-editor .tp-class-table td { padding: 8px 12px; border-bottom: 1px solid var(--dp-line); }
+.destination-transport-editor .tp-class-table tr:last-child td { border-bottom: 0; }
+.destination-transport-editor .planner-class-actions { gap: 8px; }
+
+
+@media (max-width: 900px) {
+  .destination-transport-editor .tp-row { flex-wrap: wrap; }
+  .destination-transport-editor .tp-row-main { grid-template-columns: auto minmax(0, 1fr); }
+  .destination-transport-editor .tp-row-price,
+  .destination-transport-editor .tp-row-badges { grid-column: 2; }
+  .destination-transport-editor .tp-row-actions { width: 100%; justify-content: flex-end; }
+  .destination-transport-editor .tp-two-col { grid-template-columns: 1fr; }
+}

@@ -7,6 +7,7 @@ import { getPartyUnits, normalizeTripParty } from "./party.js";
 import { capValue, tierFor, withDefaults } from "./ruleMerge.js";
 import { hotelMealMenu } from "./meals.js";
 import { hotelRoomTypes, selectedRoom } from "./pricing.js";
+import { extraBedsForRooms, extraBedsOf, roomsForParty } from "./beds.js";
 import { getTripCostBreakdownCore as sharedCostCore } from "./pricing.js";
 
 export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, { requirePickupAddress = false } = {}, activityCost) {
@@ -70,8 +71,8 @@ export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, 
       new Set(trip.activities).size !== trip.activities.length) {
       return { ok: false, message: "Choose activities from the available list." };
     }
-    if (trip.activities.some((key) => typeof key !== "string") ||
-      resolvePlaceActivityKeys(destination, trip.activities).length !== trip.activities.length) {
+    if (trip.activities.some((key) => typeof key !== "string" ||
+      resolvePlaceActivityKeys(destination, [key]).length === 0)) {
       return { ok: false, message: "Choose only activities offered at this destination." };
     }
   }
@@ -91,13 +92,20 @@ export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, 
   if (hotel) {
     const room = selectedRoom(hotel, trip);
     const partyCost = getPartyUnits(trip, settings);
-    const minimumRooms = room && partyCost
-      ? Math.ceil(partyCost.countedGuests / Number(room.capacity || 2))
-      : 0;
+    const minimumRooms = room && partyCost ? roomsForParty(hotel, room, partyCost).rooms : 0;
     const requestedRooms = optionalNumber(trip.rooms) ?? minimumRooms;
     if (days > 1 && requestedRooms > 50) return { ok: false, message: "Room count cannot exceed 50." };
     if (days > 1 && (!Number.isInteger(requestedRooms) || requestedRooms < minimumRooms)) {
       return { ok: false, message: `Choose at least ${minimumRooms} room${minimumRooms === 1 ? "" : "s"} for your group.` };
+    }
+    if (days > 1 && room && partyCost) {
+      const neededExtraBeds = extraBedsForRooms(hotel, room, partyCost, requestedRooms);
+      const maxExtraBeds = requestedRooms * extraBedsOf(hotel);
+      const wantedExtraBeds = optionalNumber(trip.extraBeds);
+      if (wantedExtraBeds !== undefined &&
+        (!Number.isInteger(wantedExtraBeds) || wantedExtraBeds < neededExtraBeds || wantedExtraBeds > maxExtraBeds)) {
+        return { ok: false, message: "Choose a valid number of extra beds for these rooms." };
+      }
     }
     const menu = hotelMealMenu(hotel, settings);
     const foodSelections = Array.isArray(trip.foodSelections) ? trip.foodSelections : [];

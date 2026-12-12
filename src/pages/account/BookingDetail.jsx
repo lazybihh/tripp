@@ -10,6 +10,7 @@ import { accountService, bookingActions } from "../../services/accountService";
 import { PROGRESS_STEPS, canCancel, formatRupees, statusInfo } from "../../services/bookingStatus";
 import { describePartyText, formatTripDate } from "../../services/format";
 import { useApiData } from "../../hooks/useApiData";
+import BackButton from "../../components/BackButton";
 import "./Account.css";
 import "./AccountPages.css";
 
@@ -113,6 +114,7 @@ export default function BookingDetail({ guest = false }) {
 
   return wrap(
     <>
+      <div className="back-row"><BackButton to={back} tone="light" /></div>
       <section className="account-card">
         <div className="account-section-heading">
           <div><span>{booking.id}</span><h2>{booking.destination}</h2></div>
@@ -157,6 +159,8 @@ export default function BookingDetail({ guest = false }) {
           {booking.outbound?.reportPoint && <div><small>Report at (going)</small><strong>{booking.outbound.reportPoint}</strong></div>}
           {booking.return?.reportPoint && <div><small>Report at (return)</small><strong>{booking.return.reportPoint}</strong></div>}
           {booking.hotel?.name && <div><small>Stay</small><strong>{booking.hotel.name}</strong></div>}
+          {Number(booking.rooms) > 0 && <div><small>Rooms</small><strong>{booking.rooms}</strong></div>}
+          {Number(booking.extraBeds) > 0 && <div><small>Extra beds</small><strong>{booking.extraBeds}</strong></div>}
           {contact.name && <div><small>Main traveller</small><strong>{contact.name}</strong></div>}
           {booking.customerPhone && <div><small>Mobile</small><strong>{booking.customerPhone}</strong></div>}
         </div>

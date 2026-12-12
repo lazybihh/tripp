@@ -20,6 +20,8 @@ import Destination, { defaultDestinations, defaultPlannerCatalogs } from "../mod
 import Policy, { defaultPolicies } from "../models/Policy.js";
 import Settings, { defaultSettings } from "../models/Settings.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
+import { PLACE_CATALOG_VERSION, starterPlacesFor } from "../../shared/defaultPlaceCatalog.js";
+import { GOA_INVENTORY_VERSION, backfillHotelBedSamples } from "../../shared/goaSeedInventory.js";
 
 // A fresh copy, so the default objects in the model files are never changed by accident.
 const copy = (value) => structuredClone(value);
@@ -47,6 +49,28 @@ export async function createDefaultData() {
     if (Model === ExploreContent) record.categories = copy(defaultExploreCategories);
     await Model.create(record);
     created.push(Model.modelName);
+  }
+
+  // ---- Home page: bring an existing record up to date ----
+  // The "Stay Highlights" hotel list was removed (hotels now come from each destination's Stays page)
+  // and the "See all stays" popup got editable texts. Existing databases are never re-seeded,
+  // so add the missing keys (admin edits are kept) and drop the old list.
+  const home = await HomeContent.findOne();
+  if (home) {
+    let changed = false;
+    for (const part of ["content", "saved", "original"]) {
+      const data = { ...(home[part] || {}) };
+      if ("home.stays.stays" in data) { delete data["home.stays.stays"]; changed = true; }
+      for (const [key, value] of Object.entries(defaultHomeContent)) {
+        if (key.startsWith("home.stays.") && !(key in data)) { data[key] = copy(value); changed = true; }
+      }
+      home[part] = data;
+      home.markModified(part);
+    }
+    if (changed) {
+      await home.save();
+      created.push("Home (Stay Highlights update)");
+    }
   }
 
   // ---- policies ----
@@ -112,7 +136,100 @@ export async function createDefaultData() {
     created.push(`Destination pickup backfill (${backfilledDestinations})`);
   }
 
+  // ---- backfill sample ticket run dates onto already-seeded destinations ----
+  // A saved route that already has dates or weekdays keeps them. Only blank routes get the sample dates.
+  const datedRows = await Destination.find({ id: { $in: Object.keys(defaultPlannerCatalogs) } });
+  let datedDestinations = 0;
+  for (const row of datedRows) {
+    const seedTransport = defaultPlannerCatalogs[row.id]?.transport;
+    if (!Array.isArray(seedTransport)) continue;
+    const updated = backfillTransportRunDates(row.data, seedTransport);
+    if (updated === row.data) continue;
+    row.data = updated;
+    row.markModified("data");
+    await row.save();
+    datedDestinations += 1;
+  }
+  if (datedDestinations > 0) {
+    created.push(`Destination sample ticket dates (${datedDestinations})`);
+  }
+
+  // ---- backfill beds and the family bed policy onto already-seeded hotels ----
+  // Blank bed fields get the sample values; the auto-made legacy room is replaced. Admin edits are kept.
+  const bedRows = await Destination.find({ id: { $in: Object.keys(defaultPlannerCatalogs) } });
+  let bedDestinations = 0;
+  for (const row of bedRows) {
+    const updated = backfillHotelBedSamples(row.data);
+    if (updated === row.data) continue;
+    row.data = updated;
+    row.markModified("data");
+    await row.save();
+    bedDestinations += 1;
+  }
+  if (bedDestinations > 0) {
+    created.push(`Destination hotel beds (${bedDestinations})`);
+  }
+
+  // ---- one-time flag for destinations whose places an admin already saved ----
+  const flaggedDestinations = await flagAdminEditedPlaces();
+  if (flaggedDestinations > 0) {
+    created.push(`Destination admin edit flag (${flaggedDestinations})`);
+  }
+
   console.log(created.length ? "Created default data: " + created.join(", ") : "Default data already exists - nothing to create.");
+}
+
+// True when a saved destination already holds places that the starter lists must never replace, so the
+// flag has to be added. A destination the admin created always counts. A seeded destination counts when
+// the current starter version is stamped: its places can no longer be told apart from an admin edit,
+// so they are kept. An old record without that stamp is still upgraded once by the normalizer.
+export function needsPlacesEditedByAdminFlag(destination) {
+  const planner = destination?.planner;
+  if (!planner || typeof planner !== "object" || Array.isArray(planner)) return false;
+  if (planner.placesEditedByAdmin === true) return false;
+  const places = Array.isArray(planner.places) ? planner.places : [];
+  if (!places.length) return false;
+  if (!starterPlacesFor(destination?.id)) return true; // the admin created this destination
+  return planner.placeCatalogVersion === PLACE_CATALOG_VERSION ||
+    planner.goaInventoryVersion === GOA_INVENTORY_VERSION;
+}
+
+// One-time startup migration. It only adds the flag; the stored places are kept exactly as they are.
+export async function flagAdminEditedPlaces() {
+  const rows = await Destination.find();
+  let flagged = 0;
+  for (const row of rows) {
+    const data = row.data || {};
+    if (!needsPlacesEditedByAdminFlag(data)) continue;
+    row.data = { ...data, planner: { ...data.planner, placesEditedByAdmin: true } };
+    row.markModified("data");
+    await row.save();
+    flagged += 1;
+  }
+  return flagged;
+}
+
+// Adds the sample run dates (daysOfWeek / availableDates) to routes that have none yet.
+// Returns the same object when nothing changed, so the caller can skip the save.
+export function backfillTransportRunDates(data, seedTransport = []) {
+  const current = Array.isArray(data?.planner?.transport) ? data.planner.transport : [];
+  const seedById = new Map(seedTransport.map((item) => [item.id, item]));
+  let changed = false;
+  const merged = current.map((item) => {
+    if (!item || typeof item !== "object") return item;
+    const seed = seedById.get(item.id);
+    if (!seed) return item;
+    const hasDays = Array.isArray(item.daysOfWeek) && item.daysOfWeek.length > 0;
+    const hasDates = Array.isArray(item.availableDates) && item.availableDates.length > 0;
+    if (hasDays || hasDates) return item;
+    const days = Array.isArray(seed.daysOfWeek) && seed.daysOfWeek.length ? [...seed.daysOfWeek] : null;
+    const dates = Array.isArray(seed.availableDates) && seed.availableDates.length ? [...seed.availableDates] : null;
+    if (!days && !dates) return item;
+    changed = true;
+    return { ...item, ...(days ? { daysOfWeek: days } : {}), ...(dates ? { availableDates: dates } : {}) };
+  });
+  if (!changed) return data;
+  return { ...data, planner: { ...data.planner, transport: merged } };
 }
 
 export function backfillDestinationPickupTransport(data, seedTransport = []) {

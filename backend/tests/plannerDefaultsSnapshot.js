@@ -1,7 +1,6 @@
-// Snapshot of the Settings default as it was stored in memdb BEFORE the planner rules moved
-// to shared/planner/. Values AND key order are compared, so the stored document is checked as
-// JSON text. plannerDefaultsSnapshot.json is read-only: do not regenerate it. If this fails,
-// undo the change that broke it.
+// Snapshot of the Settings default as stored in memdb. Values AND key order are compared, so
+// the stored document is checked as JSON text. Regenerate only after an intentional settings
+// contract change, and review the exact added/changed fields.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

@@ -13,6 +13,7 @@ const tripDraftSchema = new mongoose.Schema(
     kidAges: [Number],
     timeOfDay: String,
     rooms: Number,
+    extraBeds: Number,
     roomTypeId: String,
     hotel: Mixed,
     mealPlan: String,

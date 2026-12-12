@@ -87,6 +87,18 @@ export const DEFAULT_PLANNER_RULES = {
       "safety": 45
     }
   },
+  "dayTimes": {
+    "dayStart": "10:00 AM",
+    "morningEndsAt": "12:00 PM",
+    "eveningStartsAt": "05:00 PM",
+    "nightStartsAt": "09:00 PM",
+    "eveningEndsAt": "11:00 PM",
+    "dayEnd": "06:00 PM",
+    "latestFirstActivity": "08:00 PM",
+    "breakfastStartsAt": "08:00 AM",
+    "lunchStartsAt": "01:00 PM",
+    "dinnerStartsAt": "08:00 PM"
+  },
   "travelTypes": [
     {
       "name": "Solo",

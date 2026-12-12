@@ -21,6 +21,7 @@ import "./Contact.css";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/contactService";
 import { messagesService } from "../services/contactService";
+import { useSiteSettings } from "../hooks/useSiteSettings";
 
 const PHONE_DISPLAY = "+91 98765 43210";
 const PHONE_LINK = "tel:+919876543210";
@@ -42,6 +43,7 @@ const HELP_ICONS = [FiMap, FiCompass, FiUsers];
 
 const Contact = () => {
   const { t, on } = useContent(pageContentService);
+  const { email: siteEmail, phone: sitePhone } = useSiteSettings();
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [status, setStatus] = useState("idle"); // idle | sending | sent
   const [error, setError] = useState("");
@@ -77,7 +79,9 @@ const Contact = () => {
 
   const city = t("contact.page.text20") || "your next trip";
   const stampText = `HELLO FROM ${city.toUpperCase()} ✦`;
-  const email = t("contact.page.text24") || t("contact.page.text6");
+  const email = siteEmail || t("contact.page.text24") || t("contact.page.text6");
+  const phone = sitePhone || PHONE_DISPLAY;
+  const phoneLink = `tel:${phone.replace(/[^\d+]/g, "")}`;
 
   const helpCards = [
     { title: "text39", body: "text40", cta: "text41", link: "link1" },
@@ -124,14 +128,14 @@ const Contact = () => {
 
           <div className="contact-hero-info">
 
-            <a href={`mailto:${t("contact.page.text6")}`}>
+            <a href={`mailto:${email}`}>
               <span className="contact-hero-icon"><FiMail /></span>
-              {t("contact.page.text6")}
+              {email}
             </a>
 
-            <a href={PHONE_LINK}>
+            <a href={phoneLink}>
               <span className="contact-hero-icon"><FiPhone /></span>
-              {PHONE_DISPLAY}
+              {phone}
             </a>
 
           </div>
@@ -378,7 +382,7 @@ const Contact = () => {
 
             <div>
               <span>{soft(t("contact.page.text26"))}</span>
-              <h3><a href={PHONE_LINK}>{PHONE_DISPLAY}</a></h3>
+              <h3><a href={phoneLink}>{phone}</a></h3>
               <p>
                 {t("contact.page.text27")}
                 <br />

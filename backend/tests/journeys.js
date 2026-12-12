@@ -477,6 +477,47 @@ let memberBooking;
   ok("an administrator can read the notification list with each email status (customers and visitors cannot)");
 }
 
+// =============== 13. STARTUP FLAG FOR ADMIN-SAVED PLACES ===============
+{
+  const { flagAdminEditedPlaces, needsPlacesEditedByAdminFlag } = await import("../config/defaultData.js");
+  const customPlaces = [{ id: "place-our-own-stop", name: "Our Own Stop", interest: "Beaches",
+    entryCostPerPerson: 10, durationHours: 1,
+    activities: [{ id: "activity-our-own-walk", name: "Our Own Walk", costPerPerson: 20 }] }];
+  // A destination the admin created. Its name matches a seeded one.
+  await Destination.create({ id: "manali-ours", slug: "manali-ours", published: true, position: 20,
+    data: { id: "manali-ours", slug: "manali-ours", name: "Manali", published: true,
+      planner: { enabled: true, places: structuredClone(customPlaces) } } });
+  // An old record: the starter list was stamped, then the admin renamed one place.
+  const manaliSeed = defaultDestinations.find((d) => d.id === "manali");
+  const editedSeed = migratePlaces(structuredClone(manaliSeed));
+  editedSeed.planner.places[0] = { ...editedSeed.planner.places[0], name: "Admin Renamed Valley" };
+  await Destination.create({ id: "manali", slug: "manali", published: true, position: 21, data: editedSeed });
+  // An old-style record: places from an older starter version, never saved by the admin.
+  const oldStyle = { id: "jaipur", slug: "jaipur", name: "Jaipur", published: true, position: 22,
+    planner: { enabled: true, placeCatalogVersion: "starter-six-places-three-activities-v1",
+      places: [{ id: "place-old-bazaar", name: "Old Bazaar", interest: "Shopping", entryCostPerPerson: 0,
+        durationHours: 2, activities: [{ id: "activity-old-shop", name: "Old Shop", costPerPerson: 0 }] }] } };
+  await Destination.create({ id: "jaipur", slug: "jaipur", published: true, position: 22, data: oldStyle });
+
+  assert.equal(needsPlacesEditedByAdminFlag({ id: "manali-ours", planner: { places: customPlaces } }), true,
+    "a destination the admin created needs the flag");
+  assert.equal(needsPlacesEditedByAdminFlag(oldStyle), false,
+    "an old-style record without the current starter version is not flagged");
+  const flagged = await flagAdminEditedPlaces();
+  assert(flagged >= 2, "the startup migration flags the admin-saved destinations");
+  const ours = await Destination.findOne({ id: "manali-ours" });
+  const seeded = await Destination.findOne({ id: "manali" });
+  const oldRow = await Destination.findOne({ id: "jaipur" });
+  assert.equal(ours.data.planner.placesEditedByAdmin, true);
+  assert.equal(seeded.data.planner.placesEditedByAdmin, true);
+  assert.deepEqual(ours.data.planner.places, customPlaces, "the migration keeps the places of a new destination");
+  assert.deepEqual(seeded.data.planner.places, editedSeed.planner.places, "the migration keeps the places of an edited seed");
+  assert.notEqual(oldRow.data.planner.placesEditedByAdmin, true, "an old-style record is not flagged");
+  assert.deepEqual(oldRow.data.planner.places, oldStyle.planner.places, "the migration keeps old-style places");
+  assert.equal(await flagAdminEditedPlaces(), 0, "the migration runs once");
+  ok("the startup migration flags admin-saved places and keeps them as they are");
+}
+
 server.close();
 console.log(`\nJourney tests passed (${passed} checks).`);
 console.log("These used an in-memory database, the console SMS provider and the mock payment gateway.");

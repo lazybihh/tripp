@@ -402,6 +402,8 @@ const rishikesh = [
   }),
 ];
 
+import { goaStarterPlaces } from "./goaSeedInventory.js";
+
 const catalogs = { manali, jaipur, kerala, rishikesh };
 
 // A fresh copy for each destination id, or null when that destination keeps its own list (Goa).
@@ -410,14 +412,25 @@ export function defaultPlacesFor(id) {
   return places ? structuredClone(places) : null;
 }
 
+// The starter places a seeded destination gets, as they look after normalization. Goa keeps its own
+// list, so it comes from shared/goaSeedInventory.js. Returns null when the id is not a seeded one.
+export function starterPlacesFor(id) {
+  const key = String(id || "").toLowerCase().trim();
+  if (key === "goa") return goaStarterPlaces();
+  return defaultPlacesFor(key) || null;
+}
+
 // One-time cleanup for destinations already saved in the database (and for the sample defaults).
 // It replaces the long legacy place list (many rows with no image and no activities) with this catalog.
 // A version stamp makes it run once, so later admin edits are kept.
 export const PLACE_CATALOG_VERSION = "starter-six-places-three-activities-v4";
 
-const catalogFor = (destination) => [destination?.id, destination?.slug, destination?.name]
-  .map((value) => String(value || "").toLowerCase().trim())
-  .find((value) => catalogs[value]) || "";
+// Only the seeded destination ids get starter places. A destination the admin created keeps its own
+// places, even when its name or URL looks like a seeded one ("manali", "jaipur", ...).
+const catalogFor = (destination) => {
+  const id = String(destination?.id || "").toLowerCase().trim();
+  return catalogs[id] ? id : "";
+};
 
 // True when a saved place or place:activity key still points at the new list.
 const keyResolves = (places, key) => {
@@ -431,9 +444,11 @@ const keyResolves = (places, key) => {
 };
 
 export function normalizeDefaultPlaceCatalog(destination = {}) {
+  const planner = destination?.planner && typeof destination.planner === "object" ? destination.planner : {};
+  // An admin saved these places. Never replace them, whatever version constant the code carries.
+  if (planner.placesEditedByAdmin === true) return destination;
   const catalog = catalogs[catalogFor(destination)];
   if (!catalog) return destination;
-  const planner = destination.planner && typeof destination.planner === "object" ? destination.planner : {};
   if (planner.placeCatalogVersion === PLACE_CATALOG_VERSION) return destination;
 
   const places = structuredClone(catalog);
@@ -451,6 +466,15 @@ export function normalizeDefaultPlaceCatalog(destination = {}) {
 
   const interests = (Array.isArray(planner.interests) ? planner.interests : [])
     .filter((interest) => places.some((place) => place.interest === interest?.name));
+  // The catalog places need their interests to exist, or checkTrip rejects a place the visitor can see.
+  const interestId = (name) => `interest-${String(name).toLowerCase().trim()
+    .replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+  for (const place of places) {
+    for (const name of [place.interest, ...(place.activities || []).map((item) => item.interest)]) {
+      if (typeof name !== "string" || !name.trim() || interests.some((item) => item.name === name)) continue;
+      interests.push({ id: interestId(name), name });
+    }
+  }
   const next = { ...planner, placeCatalogVersion: PLACE_CATALOG_VERSION, places, interests };
 
   if (planner.recommendedPackage) {

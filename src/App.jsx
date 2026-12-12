@@ -12,6 +12,7 @@ import contactService from "./services/contactService";
 import wishlistContentService from "./services/wishlistService";
 import destinationService from "./services/destinationService";
 import { API_MODE } from "./services/api";
+import { useSiteSettings } from "./hooks/useSiteSettings";
 import Navbar from "./components/Navbar";
 
 import Home from "./pages/Home";
@@ -329,6 +330,7 @@ const NotFoundPage = () => (
 // With a server (VITE_API_URL) the content and destinations are loaded once at start.
 // Without one the site runs on browser storage and starts immediately.
 const App = () => {
+  const settings = useSiteSettings();
   const [status, setStatus] = useState(API_MODE ? "loading" : "ready");
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
@@ -356,6 +358,10 @@ const App = () => {
   useEffect(() => {
     initialize();
   }, []);
+
+  useEffect(() => {
+    if (settings.siteName) document.title = settings.siteName;
+  }, [settings.siteName]);
 
   if (status === "loading") {
     return <div role="status" style={{ padding: "80px 20px", textAlign: "center" }}>Loading...</div>;

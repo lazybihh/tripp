@@ -1,12 +1,14 @@
 // AdminDestinationStays: Destination > Stays. Hotels by star rating, photos and prices for one destination.
 // Saves only planner.hotels onto the latest saved record, so Transport and Places edits are never overwritten.
 import { useMemo, useState } from "react";
+import "./AdminDestinationStays.css";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDestinations } from "../../services/destinationService";
 import { usePlannerRules } from "../../hooks/useAsync";
 import { DEFAULT_PLANNER, PlannerStatusNote, StaysEditor } from "../../components/PlannerFields";
 import { SaveBar } from "../../components/DestinationFormFields";
 import { formatMoney } from "../../services/format";
+import { bedPlaces, describeBeds, freeBedAgeOf, roomBeds } from "../../../shared/planner/beds.js";
 import { DESTINATIONS_PATH, DestinationAdminShell, DestinationNotFound, saveDestinationPart, useSavePage } from "./AdminDestinationForm";
 
 export default function AdminDestinationStays() {
@@ -64,8 +66,8 @@ function AdminDestinationStaysEditor({ destination }) {
           <div className="destination-section-head">
             <h2>Rooms</h2>
             <p>
-              Each hotel keeps its own room types. Edit the type, capacity and price per night in a hotel's Rooms tab;
-              every hotel needs at least one room type.
+              Each hotel keeps its own room types. Edit the guest limit, beds and price per night in a hotel's Rooms tab;
+              every hotel needs at least one room type. The free bed age decides which kids share a bed.
             </p>
           </div>
 
@@ -77,11 +79,14 @@ function AdminDestinationStaysEditor({ destination }) {
                     <th>Hotel</th>
                     <th>Room type</th>
                     <th>Capacity</th>
+                    <th>Beds</th>
                     <th>Price / night</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rooms.map(({ hotel, room }) => (
+                  {rooms.map(({ hotel, room }) => {
+                    const beds = roomBeds(room);
+                    return (
                     <tr key={`${hotel.id}-${room.id}`}>
                       <td>
                         <span className="destination-room-hotel">
@@ -97,9 +102,14 @@ function AdminDestinationStaysEditor({ destination }) {
                       </td>
                       <td>{room.label || "—"}</td>
                       <td>{room.capacity ? `${room.capacity} guests` : "—"}</td>
+                      <td className="destination-room-beds">
+                        <span>{describeBeds(beds)}</span>
+                        <small>Sleeps {bedPlaces(beds)} · kids up to {freeBedAgeOf(hotel)} share free</small>
+                      </td>
                       <td className="destination-room-price">{formatMoney(room.pricePerRoomPerNight ?? 0)}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

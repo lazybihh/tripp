@@ -428,6 +428,16 @@
   color: #858a85;
 }
 
+/* Stay details under the hotel name: room type, beds and extra beds */
+.booking-hotel-info p.booking-hotel-room {
+  margin-top: 3px;
+
+  color: #5b7385;
+
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
 .booking-hotel-price {
   text-align: right;
 }

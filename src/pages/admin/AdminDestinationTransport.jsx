@@ -1,6 +1,7 @@
 // AdminDestinationTransport: Destination > Transport. Transport modes, prices and ticket classes for one destination.
 // Saves only planner.transport onto the latest saved record, so Stays and Places edits are never overwritten.
 import { useMemo, useState } from "react";
+import "./AdminDestinationTransport.css";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useDestinations } from "../../services/destinationService";
 import { usePlannerRules } from "../../hooks/useAsync";

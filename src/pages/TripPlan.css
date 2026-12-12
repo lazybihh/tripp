@@ -2300,3 +2300,10 @@
   .trip-banner-shade,
   .trip-banner-stats { display: none; }
 }
+/* shared back button: sits on the banner photo, in line with the banner tags */
+.trip-plan-back {
+  position: absolute;
+  top: calc(var(--nav-offset) + 12px);
+  left: clamp(20px, 6vw, 90px);
+  z-index: 2;
+}

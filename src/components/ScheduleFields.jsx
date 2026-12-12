@@ -60,7 +60,7 @@ function warningsFor(planner, settings) {
 }
 
 export default function ScheduleFields({ planner, rules, destinationName = "", destinationSlug = "", onChange }) {
-  const settings = scheduleSettings(planner);
+  const settings = scheduleSettings(planner, rules);
   const places = Array.isArray(planner.places) ? planner.places : EMPTY_ITEMS;
   const interests = Array.isArray(planner.interests) ? planner.interests : EMPTY_ITEMS;
 
@@ -73,7 +73,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
   const [activeTabs, setActiveTabs] = useState({});
   const [editingActivity, setEditingActivity] = useState(null); // { placeId, activityId }
   const [entryFeeModes, setEntryFeeModes] = useState({});
-  const [settingsSearch, setSettingsSearch] = useState("");
 
   const setSchedule = (patch) => onChange({ schedule: { ...(planner.schedule || {}), ...patch } });
   const setNested = (key, patch) => setSchedule({ [key]: { ...(planner.schedule?.[key] || {}), ...patch } });
@@ -210,20 +209,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
   const setTab = (placeId, tab) => setActiveTabs((prev) => ({ ...prev, [placeId]: tab }));
 
   const timeError = scheduleTimeError(planner.schedule || {});
-  const timeMinutes = (value, fallback) => parseMinutes(value) ?? fallback;
-  const timelineStart = 6 * 60;
-  const timelineEnd = 24 * 60;
-  const timelineBands = [
-    { label: "Morning", start: timeMinutes(settings.dayStart, 10 * 60), end: 12 * 60, color: "morning" },
-    { label: "Afternoon", start: 12 * 60, end: timeMinutes(settings.timing.eveningStartsAt, 17 * 60), color: "afternoon" },
-    { label: "Evening", start: timeMinutes(settings.timing.eveningStartsAt, 17 * 60), end: timeMinutes(settings.timing.eveningEndsAt, 23 * 60), color: "evening" },
-    { label: "Night", start: timeMinutes(settings.timing.nightStartsAt, 21 * 60), end: timeMinutes(settings.timing.eveningEndsAt, 23 * 60), color: "night" },
-  ].map((band) => ({ ...band,
-    left: `${Math.max(0, (band.start - timelineStart) / (timelineEnd - timelineStart) * 100)}%`,
-    width: `${Math.max(0, Math.min(100, (Math.min(band.end, timelineEnd) - Math.max(band.start, timelineStart)) / (timelineEnd - timelineStart) * 100))}%`,
-    range: `${formatMinutes(band.start)}–${formatMinutes(band.end)}`,
-  }));
-  const searchable = (label) => !settingsSearch.trim() || label.toLowerCase().includes(settingsSearch.trim().toLowerCase());
   const warnings = warningsFor(planner, settings);
   const fillSamples = () => {
     if (!window.confirm("Add sample places for interests without places?")) return;
@@ -760,22 +745,22 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
         <summary>
           <span>
             <strong>Schedule rules &amp; timing</strong>
-            <small>Day {formatMinutes(parseMinutes(settings.dayStart))}–{formatMinutes(parseMinutes(settings.dayEnd))} · Evening {formatMinutes(parseMinutes(settings.timing.eveningStartsAt))}–{formatMinutes(parseMinutes(settings.timing.eveningEndsAt))} · {settings.meals.enabled ? "3 meals" : "Meals off"}</small>
+            <small>Day {settings.dayStart}–{settings.dayEnd} · Morning ends {settings.morningEndsAt} · Evening {settings.timing.eveningStartsAt}–{settings.timing.eveningEndsAt} · {settings.meals.enabled ? "3 meals" : "Meals off"}</small>
           </span>
         </summary>
         <div className="places-secondary-body">
           <nav className="schedule-settings-nav" aria-label="Schedule settings sections">
             {["Places", "Schedule rules", "Arrival & departure", "Meals"].map((item, index) => <a key={item} href={index === 0 ? "#places-editor" : `#schedule-${["", "rules", "arrival", "meals"][index]}`}>{item}</a>)}
           </nav>
-          <label className="schedule-settings-search"><FiSearch aria-hidden="true" /><input type="search" placeholder="Search settings" value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} /></label>
-          <section className="schedule-timeline-card" aria-label="Day timeline">
-            <strong>Daily timeline · 6:00 AM to midnight</strong>
-            <div className="schedule-timeline-bar">{timelineBands.map((band) => <div key={band.label} className={`schedule-timeline-band is-${band.color}`} style={{ left: band.left, width: band.width }} title={`${band.label} ${band.range}`}>{band.width !== "0%" && <span>{band.label}</span>}</div>)}</div>
-            <div className="schedule-timeline-labels">{timelineBands.map((band) => <span key={band.label}>{band.label} {band.range}</span>)}</div>
-            <small>Morning ends at 12:00 PM; afternoon runs until evening starts.</small>
-          </section>
+          <div className="schedule-global-time-summary" id="schedule-rules">
+            <div><strong>Global day times</strong>
+              <span>Day {settings.dayStart}–{settings.dayEnd} · Morning ends {settings.morningEndsAt} · Evening {settings.timing.eveningStartsAt} · Night {settings.timing.nightStartsAt} · Latest first activity {settings.timing.latestFirstActivity}</span>
+              <small>Breakfast {settings.meals.breakfast.start} · Lunch {settings.meals.lunch.start} · Dinner {settings.meals.dinner.start}</small>
+            </div>
+            <a href="/admin-secret/planner-rules">Edit global time rules</a>
+          </div>
           {timeError && <p className="schedule-warnings" role="alert">{timeError}</p>}
-          <div className="schedule-settings-card" id="schedule-rules"><strong>Daily window</strong><small>Morning, Afternoon and Any places are scheduled inside this window.</small>
+          <div className="schedule-settings-card"><strong>Daily window</strong><small>Morning, Afternoon and Any places are scheduled inside this window.</small>
           <div className="schedule-rules-grid">
             <label className="schedule-field">Maximum places per day
               <input
@@ -799,14 +784,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
               <input type="number" min="0.5" max="12" step="0.5" placeholder={String(DEFAULT_SCHEDULE.defaultDurationHours)} value={planner.schedule?.defaultDurationHours ?? ""} onChange={(event) => setSchedule({ defaultDurationHours: num(event.target.value) })} />
               <small>Used when a place has no duration.</small>
             </label>
-            {searchable("Day starts") && <label className="schedule-field">Day starts
-              <ClockTimeInput value={parseMinutes(settings.dayStart)} onChange={(minutes) => setSchedule({ dayStart: formatMinutes(minutes) })} />
-              <small>First activity time from Day 2.</small>
-            </label>}
-            {searchable("Day ends") && <label className="schedule-field">Day ends
-              <ClockTimeInput value={parseMinutes(settings.dayEnd)} onChange={(minutes) => setSchedule({ dayEnd: formatMinutes(minutes) })} />
-              <small>Activities must finish by this time.</small>
-            </label>}
             <label className="schedule-field">Hotel check-in time (optional)
               <ClockTimeInput value={parseMinutes(settings.arrival.checkInTime)} onChange={(minutes) => setNested("arrival", { checkInTime: formatMinutes(minutes) })} />
               <small>Shown on the Day 1 arrival row only.</small>
@@ -834,8 +811,8 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
                 <label className="schedule-field">{settings.meals[key].title || key} title
                   <input maxLength={200} value={settings.meals[key].title} onChange={(event) => setMeal(key, { title: event.target.value })} />
                 </label>
-                <label className="schedule-field">Starts
-                  <ClockTimeInput value={parseMinutes(settings.meals[key].start)} onChange={(minutes) => setMeal(key, { start: formatMinutes(minutes) })} />
+                <label className="schedule-field">Starts (global)
+                  <output className="schedule-readonly-time">{settings.meals[key].start}</output>
                 </label>
                 <label className="schedule-field">Minutes
                   <input type="number" min="1" max="240" step="1" value={settings.meals[key].minutes} onChange={(event) => setMeal(key, { minutes: num(event.target.value) })} />
@@ -862,10 +839,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
                 </select>
                 <small>No keeps the first activity from starting before the hotel check-in time.</small>
               </label>
-              <label className="schedule-field">Latest first activity
-                <ClockTimeInput value={parseMinutes(settings.timing.latestFirstActivity)} onChange={(minutes) => setNested("timing", { latestFirstActivity: formatMinutes(minutes) })} />
-                <small>Arriving later than this makes Day 1 check-in only.</small>
-              </label>
               <label className="schedule-field">Rest after arrival (minutes)
                 <input type="number" min="0" max="240" step="5" value={settings.timing.restMinutes} onChange={(event) => setNested("timing", { restMinutes: num(event.target.value) })} />
                 <small>Time at the hotel before the first activity.</small>
@@ -885,18 +858,7 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
                   <button type="button" className="places-btn places-btn-ghost" onClick={() => setNested("timing", { hotelCheckOutTime: "" })}>Clear check-out time</button>
                 )}
               </label>
-              {searchable("Evening starts") && <label className="schedule-field">Evening starts
-                <ClockTimeInput value={parseMinutes(settings.timing.eveningStartsAt)} onChange={(minutes) => setNested("timing", { eveningStartsAt: formatMinutes(minutes) })} />
-                <small>Evening places (nightlife) start from here.</small>
-              </label>}
-              {searchable("Night starts") && <label className="schedule-field">Night starts
-                <ClockTimeInput value={parseMinutes(settings.timing.nightStartsAt)} onChange={(minutes) => setNested("timing", { nightStartsAt: formatMinutes(minutes) })} />
-                <small>Night places start from here.</small>
-              </label>}
-              {searchable("Evening night end") && <label className="schedule-field">Evening &amp; night end
-                <ClockTimeInput value={parseMinutes(settings.timing.eveningEndsAt)} onChange={(minutes) => setNested("timing", { eveningEndsAt: formatMinutes(minutes) })} />
-                <small>Evening and night places must finish by this time.</small>
-              </label>}
+              <p className="schedule-global-time-note">Global day-wide times are edited in <a href="/admin-secret/planner-rules">Trip planner rules</a>. This destination keeps only its local arrival, departure and hotel settings.</p>
             </div>
             <p className="schedule-live-example" role="status">
               <strong>Live example:</strong> {arrivalDepartureExample(rules, planner).arrivalLine}{" "}

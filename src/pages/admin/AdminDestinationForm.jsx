@@ -6,11 +6,13 @@
 import { useCallback, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import "./AdminDestinationForm.css";
+import "./AdminDestinationContent.css"; // the Add Destination form uses the same fields as the Content page
 import destinationService from "../../services/destinationService";
 import { destinationPath } from "../../services/destinationService";
 import { getDestinationPriceText, getPackageEstimate, validatePlannerData } from "../../services/plannerService.js";
 import { usePlannerRules } from "../../hooks/useAsync";
 import DestinationFormFields from "../../components/DestinationFormFields";
+import BackButton from "../../components/BackButton";
 import { DEFAULT_PLANNER, getPackageWarnings } from "../../components/PlannerFields";
 import { resolvePlaceActivityKeys } from "../../../shared/migratePlaces.js";
 
@@ -38,6 +40,43 @@ const plannerHint = (message) => (message.startsWith("Add at least one")
   ? `${message} Add them on the Stays, Transport and Places & Activities pages.`
   : message);
 
+// Blank number boxes arrive as "" from the admin forms. The server accepts only real numbers, so a blank price would be
+// rejected with "must be a number" even though the form looked fine. Blank prices, ratings and costs become 0 here
+// (a blank duration is dropped so the default applies); optional fields such as the return price stay blank.
+const blankToZero = (value) => (value === "" || value === null || value === undefined || Number.isNaN(Number(value)) ? 0 : Number(value));
+const fixIf = (row, keys) => {
+  const next = { ...row };
+  keys.forEach((key) => { if (key in next && (next[key] === "" || next[key] === null)) next[key] = 0; });
+  return next;
+};
+export function cleanPlannerNumbers(planner) {
+  if (!planner || typeof planner !== "object") return planner;
+  const next = { ...planner };
+  if (Array.isArray(planner.hotels)) {
+    next.hotels = planner.hotels.map((hotel) => ({
+      ...fixIf(hotel, ["rating", "pricePerPersonPerDay", "pricePerNight"]),
+      ...(Array.isArray(hotel.rooms)
+        ? { rooms: hotel.rooms.map((room) => ({ ...room, pricePerRoomPerNight: blankToZero(room.pricePerRoomPerNight) })) }
+        : {}),
+    }));
+  }
+  if (Array.isArray(planner.transport)) {
+    next.transport = planner.transport.map((item) => ({
+      ...fixIf(item, ["price", "doorPickupFee"]),
+      ...(Array.isArray(item.classes) ? { classes: item.classes.map((cls) => fixIf(cls, ["price"])) } : {}),
+    }));
+  }
+  if (Array.isArray(planner.places)) {
+    next.places = planner.places.map((place) => {
+      const fixed = fixIf(place, ["entryCostPerPerson"]);
+      if (fixed.durationHours === "" || fixed.durationHours === null) delete fixed.durationHours;
+      if (Array.isArray(place.activities)) fixed.activities = place.activities.map((activity) => fixIf(activity, ["costPerPerson"]));
+      return fixed;
+    });
+  }
+  return next;
+}
+
 // Read-modify-write for one page.
 //   fields  - top-level destination fields the page owns (name, gallery, ...)
 //   planner - ONLY the planner keys the page owns (hotels / transport / interests+places+schedule / ...)
@@ -48,7 +87,7 @@ export async function saveDestinationPart(id, { fields = {}, planner: plannerPar
   if (!latest) throw new Error("This destination no longer exists.");
 
   const base = latest.planner && typeof latest.planner === "object" ? latest.planner : DEFAULT_PLANNER;
-  let planner = { ...base, ...plannerPart };
+  let planner = cleanPlannerNumbers({ ...base, ...plannerPart });
   const recommendedPackage = planner.recommendedPackage;
   if (Array.isArray(recommendedPackage?.activities)) {
     const activities = resolvePlaceActivityKeys({ planner }, recommendedPackage.activities);
@@ -78,7 +117,7 @@ export async function saveDestinationPart(id, { fields = {}, planner: plannerPar
 // Creates the destination and returns its id (the page then continues on its Content page).
 export async function createDestination(fields, plannerPart) {
   const list = await loadLatest();
-  const planner = { ...DEFAULT_PLANNER, ...plannerPart };
+  const planner = cleanPlannerNumbers({ ...DEFAULT_PLANNER, ...plannerPart });
   const plannerError = validatePlannerData(planner);
   if (plannerError) throw new Error(plannerHint(plannerError));
   const id = destinationService.makeDestinationId();
@@ -140,7 +179,6 @@ export function DestinationNotFound() {
 
 // Header (name, published badge, Preview, Back) and tab links shared by the four destination pages.
 export function DestinationAdminShell({ destination, active, subtitle, dirty = false, children }) {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   // the highlighted tab follows the address bar, so a refresh or a pasted link shows the right page
   const routeSection = destinationTabs.find((tab) => pathname.endsWith(`/${destination.id}/${tab.key}`))?.key;
@@ -152,6 +190,7 @@ export function DestinationAdminShell({ destination, active, subtitle, dirty = f
 
   return (
     <div className="destination-form-page">
+      <div className="back-row"><BackButton to={DESTINATIONS_PATH} tone="light" /></div>
       <div className="destination-form-header">
         <div className="destination-form-heading">
           <div className="destination-form-title">
@@ -164,10 +203,6 @@ export function DestinationAdminShell({ destination, active, subtitle, dirty = f
         </div>
         <div className="destination-header-actions">
           <Link className="destination-back-btn" to={destinationPath(destination)} target="_blank" rel="noreferrer">Preview</Link>
-          <button className="destination-back-btn" type="button" onClick={() => {
-            if (dirty && !window.confirm("You have unsaved changes on this page. Leave without saving?")) return;
-            navigate(DESTINATIONS_PATH);
-          }}>← Back</button>
         </div>
       </div>
 
@@ -206,9 +241,9 @@ export default function AdminDestinationForm() {
 
   return (
     <div className="destination-form-page">
+      <div className="back-row"><BackButton to={DESTINATIONS_PATH} tone="light" /></div>
       <div className="destination-form-header">
         <div><h1>Add Destination</h1><p>Create a new travel destination. It will be available on Explore and Home automatically.</p></div>
-        <button className="destination-back-btn" onClick={() => navigate(DESTINATIONS_PATH)}>← Back</button>
       </div>
       <DestinationFormFields page={page} submitLabel="Save Destination" onSubmit={handleSubmit} onCancel={() => navigate(DESTINATIONS_PATH)} />
     </div>

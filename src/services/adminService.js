@@ -1,5 +1,6 @@
 // Purpose: Admin-only operations - site settings and dashboard statistics.
 import { storage } from "./storage";
+import { setSiteSettings } from "./siteSettings";
 import { API_MODE, api } from "./api";
 import { mergePlannerRules } from "./plannerService.js";
 import { bookingsService } from "./bookingService";
@@ -41,16 +42,15 @@ export const settingsService = {
     if (API_MODE) {
       // BACKEND CALL: PUT /api/settings  -> server/routes/settings.js
       const saved = await api("/settings", { method: "PUT", body: values });
+      const next = { ...DEFAULT_SETTINGS, ...saved, plannerRules: mergePlannerRules(saved?.plannerRules) };
+      setSiteSettings(next);
       listeners.forEach((fn) => fn());
-      return {
-        ...DEFAULT_SETTINGS,
-        ...saved,
-        plannerRules: mergePlannerRules(saved?.plannerRules),
-      };
+      return next;
     }
     const next = { ...DEFAULT_SETTINGS, ...values };
     next.plannerRules = mergePlannerRules(values?.plannerRules);
     storage.setJSON(SETTINGS_KEY, next);
+    setSiteSettings(next);
     return next;
   },
   subscribe(fn) {

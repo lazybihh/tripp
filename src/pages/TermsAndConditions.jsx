@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { usePolicy } from "../services/policyService";
+import BackButton from "../components/BackButton";
 import "./TermsAndConditions.css";
 
 export default function TermsAndConditions() {
@@ -9,6 +10,7 @@ export default function TermsAndConditions() {
   return (
     <main className="terms-page">
       <div className="terms-container">
+        <div className="back-row"><BackButton to="/" useHistory /></div>
         <header className="terms-header">
           <span className="terms-eyebrow">LEGAL &amp; BOOKING TERMS</span>
           <h1>{policy.title}</h1>

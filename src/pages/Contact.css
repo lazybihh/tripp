@@ -537,7 +537,7 @@
   padding: 8px 28px;
   overflow: hidden;
   border-radius: 24px;
-  background: linear-gradient(160deg, #103a5c 0%, var(--c-ink) 62%);
+  background: linear-gradient(160deg, #1679bd 0%, #17486b 100%);
   color: #ffffff;
   box-shadow: 0 34px 60px -30px rgba(11, 42, 66, 0.7);
 }
@@ -593,7 +593,7 @@
 .contact-detail-card span {
   display: block;
   margin-bottom: 4px;
-  color: rgba(255, 255, 255, 0.64);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 13px;
   font-weight: 600;
 }
@@ -614,9 +614,11 @@
   color: var(--c-gold);
 }
 
+#root .contact-details .contact-detail-card p { color: rgba(255, 255, 255, 0.92) !important; }
+
 .contact-detail-card p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.76);
+  color: rgba(255, 255, 255, 0.92);
   font-size: 14.5px;
   line-height: 1.6;
 }
@@ -640,12 +642,12 @@
 
 .contact-hours span,
 .contact-hours small {
-  color: rgba(255, 255, 255, 0.76);
+  color: rgba(255, 255, 255, 0.92);
   font-size: 14px;
 }
 
 .contact-hours small {
-  color: var(--c-gold);
+  color: #fff1c9;
 }
 
 

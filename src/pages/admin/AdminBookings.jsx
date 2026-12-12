@@ -1,5 +1,6 @@
 // AdminBookings: Application module for pages/admin/AdminBookings.jsx.
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FiMoreHorizontal, FiSearch, FiSliders, FiX } from "react-icons/fi";
 import { useSearchParams } from "react-router-dom";
 import BookingChat, { useUnreadChat } from "../../components/BookingChat";
 import { DEFAULT_PLANNER_RULES, formatCsvCell, hotelStars } from "../../services/plannerService.js";
@@ -10,6 +11,7 @@ import { useCollection, useAction, usePlannerRules } from "../../hooks/useAsync"
 import { useApiData } from "../../hooks/useApiData";
 import { bookingDecisionService, adminNotificationService } from "../../services/adminOpsService";
 import "./AdminBookings.css";
+import "./AdminBookingsRedesign.css";
 
 const Field = ({ label, value }) => (
   <div className="bd-field">
@@ -17,6 +19,8 @@ const Field = ({ label, value }) => (
     <strong>{value === undefined || value === null || value === "" ? "—" : value}</strong>
   </div>
 );
+const OptionalField = ({ label, value }) =>
+  value === undefined || value === null || value === "" ? null : <Field label={label} value={value} />;
 
 const hasDoorPickup = (booking) => {
   if (!booking || booking.pickup?.ownTransport) return false;
@@ -42,6 +46,7 @@ const dateTime = (value) => {
 const AWAITING_APPROVAL = ["Awaiting admin approval", "Payment received", "Pending"];
 const STATUS_TABS = [
   { key: "all", label: "All", empty: "", match: () => true },
+  { key: "attention", label: "Needs attention", empty: "needing attention", match: (booking) => ["Awaiting payment", ...AWAITING_APPROVAL, "Cancellation requested", "Refund pending"].includes(booking.status) || ["pending", "processing", "failed"].includes(String(booking.refund?.status || "").toLowerCase()) },
   { key: "payment", label: "Awaiting payment", empty: "awaiting payment", match: (booking) => booking.status === "Awaiting payment" },
   { key: "approval", label: "Awaiting approval", empty: "awaiting approval", match: (booking) => AWAITING_APPROVAL.includes(booking.status) },
   { key: "confirmed", label: "Confirmed", empty: "confirmed", match: (booking) => booking.status === "Confirmed" },
@@ -70,6 +75,29 @@ const paymentTone = (paymentStatus) => {
   return "neutral";
 };
 const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+const bookingTotal = (booking) => Number(booking?.totalBudget ?? booking?.amount) || 0;
+const bookingBalance = (booking) => {
+  if (booking?.balanceDue !== undefined && booking?.balanceDue !== null) return Number(booking.balanceDue) || 0;
+  return Math.max(bookingTotal(booking) - (Number(booking?.amountPaid) || 0), 0);
+};
+const shortReference = (id) => {
+  const value = String(id || "");
+  return value.length > 15 ? `${value.slice(0, 11)}…` : value || "—";
+};
+const travellerSummary = (booking) => {
+  const adultsProvided = booking?.adults !== undefined && booking?.adults !== null;
+  const kidsProvided = booking?.kids !== undefined && booking?.kids !== null;
+  if (adultsProvided || kidsProvided) {
+    const adults = Number(booking.adults) || 0;
+    const kids = Number(booking.kids) || 0;
+    return [
+      adults > 0 && `${adults} adult${adults === 1 ? "" : "s"}`,
+      kids > 0 && `${kids} child${kids === 1 ? "" : "ren"}`,
+    ].filter(Boolean).join(" · ") || "0 travellers";
+  }
+  const total = Number(booking?.travellers) || 0;
+  return total ? `${total} traveller${total === 1 ? "" : "s"}` : "—";
+};
 
 // ---------- decisions: approve / reject / cancellation / refund ----------
 // The server decides what is allowed from each status (POST /api/bookings/:id/decision).
@@ -291,18 +319,17 @@ const statusHistoryItems = (history) =>
       return at - bt;
     });
 
-function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, onConfirmDelete, onCancelDelete }) {
+function BookingDetails({ booking, onRead, focusChat, onChanged, onActiveChange, deleteConfirm, onConfirmDelete, onCancelDelete }) {
   const contact = booking.contact || {};
   const travellers = Array.isArray(booking.travellerDetails) ? booking.travellerDetails : [];
-  const adults = Number(booking.adults ?? booking.travellers ?? 0);
   const kids = Number(booking.kids) || 0;
   const kidAges = Array.isArray(booking.kidAges) ? booking.kidAges : [];
   const hotel = booking.hotel && typeof booking.hotel === "object" ? booking.hotel : null;
   const itinerary = Array.isArray(booking.itinerary) ? booking.itinerary : [];
-  const method = typeof booking.paymentMethod === "object" ? JSON.stringify(booking.paymentMethod) : booking.paymentMethod;
+  const method = booking.paymentMethod && typeof booking.paymentMethod === "object" ? JSON.stringify(booking.paymentMethod) : booking.paymentMethod;
   const [notesKey, setNotesKey] = useState(0);
   const isActive = booking.isActive ?? booking.status !== "Cancelled";
-  const [selectedTab, setSelectedTab] = useState(focusChat ? "chat" : "overview");
+  const [selectedTab, setSelectedTab] = useState(focusChat ? "messages" : "overview");
 
   const totalBudget = booking.totalBudget ?? booking.amount ?? 0;
   const amountPaid = Number(booking.amountPaid) || 0;
@@ -317,56 +344,66 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
   const addr = booking.pickupAddress || booking.pickup?.address || {};
   const pickupPhone = booking.pickupContactPhone || booking.pickup?.contactPhone || "";
   const history = statusHistoryItems(booking.statusHistory);
+  const interests = Array.isArray(booking.interests) ? booking.interests.filter(Boolean) : [];
+  const specialRequests = String(booking.specialRequests || "").trim();
+  const hasPickupInfo = Boolean(booking.pickup || booking.pickupCity || booking.pickupAddress || booking.pickupContactPhone);
+  const hasTransportInfo = Boolean(booking.transport || booking.transportName || booking.transportClass || booking.outbound || booking.return);
+  const needsDecision = ["Awaiting admin approval", "Payment received", "Pending", "Cancellation requested", "Refund pending"].includes(booking.status) || ["pending", "processing", "failed"].includes(String(refund?.status || "").toLowerCase());
 
   const tabs = [
     { key: "overview", label: "Overview" },
-    { key: "customers", label: "Customer & travellers" },
-    { key: "payment", label: "Payment & refund" },
-    { key: "transport", label: "Transport & pickup" },
-    { key: "itinerary", label: "Itinerary" },
-    { key: "chat", label: "Chat" },
-    { key: "notifications", label: "Notifications & history" },
+    { key: "customers", label: "Travellers" },
+    { key: "payment", label: "Payment" },
+    { key: "travel", label: "Travel plan" },
+    { key: "messages", label: "Messages & history" },
   ];
 
   const overviewContent = (
     <div className="bd-tab-panel" role="tabpanel" id="bd-panel-overview" aria-labelledby="bd-tab-overview">
-      <section className="bd-decision-section">
+      {needsDecision && <section className="bd-decision-section">
         <h3 className="bd-section-title">Actions</h3>
         <BookingDecisionPanel booking={booking} onChanged={async () => { await onChanged?.(); setNotesKey((k) => k + 1); }} />
-      </section>
+      </section>}
 
       <div className="bd-grid">
         <section>
-          <h3>Booking</h3>
-          <Field label="Booking ID" value={booking.id} />
-          <Field label="Status" value={booking.status} />
-          <Field label="Activity" value={isActive ? "Active" : "Inactive"} />
-          <Field label="Booked at" value={dateTime(booking.bookedAt || booking.createdAt)} />
-          <Field label="Payment status" value={booking.paymentStatus || "Unpaid"} />
-          <Field label="Total (quoted)" value={formatMoney(totalBudget)} />
+          <h3>Booking record</h3>
+          <OptionalField label="Booked at" value={booking.bookedAt || booking.createdAt ? dateTime(booking.bookedAt || booking.createdAt) : ""} />
+          <label className="bd-active-control">
+            <span>Record activity</span>
+            <select
+              value={isActive ? "Active" : "Inactive"}
+              aria-label="Booking record activity"
+              onChange={(event) => onActiveChange?.(booking.id, event.target.value === "Active")}
+            >
+              <option>Active</option>
+              <option>Inactive</option>
+            </select>
+          </label>
         </section>
         <section>
           <h3>Trip</h3>
-          <Field label="Destination" value={[booking.destination, booking.country].filter(Boolean).join(", ")} />
-          <Field label="Travel date" value={formatDate(booking.date)} />
-          <Field label="Duration" value={booking.days ? `${booking.days} days` : ""} />
-          <Field label="Travellers" value={booking.travellers} />
-          <Field label="Adults" value={adults} />
-          <Field label="Kids" value={kids} />
+          <OptionalField label="Destination" value={[booking.destination, booking.country].filter(Boolean).join(", ")} />
+          <OptionalField label="Travel date" value={booking.date ? formatDate(booking.date) : ""} />
+          <OptionalField label="Duration" value={booking.days ? `${booking.days} days` : ""} />
+          <Field label="Travellers" value={travellerSummary(booking)} />
           {kids > 0 && <Field label="Kids' ages" value={kidAges.join(", ")} />}
-          {booking.timeOfDay && <Field label="Arrival" value={booking.timeOfDay} />}
-          <Field label="Travel type" value={booking.travelType} />
-          <Field label="Budget range" value={booking.budget} />
-          <Field label="Interests" value={(booking.interests || []).join(", ")} />
+          <OptionalField label="Arrival" value={booking.timeOfDay} />
+          <OptionalField label="Travel type" value={booking.travelType} />
         </section>
-        <section>
+        {(hotel?.name || hotel?.type || booking.stay) && <section>
           <h3>Hotel</h3>
-          <Field label="Name" value={hotel?.name} />
-          <Field label="Stars / type" value={hotel ? `${hotelStars(hotel)} Star · ${hotel.type || "Hotel"}` : booking.stay} />
-          <Field label="Price per person per day" value={hotel?.pricePerPersonPerDay ? formatMoney(hotel.pricePerPersonPerDay) : hotel?.pricePerNight ? formatMoney(hotel.pricePerNight) : hotel?.price} />
-          {hotel?.image && <img className="bd-hotel-image" src={hotel.image} alt={hotel.name || "Hotel"} />}
-        </section>
+          <OptionalField label="Name" value={hotel?.name} />
+          <OptionalField label="Stars / type" value={hotel ? `${hotelStars(hotel)} Star · ${hotel.type || "Hotel"}` : booking.stay} />
+        </section>}
       </div>
+      {(booking.budget || interests.length > 0) && <details className="bd-preferences">
+        <summary>Trip preferences</summary>
+        <div className="bd-grid">
+          {booking.budget && <section><Field label="Budget range" value={booking.budget} /></section>}
+          {interests.length > 0 && <section><Field label="Interests" value={interests.join(", ")} /></section>}
+        </div>
+      </details>}
     </div>
   );
 
@@ -376,18 +413,23 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
         <section>
           <h3>Booked by</h3>
           <Field label="Account name" value={booking.customerName || "Guest (no account)"} />
-          <Field label="Account email" value={booking.customerEmail} />
-          <Field label="Account phone" value={booking.customerPhone} />
-          <Field label="Customer ID" value={booking.customerId} />
+          {booking.customerEmail && booking.customerEmail !== contact.email && <Field label="Account email" value={booking.customerEmail} />}
+          {booking.customerPhone && booking.customerPhone !== contact.phone && <Field label="Account phone" value={booking.customerPhone} />}
+          {booking.customerId && (
+            <details className="bd-account-reference">
+              <summary>Account reference</summary>
+              <Field label="Customer ID" value={booking.customerId} />
+            </details>
+          )}
         </section>
-        <section>
+        {(contact.name || contact.phone || contact.email || contact.address || contact.city || contact.emergencyName || contact.emergencyPhone) && <section>
           <h3>Contact given at checkout</h3>
-          <Field label="Main traveller" value={contact.name} />
-          <Field label="Phone" value={contact.phone} />
-          <Field label="Email" value={contact.email} />
-          <Field label="Address" value={[contact.address, contact.city].filter(Boolean).join(", ")} />
-          <Field label="Emergency contact" value={[contact.emergencyName, contact.emergencyPhone].filter(Boolean).join(" · ")} />
-        </section>
+          {contact.name && <Field label="Main traveller" value={contact.name} />}
+          {contact.phone && <Field label="Phone" value={contact.phone} />}
+          {contact.email && <Field label="Email" value={contact.email} />}
+          {(contact.address || contact.city) && <Field label="Address" value={[contact.address, contact.city].filter(Boolean).join(", ")} />}
+          {(contact.emergencyName || contact.emergencyPhone) && <Field label="Emergency contact" value={[contact.emergencyName, contact.emergencyPhone].filter(Boolean).join(" · ")} />}
+        </section>}
       </div>
 
       <h3 className="bd-section-title">Travellers ({travellers.length || booking.travellers || 0})</h3>
@@ -406,8 +448,12 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
         </div>
       ) : <p className="bd-empty">No traveller details were saved with this booking.</p>}
 
-      <h3 className="bd-section-title">Special requests</h3>
-      <p className="bd-text">{booking.specialRequests || "None"}</p>
+      {specialRequests && !["none", "n/a", "na"].includes(specialRequests.toLowerCase()) && (
+        <>
+          <h3 className="bd-section-title">Special requests</h3>
+          <p className="bd-text">{booking.specialRequests}</p>
+        </>
+      )}
     </div>
   );
 
@@ -416,13 +462,9 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
       <div className="bd-grid">
         <section>
           <h3>Payment</h3>
-          <Field label="Total (quoted)" value={rupees(totalBudget)} />
-          <Field label="Advance" value={advancePaid > 0 ? rupees(advancePaid) : "—"} />
-          <Field label="Amount paid" value={rupees(amountPaid)} />
-          <Field label="Balance due" value={rupees(balanceDue)} />
           <Field label="Payment status" value={booking.paymentStatus || "Unpaid"} />
-          <Field label="Payment method" value={method} />
-          <Field label="Transaction ID" value={booking.transactionId} />
+          <OptionalField label="Payment method" value={method} />
+          <OptionalField label="Transaction ID" value={booking.transactionId} />
         </section>
         <section>
           <h3>Refund</h3>
@@ -434,9 +476,9 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
               </div>
               <p className="bd-refund-note">{refundInfo.note}</p>
               <Field label="Stored refund status" value={refund.status || "pending"} />
-              <Field label="Reason" value={refund.reason} />
-              <Field label="Approved" value={refund.approvedAt ? dateTime(refund.approvedAt) : ""} />
-              <Field label="Refunded" value={refund.refundedAt ? dateTime(refund.refundedAt) : ""} />
+              <OptionalField label="Reason" value={refund.reason} />
+              <OptionalField label="Approved" value={refund.approvedAt ? dateTime(refund.approvedAt) : ""} />
+              <OptionalField label="Refunded" value={refund.refundedAt ? dateTime(refund.refundedAt) : ""} />
             </div>
           ) : (
             <p className="bd-empty">No refund recorded for this booking.</p>
@@ -447,17 +489,17 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
   );
 
   const transportContent = (
-    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-transport" aria-labelledby="bd-tab-transport">
+    <section className="bd-merged-section">
       <div className="bd-grid">
-        <section>
+        {hasPickupInfo && <section>
           <h3>Pickup</h3>
-          <Field label="Pickup city" value={pickupFromLabel(booking)} />
-          <Field label="Own transport" value={booking.pickup ? (booking.pickup.ownTransport ? "Yes" : "No") : ""} />
-          <Field label="Pickup address" value={addr.line} />
-          <Field label="Landmark" value={addr.landmark} />
-          <Field label="PIN code" value={addr.pincode} />
-          <Field label="Contact phone" value={pickupPhone} />
-          <Field label="Confirmation status" value={booking.pickupConfirmed ? "Confirmed" : "Unconfirmed"} />
+          <OptionalField label="Pickup city" value={pickupFromLabel(booking) === "—" ? "" : pickupFromLabel(booking)} />
+          {booking.pickup && <Field label="Own transport" value={booking.pickup.ownTransport ? "Yes" : "No"} />}
+          <OptionalField label="Pickup address" value={addr.line} />
+          <OptionalField label="Landmark" value={addr.landmark} />
+          <OptionalField label="PIN code" value={addr.pincode} />
+          <OptionalField label="Contact phone" value={pickupPhone} />
+          <OptionalField label="Confirmation status" value={booking.pickupConfirmed === undefined ? "" : booking.pickupConfirmed ? "Confirmed" : "Unconfirmed"} />
           {hasDoorPickup(booking) && (
             <button
               type="button"
@@ -478,22 +520,23 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
             </button>
           )}
           <p className="bookings-hint">Pickup details are edited and confirmed in the Pickup planner tab.</p>
-        </section>
-        <section>
+        </section>}
+        {hasTransportInfo && <section>
           <h3>Transport</h3>
-          <Field label="Mode" value={booking.transport} />
-          <Field label="Service" value={booking.transportName} />
-          <Field label="Ticket class" value={booking.transportClass} />
-          <Field label="Report at (going)" value={booking.outbound?.reportPoint} />
-          <Field label="Report at (return)" value={booking.return?.reportPoint} />
-          <Field label="Ticket price" value={booking.transportPrice ? rupees(booking.transportPrice) : ""} />
-        </section>
+          <OptionalField label="Mode" value={booking.transport} />
+          <OptionalField label="Service" value={booking.transportName} />
+          <OptionalField label="Ticket class" value={booking.transportClass} />
+          <OptionalField label="Report at (going)" value={booking.outbound?.reportPoint} />
+          <OptionalField label="Report at (return)" value={booking.return?.reportPoint} />
+          <OptionalField label="Ticket price" value={booking.transportPrice ? rupees(booking.transportPrice) : ""} />
+        </section>}
       </div>
-    </div>
+    </section>
   );
 
   const itineraryContent = (
-    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-itinerary" aria-labelledby="bd-tab-itinerary">
+    <section className="bd-merged-section">
+      <h3 className="bd-section-title">Itinerary</h3>
       {itinerary.length ? (
         <div className="bd-itinerary">
           {itinerary.map((day) => (
@@ -515,20 +558,20 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
           <p className="bd-text">{booking.unscheduled.map((place) => `${place.name} (${place.interest})`).join(", ")}</p>
         </>
       )}
-    </div>
+    </section>
   );
 
   const chatContent = (
-    <div className="bd-tab-panel booking-detail-chat" role="tabpanel" id="bd-panel-chat" aria-labelledby="bd-tab-chat">
+    <section className="bd-merged-section booking-detail-chat">
       <h3 className="bd-section-title">Chat with customer</h3>
       {booking.customerId
         ? <BookingChat bookingId={booking.id} role="admin" onRead={onRead} />
         : <p className="bd-empty">This booking was made by a guest, so chat is not available.</p>}
-    </div>
+    </section>
   );
 
   const notificationsContent = (
-    <div className="bd-tab-panel" role="tabpanel" id="bd-panel-notifications" aria-labelledby="bd-tab-notifications">
+    <section className="bd-merged-section">
       <NotificationStatus bookingId={booking.id} refreshKey={notesKey} />
 
       <section className="bd-history">
@@ -550,7 +593,7 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
           <p className="bd-empty">No status changes recorded yet.</p>
         )}
       </section>
-    </div>
+    </section>
   );
 
   return (
@@ -629,10 +672,18 @@ function BookingDetails({ booking, onRead, focusChat, onChanged, deleteConfirm, 
         {selectedTab === "overview" && overviewContent}
         {selectedTab === "customers" && customersContent}
         {selectedTab === "payment" && paymentContent}
-        {selectedTab === "transport" && transportContent}
-        {selectedTab === "itinerary" && itineraryContent}
-        {selectedTab === "chat" && chatContent}
-        {selectedTab === "notifications" && notificationsContent}
+        {selectedTab === "travel" && (
+          <div className="bd-tab-panel bd-tab-panel-merged" role="tabpanel" id="bd-panel-travel" aria-labelledby="bd-tab-travel">
+            {transportContent}
+            {itineraryContent}
+          </div>
+        )}
+        {selectedTab === "messages" && (
+          <div className="bd-tab-panel bd-tab-panel-merged" role="tabpanel" id="bd-panel-messages" aria-labelledby="bd-tab-messages">
+            {chatContent}
+            {notificationsContent}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -657,6 +708,8 @@ export default function AdminBookings() {
   const [pendingDeleteId, setPendingDeleteId] = useState("");
   const [chatFocusId, setChatFocusId] = useState("");
   const { counts: unread, refresh: refreshUnread } = useUnreadChat("admin");
+  const drawerRef = useRef(null);
+  const drawerCloseRef = useRef(null);
 
   // Pickup planner state
   const [ppFromDate, setPpFromDate] = useState("");
@@ -711,6 +764,8 @@ export default function AdminBookings() {
       return;
     }
     setPendingDeleteId("");
+    setOpenId("");
+    setChatFocusId("");
     run(() => bookingsService.remove(id));
   };
   const handleAction = (booking, action) => {
@@ -722,8 +777,63 @@ export default function AdminBookings() {
     setChatFocusId(action === "chat" ? booking.id : "");
   };
 
+  const closeBookingDetails = useCallback(() => {
+    setOpenId("");
+    setPendingDeleteId("");
+    setChatFocusId("");
+  }, []);
+
+  const openBooking = bookings.find((booking) => booking.id === openId);
+  useEffect(() => {
+    const drawer = drawerRef.current;
+    if (!openBooking || !drawer) return undefined;
+
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    requestAnimationFrame(() => drawerCloseRef.current?.focus());
+
+    const handleDrawerKeys = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeBookingDetails();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = [...drawer.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')]
+        .filter((element) => element.getAttribute("aria-hidden") !== "true");
+      if (!focusable.length) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !drawer.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleDrawerKeys);
+    return () => {
+      document.removeEventListener("keydown", handleDrawerKeys);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [openBooking?.id, closeBookingDetails]);
+
   const activeTab = STATUS_TABS.find((item) => item.key === statusTab) || STATUS_TABS[0];
   const text = search.toLowerCase();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const attentionCount = bookings.filter(STATUS_TABS.find((item) => item.key === "attention").match).length;
+  const upcomingCount = bookings.filter((booking) => {
+    const date = String(booking.date || "");
+    return date >= todayStr && !["Cancelled", "Rejected", "Refunded"].includes(booking.status);
+  }).length;
   const filteredBookings = bookings.filter((booking) => {
     const matchesSearch =
       (booking.customerName || "Guest").toLowerCase().includes(text) ||
@@ -758,7 +868,6 @@ export default function AdminBookings() {
         ? `No bookings ${activeTab.empty}.`
         : "No bookings match these filters";
 
-  const todayStr = new Date().toISOString().slice(0, 10);
   const nowMs = new Date().getTime();
   const pickupBookings = useMemo(() => {
     const list = bookings.filter((b) => {
@@ -837,7 +946,21 @@ export default function AdminBookings() {
         </div>
       </div>
 
-      <div className="bookings-tabs" role="tablist">
+      {tab === "all" && (
+        <section className="booking-overview-stats" aria-label="Booking overview">
+          <article className="booking-overview-stat">
+            <span>Total bookings</span><strong>{bookings.length}</strong><small>All customer reservations</small>
+          </article>
+          <article className="booking-overview-stat is-attention">
+            <span>Needs attention</span><strong>{attentionCount}</strong><small>Payments, approvals and refunds</small>
+          </article>
+          <article className="booking-overview-stat">
+            <span>Upcoming departures</span><strong>{upcomingCount}</strong><small>Active trips from today</small>
+          </article>
+        </section>
+      )}
+
+      <div className="bookings-tabs" role="tablist" aria-label="Bookings workspace">
         <button
           type="button"
           role="tab"
@@ -852,7 +975,7 @@ export default function AdminBookings() {
           role="tab"
           aria-selected={tab === "pickup"}
           className={tab === "pickup" ? "active" : ""}
-          onClick={() => setTab("pickup")}
+          onClick={() => { setTab("pickup"); closeBookingDetails(); }}
         >
           Pickup planner
         </button>
@@ -863,7 +986,7 @@ export default function AdminBookings() {
       {tab === "all" ? (
         <>
           <div className="bookings-status-tabs" role="tablist" aria-label="Filter bookings by status">
-            {STATUS_TABS.map((item) => (
+            {STATUS_TABS.filter((item) => ["all", "attention", "confirmed", "closed"].includes(item.key)).map((item) => (
               <button
                 key={item.key}
                 type="button"
@@ -876,109 +999,102 @@ export default function AdminBookings() {
                 <span className="bookings-status-tab-count">{bookings.filter(item.match).length}</span>
               </button>
             ))}
+            <label className="bookings-secondary-status">
+              <span className="visually-hidden">More booking statuses</span>
+              <select
+                aria-label="More booking statuses"
+                value={["all", "attention", "confirmed", "closed"].includes(statusTab) ? "" : statusTab}
+                onChange={(event) => event.target.value && chooseStatus(event.target.value)}
+              >
+                <option value="">More statuses</option>
+                {STATUS_TABS.filter((item) => !["all", "attention", "confirmed", "closed"].includes(item.key)).map((item) => (
+                  <option key={item.key} value={item.key}>{item.label} ({bookings.filter(item.match).length})</option>
+                ))}
+              </select>
+            </label>
           </div>
 
           <div className="bookings-toolbar">
-            <input
-              type="text"
-              placeholder="Search customer, trip or booking ID..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <SearchSelect
-              value={cityFilter}
-              onChange={setCityFilter}
-              options={[
-                { value: "All", label: "All Pickup Cities" },
-                { value: "__own__", label: "Own travel" },
-                ...pickupCities.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-            />
-            <SearchSelect
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={["All", "Active", "Inactive"].map((status) => ({
-                value: status,
-                label: status === "All" ? "All Status" : status,
-              }))}
-            />
+            <label className="bookings-search-field">
+              <FiSearch aria-hidden="true" />
+              <span className="visually-hidden">Search bookings</span>
+              <input type="search" placeholder="Search by customer, destination or booking ID" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <details className="bookings-filter-details">
+              <summary><FiSliders aria-hidden="true" /> More filters</summary>
+              <div className="bookings-filter-popover">
+                <label>
+                  <span>Pickup city</span>
+                  <SearchSelect value={cityFilter} onChange={setCityFilter} options={[
+                    { value: "All", label: "All pickup cities" },
+                    { value: "__own__", label: "Own travel" },
+                    ...pickupCities.map((c) => ({ value: c.id, label: c.name })),
+                  ]} />
+                </label>
+                <label>
+                  <span>Record activity</span>
+                  <SearchSelect value={statusFilter} onChange={setStatusFilter} options={["All", "Active", "Inactive"].map((status) => ({
+                    value: status,
+                    label: status === "All" ? "All records" : status,
+                  }))} />
+                </label>
+              </div>
+            </details>
           </div>
 
-          <div className="bookings-table">
+          <div className="bookings-table bookings-list-table">
             <div className="bookings-row bookings-head">
-              <span>Booking</span>
-              <span>Customer</span>
-              <span>Destination</span>
-              <span>Travel date</span>
-              <span>Total (quoted)</span>
-              <span>Paid</span>
+              <span>Booking &amp; customer</span>
+              <span>Trip</span>
+              <span>Travellers</span>
+              <span>Total &amp; due</span>
               <span>Booking status</span>
-              <span>Payment</span>
-              <span>View</span>
+              <span>Actions</span>
             </div>
 
             {state || (filteredBookings.length > 0 ? (
               filteredBookings.map((booking) => {
-                const isActive = booking.isActive ?? booking.status !== "Cancelled";
                 return (
                   <Fragment key={booking.id}>
                   <div className={openId === booking.id ? "bookings-row is-open" : "bookings-row"}>
-                    <strong className="bookings-id">{booking.id}</strong>
-                    <span className="bookings-cell bookings-customer" title={booking.customerEmail || booking.id}>
-                      {booking.customerName || "Guest"}
+                    <span className="booking-list-identity">
+                      <small>Booking &amp; customer</small>
+                      <strong className="bookings-id" title={booking.id}>{shortReference(booking.id)}</strong>
+                      <span className="bookings-cell bookings-customer" title={booking.customerEmail || booking.id}>{booking.customerName || "Guest"}</span>
                     </span>
-                    <span className="bookings-cell">{booking.destination || "—"}</span>
-                    <span className="bookings-cell">{formatDate(booking.date)}</span>
-                    <span className="bookings-money">{formatMoney(booking.totalBudget ?? booking.amount)}</span>
-                    <span className="bookings-money">{formatMoney(booking.amountPaid ?? 0)}</span>
+                    <span className="booking-list-trip">
+                      <small>Trip</small><strong>{booking.destination || "—"}</strong><span>{formatDate(booking.date)}</span>
+                    </span>
+                    <span className="booking-list-travellers"><small>Travellers</small><strong>{travellerSummary(booking)}</strong></span>
+                    <span className="booking-list-finance">
+                      <small>Total quoted</small><strong className="bookings-money">{formatMoney(bookingTotal(booking))}</strong>
+                      <span>Due {formatMoney(bookingBalance(booking))}</span>
+                    </span>
                     <span className="bookings-status-cell">
+                      <small>Booking status</small>
                       <span className={`bookings-badge bookings-badge-${bookingTone(booking.status)}`}>{booking.status || "Unknown"}</span>
-                      <select
-                        className="bookings-active-select"
-                        value={isActive ? "Active" : "Inactive"}
-                        aria-label={`Activity for ${booking.customerName || "Guest"}`}
-                        onChange={(e) => updateActive(booking.id, e.target.value === "Active")}
-                      >
-                        <option>Active</option>
-                        <option>Inactive</option>
-                      </select>
-                    </span>
-                    <span className="bookings-status-cell">
                       <span className={`bookings-badge bookings-badge-${paymentTone(booking.paymentStatus)}`}>{booking.paymentStatus || "Unpaid"}</span>
                     </span>
                     <span className="bookings-row-actions">
                       <button
                         type="button"
                         className="bookings-view-btn"
-                        aria-expanded={openId === booking.id}
-                        onClick={() => { setOpenId(openId === booking.id ? "" : booking.id); setChatFocusId(""); }}
+                        aria-haspopup="dialog"
+                        onClick={() => handleAction(booking, "details")}
                       >
-                        View
+                        Open booking
                       </button>
-                      <select
-                        className="bookings-actions-select"
-                        value=""
-                        aria-label={`All actions for ${booking.customerName || "Guest"}`}
-                        onChange={(e) => handleAction(booking, e.target.value)}
-                      >
-                        <option value="" disabled>All actions</option>
-                        <option value="details">Details</option>
-                        <option value="chat">Chat{unread[booking.id] > 0 ? ` (${unread[booking.id]} new)` : ""}</option>
-                        <option value="delete">Delete</option>
-                      </select>
+                      <details className="bookings-more-menu">
+                        <summary aria-label={`More actions for ${booking.customerName || "Guest"}`} title="More actions"><FiMoreHorizontal aria-hidden="true" /></summary>
+                        <div className="bookings-more-menu-panel">
+                          <button type="button" onClick={(event) => { handleAction(booking, "chat"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                            Chat{unread[booking.id] > 0 ? ` · ${unread[booking.id]} unread` : ""}
+                          </button>
+                          <button type="button" className="is-danger" onClick={(event) => { handleAction(booking, "delete"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>Delete booking</button>
+                        </div>
+                      </details>
                     </span>
                   </div>
-                  {openId === booking.id && (
-                    <BookingDetails
-                      booking={booking}
-                      onRead={refreshUnread}
-                      onChanged={reload}
-                      focusChat={chatFocusId === booking.id}
-                      deleteConfirm={pendingDeleteId === booking.id}
-                      onConfirmDelete={() => deleteBooking(booking.id, true)}
-                      onCancelDelete={() => setPendingDeleteId("")}
-                    />
-                  )}
                   </Fragment>
                 );
               })
@@ -986,6 +1102,29 @@ export default function AdminBookings() {
               <div className="no-bookings">{emptyMessage}</div>
             ))}
           </div>
+          {openBooking && (
+            <div className="booking-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeBookingDetails(); }}>
+              <aside className="booking-detail-drawer" ref={drawerRef} role="dialog" aria-modal="true" aria-labelledby="booking-drawer-title" tabIndex={-1}>
+                <div className="booking-detail-drawer-top">
+                  <div><span>Booking record</span><strong id="booking-drawer-title">{shortReference(openBooking.id)}</strong></div>
+                  <button ref={drawerCloseRef} type="button" aria-label="Close booking details" onClick={closeBookingDetails}><FiX aria-hidden="true" /></button>
+                </div>
+                <div className="booking-detail-drawer-scroll">
+                  <BookingDetails
+                    key={openBooking.id}
+                    booking={openBooking}
+                    onRead={refreshUnread}
+                    onChanged={reload}
+                    onActiveChange={updateActive}
+                    focusChat={chatFocusId === openBooking.id}
+                    deleteConfirm={pendingDeleteId === openBooking.id}
+                    onConfirmDelete={() => deleteBooking(openBooking.id, true)}
+                    onCancelDelete={() => setPendingDeleteId("")}
+                  />
+                </div>
+              </aside>
+            </div>
+          )}
         </>
       ) : (
         <div className="pp-wrap">

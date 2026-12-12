@@ -1,5 +1,6 @@
 // AdminDestinationContent: Destination > Content. Profile, detail-page fields, gallery, recommended package
 // and the trip-planning switch for one destination. Saves only these fields onto the latest saved record.
+import "./AdminDestinationContent.css";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useDestinations } from "../../services/destinationService";
 import { usePlannerRules } from "../../hooks/useAsync";

@@ -1,5 +1,6 @@
 // TRIP PLANNER: rules, pricing, schedule generation, default planner inventory, and trip snapshot helpers.
 // Planner rules, trip pricing, hotel options, and transport options.
+import { currencySymbol } from "./siteSettings.js";
 import { foodSelectionsWithDefaults, optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
 import { normalizeDefaultPlaceCatalog } from "../../shared/defaultPlaceCatalog.js";
@@ -13,10 +14,12 @@ import { getPartyUnits, normalizeTripParty } from "../../shared/planner/party.js
 export { getPartyUnits, normalizeTripParty };
 import { getTripCostBreakdownCore as sharedCostCore } from "../../shared/planner/pricing.js";
 import { findHotel, transportCost, hotelRoomTypes, selectedRoom, selectedTransportLeg, foodCostPerPerson } from "../../shared/planner/pricing.js";
+import { roomsForParty } from "../../shared/planner/beds.js";
 import { getMinDate, getMaxDate } from "../../shared/planner/dates.js";
 export { getMinDate, getMaxDate };
 import { checkTripCore as sharedCheckTripCore } from "../../shared/planner/checkTrip.js";
 import { mergeTransportBuffers, transportBuffersFor, withDefaults, tierFor, capValue } from "../../shared/planner/ruleMerge.js";
+import { dayTimesError } from "../../shared/planner/dayTimes.js";
 export { mergeTransportBuffers, transportBuffersFor, withDefaults, capValue };
 export { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, DEFAULT_TRANSPORT_BUFFERS };
 
@@ -515,7 +518,7 @@ export function getBestMatchTripSelection(destination, selection = {}, budgetCap
     : allTransport.filter((option) => !option.direction || ["both", "checkout"].includes(option.direction));
   const candidates = [];
   hotels.forEach((hotel) => (Number(selection.days) === 1 && !hotelRoomTypes(hotel).length ? [null] : hotelRoomTypes(hotel)).forEach((room) => {
-    const minimum = room ? Math.max(1, Math.ceil(party.countedGuests / Number(room.capacity || 2))) : 0;
+    const minimum = room ? Math.max(1, roomsForParty(hotel, room, party).rooms) : 0;
     const rooms = Math.max(minimum, optionalNumber(selection.rooms) || minimum);
     outboundOptions.forEach((outbound) => {
       const sameOption = outbound && returnOptions.find((option) => option && transportOptionKey(option) === transportOptionKey(outbound));
@@ -590,7 +593,7 @@ export const MAX_INTEREST_NAME = 40;
 export function getDestinationPriceText(destination, rules) {
   const estimate = getPackageEstimate(destination, rules);
   if (estimate.ok) {
-    return `₹${Math.round(estimate.total).toLocaleString("en-IN")}`;
+    return `${currencySymbol()}${Math.round(estimate.total).toLocaleString("en-IN")}`;
   }
   if (destination?.price === null || destination?.price === undefined) return "";
   return String(destination.price);
@@ -644,6 +647,12 @@ export function validatePlannerRules(rules = {}) {
   )) {
     return "Visitor messages cannot be empty.";
   }
+  if (rules.dayTimes !== undefined &&
+    (!rules.dayTimes || typeof rules.dayTimes !== "object" || Array.isArray(rules.dayTimes))) {
+    return "Day times must be an object.";
+  }
+  const dayTimeError = dayTimesError(withDefaults(rules).dayTimes);
+  if (dayTimeError) return dayTimeError;
   return "";
 }
 
@@ -775,49 +784,27 @@ export function formatMinutes(total) {
 export function scheduleTimeError(schedule = {}) {
   const settings = scheduleSettings({ schedule });
   const time = (value) => (typeof value === "string" ? parseMinutes(value) : null);
-  const dayStart = time(settings.dayStart);
-  const dayEnd = time(settings.dayEnd);
-  if (dayStart === null || dayEnd === null || dayStart >= dayEnd) return "The day must start before it ends.";
   const checkIn = settings.arrival.checkInTime;
   if (checkIn && time(checkIn) === null) return "Choose a valid hotel check-in time.";
   const timing = settings.timing;
   if (timing.hotelCheckOutTime !== undefined && timing.hotelCheckOutTime !== "" && time(timing.hotelCheckOutTime) === null) {
     return "Choose a valid hotel check-out time.";
   }
-  for (const [key, label] of [["latestFirstActivity", "latest first activity"],
-    ["eveningStartsAt", "evening start"], ["nightStartsAt", "night start"], ["eveningEndsAt", "evening end"]]) {
-    if (time(timing[key]) === null) return `Choose a valid ${label} time.`;
-  }
   const minutesIn = (value, min, max) => value === undefined || value === "" ||
     (Number(value) >= min && Number(value) <= max);
   if (!minutesIn(timing.restMinutes, 0, 240)) return "Rest after arrival must be from 0 to 240 minutes.";
   if (!minutesIn(timing.extraTransferMinutes, 0, 240)) return "Extra transfer minutes must be from 0 to 240.";
   if (!minutesIn(timing.checkOutMinutes, 0, 180)) return "Check-out time must be from 0 to 180 minutes.";
-  const latest = time(timing.latestFirstActivity);
-  const evening = time(timing.eveningStartsAt);
-  const night = time(timing.nightStartsAt);
-  const eveningEnd = time(timing.eveningEndsAt);
-  if (evening >= eveningEnd) return "The evening must start before it ends.";
-  if (night < evening || night >= eveningEnd) return "The night must start after the evening begins and before it ends.";
-  if (latest <= dayStart || latest > eveningEnd) {
-    return "The latest first activity must be after day start and not after evening end.";
-  }
-  const meals = [];
   for (const key of MEAL_KEYS) {
     const meal = settings.meals[key];
-    const start = time(meal.start);
-    if (start === null || !Number.isInteger(meal.minutes) || meal.minutes < 1 || meal.minutes > 240 ||
-      start + meal.minutes > 1440) {
-      return `Set a valid start time and 1 to 240 minutes for ${key}.`;
+    if (!Number.isInteger(meal.minutes) || meal.minutes < 1 || meal.minutes > 240) {
+      return `Set 1 to 240 minutes for ${key}.`;
     }
     if ([meal.title, meal.text].some((value) => typeof value !== "string" || value.length > 200)) {
       return `The ${key} title and text can be up to 200 characters.`;
     }
-    meals.push({ key, start, end: start + meal.minutes });
   }
-  meals.sort((a, b) => a.start - b.start);
-  const clash = meals.findIndex((meal, index) => index > 0 && meal.start < meals[index - 1].end);
-  return clash > 0 ? `${meals[clash - 1].key} and ${meals[clash].key} overlap.` : "";
+  return "";
 }
 
 const BEST_TIMES = ["Morning", "Afternoon", "Evening", "Night", "Any"];
@@ -844,8 +831,9 @@ function placeWindow(place, window, timing) {
   const eveningEnd = parseMinutes(timing.eveningEndsAt) ?? 23 * 60;
   // Evening and night places may run past "Day ends" (but never past a real departure), up to the evening end.
   const lateUntil = Math.min(eveningEnd, window.eveningUntil ?? window.until);
-  const band = best === "Morning" ? [window.from, Math.min(12 * 60, window.until)]
-    : best === "Afternoon" ? [Math.max(12 * 60, window.from), Math.min(evening, window.until)]
+  const morningEndsAt = parseMinutes(timing.morningEndsAt) ?? parseMinutes(DEFAULT_PLANNER_RULES.dayTimes.morningEndsAt);
+  const band = best === "Morning" ? [window.from, Math.min(morningEndsAt, window.until)]
+    : best === "Afternoon" ? [Math.max(morningEndsAt, window.from), Math.min(evening, window.until)]
       : best === "Evening" ? [Math.max(evening, window.from), lateUntil]
         : best === "Night" ? [Math.max(night, window.from), lateUntil]
           : [window.from, window.until];
@@ -912,7 +900,7 @@ function realArrivalNote(arrival, dayCount, index, nextStart) {
 // from each interest. The real ticket times decide the first and last day. Returns { days, unscheduled, notes }.
 function generateAutoPlan(destination, days, interests, rules, selectedActivities, context) {
   const planner = destination?.planner;
-  const settings = scheduleSettings(planner);
+  const settings = scheduleSettings(planner, rules);
   const dayStart = parseMinutes(settings.dayStart) ?? 10 * 60;
   const dayEnd = parseMinutes(settings.dayEnd) ?? 18 * 60;
   const dayCount = Math.max(0, Number(days) || 0);
@@ -1087,8 +1075,8 @@ function generateAutoPlan(destination, days, interests, rules, selectedActivitie
         text: [
           place.description,
           ...(isVisitOnly
-            ? [entryCost > 0 ? `Entry fee (₹${entryCost} per person)` : "Visit only"]
-            : place.selectedForPlace.map((item) => `${item.name} (₹${Number(item.costPerPerson) || 0} per person)`)),
+            ? [entryCost > 0 ? `Entry fee (${currencySymbol()}${entryCost} per person)` : "Visit only"]
+            : place.selectedForPlace.map((item) => `${item.name} (${currencySymbol()}${Number(item.costPerPerson) || 0} per person)`)),
         ].filter(Boolean).join(" "),
         image: place.image || "",
       };
@@ -1228,13 +1216,11 @@ export const DEFAULT_SCHEDULE = {
   noInterests: "allPlaces",
   dayTitlePattern: "Day {n}",
   defaultDurationHours: 2,
-  dayStart: "10:00 AM",
-  dayEnd: "06:00 PM",
   meals: {
     enabled: true,
-    breakfast: { title: "Breakfast", start: "08:00 AM", minutes: 45, text: "At your hotel" },
-    lunch: { title: "Lunch", start: "01:00 PM", minutes: 60, text: "Local lunch break" },
-    dinner: { title: "Dinner", start: "08:00 PM", minutes: 60, text: "Dinner at your hotel" },
+    breakfast: { title: "Breakfast", minutes: 45, text: "At your hotel" },
+    lunch: { title: "Lunch", minutes: 60, text: "Local lunch break" },
+    dinner: { title: "Dinner", minutes: 60, text: "Dinner at your hotel" },
   },
   arrival: { title: "Arrival and check-in", text: "", checkInTime: "" },
   departure: { title: "Check-out and departure", text: "" },
@@ -1243,8 +1229,6 @@ export const DEFAULT_SCHEDULE = {
   timing: {
     // Yes = drop the luggage and look around before the room is ready.
     allowBeforeCheckIn: true,
-    // A first activity after this time makes Day 1 a check-in and rest day.
-    latestFirstActivity: "08:00 PM",
     // Rest at the hotel after the transfer, before the first activity.
     restMinutes: 45,
     // Added to every transfer for this destination (remote places).
@@ -1253,9 +1237,6 @@ export const DEFAULT_SCHEDULE = {
     checkOutMinutes: 30,
     // Optional fixed hotel check-out time (empty = checkOutMinutes before leaving).
     hotelCheckOutTime: "",
-    eveningStartsAt: "05:00 PM",
-    nightStartsAt: "09:00 PM",
-    eveningEndsAt: "11:00 PM",
   },
 };
 
@@ -1263,12 +1244,14 @@ export const MEAL_KEYS = ["breakfast", "lunch", "dinner"];
 
 // Settings of a destination with every missing value filled from the defaults.
 // Old saved fields ("enabled", "mixInterests", "whenPlacesRunOut", leave-by times) are ignored on read.
-export function scheduleSettings(planner) {
+export function scheduleSettings(planner, rules = {}) {
   const raw = planner?.schedule && typeof planner.schedule === "object" ? planner.schedule : {};
-  const { enabled, mixInterests, whenPlacesRunOut, departure, ...saved } = raw;
+  const { enabled, mixInterests, whenPlacesRunOut, departure, dayStart: legacyDayStart, dayEnd: legacyDayEnd, ...saved } = raw;
   void enabled;
   void mixInterests;
   void whenPlacesRunOut;
+  void legacyDayStart;
+  void legacyDayEnd;
   const { leaveByMinutes, leaveByHour, ...savedDeparture } = departure || {};
   void leaveByMinutes;
   void leaveByHour;
@@ -1277,9 +1260,13 @@ export function scheduleSettings(planner) {
     const number = Number(value);
     return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
   };
+  const dayTimes = withDefaults(rules).dayTimes;
   return {
     ...DEFAULT_SCHEDULE,
     ...saved,
+    dayStart: dayTimes.dayStart,
+    morningEndsAt: dayTimes.morningEndsAt,
+    dayEnd: dayTimes.dayEnd,
     activitiesPerDay: Math.round(numberIn(saved.activitiesPerDay, 1, 4, 3)),
     gapMinutes: Math.round(numberIn(saved.gapMinutes, 0, 180, 30)),
     defaultDurationHours: numberIn(saved.defaultDurationHours, 0.5, 12, 2),
@@ -1289,14 +1276,26 @@ export function scheduleSettings(planner) {
     timing: {
       ...DEFAULT_SCHEDULE.timing,
       ...(saved.timing || {}),
+      latestFirstActivity: dayTimes.latestFirstActivity,
+      morningEndsAt: dayTimes.morningEndsAt,
+      eveningStartsAt: dayTimes.eveningStartsAt,
+      nightStartsAt: dayTimes.nightStartsAt,
+      eveningEndsAt: dayTimes.eveningEndsAt,
       restMinutes: Math.round(numberIn(saved.timing?.restMinutes, 0, 240, DEFAULT_SCHEDULE.timing.restMinutes)),
       extraTransferMinutes: Math.round(numberIn(saved.timing?.extraTransferMinutes, 0, 240, DEFAULT_SCHEDULE.timing.extraTransferMinutes)),
       checkOutMinutes: Math.round(numberIn(saved.timing?.checkOutMinutes, 0, 180, DEFAULT_SCHEDULE.timing.checkOutMinutes)),
     },
     meals: {
       enabled: saved.meals?.enabled !== false,
-      ...Object.fromEntries(MEAL_KEYS.map((key) =>
-        [key, { ...DEFAULT_SCHEDULE.meals[key], ...(saved.meals?.[key] || {}) }])),
+      ...Object.fromEntries(MEAL_KEYS.map((key) => {
+        const { start: legacyStart, ...localMeal } = saved.meals?.[key] || {};
+        void legacyStart;
+        return [key, {
+          ...DEFAULT_SCHEDULE.meals[key],
+          ...localMeal,
+          start: dayTimes[`${key}StartsAt`],
+        }];
+      })),
     },
   };
 }
@@ -1304,7 +1303,7 @@ export function scheduleSettings(planner) {
 
 // The live example under the arrival and departure settings: what these numbers do to a sample trip.
 export function arrivalDepartureExample(rules, planner, options = {}) {
-  const settings = scheduleSettings(planner);
+  const settings = scheduleSettings(planner, rules);
   const timing = settings.timing;
   const mode = options.mode || "Bus";
   const buffers = transportBuffersFor(mode, rules);

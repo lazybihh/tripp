@@ -22,23 +22,6 @@
   gap: 20px;
 }
 
-.checkout-back {
-  width: fit-content;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  background: transparent;
-  color: #555;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 8px 0;
-}
-
-.checkout-back:hover {
-  color: #b28a3d;
-}
-
 .checkout-title {
   text-align: center;
 }
@@ -831,10 +814,6 @@
     gap: 16px;
   }
 
-  .checkout-back {
-    font-size: 17px;
-  }
-
   .checkout-title > span {
     font-size: 11px;
   }
@@ -1140,14 +1119,6 @@
   .checkout-header {
     grid-template-columns: auto 1fr;
     gap: 12px;
-  }
-
-  .checkout-back {
-    font-size: 17px;
-  }
-
-  .checkout-back svg {
-    font-size: 17px;
   }
 
   .checkout-title {
@@ -1555,10 +1526,6 @@
 
   .booking-summary-page {
     padding: 52px 11px 35px;
-  }
-
-  .checkout-back {
-    font-size: 16px;
   }
 
   .checkout-title h1 {

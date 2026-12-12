@@ -51,6 +51,10 @@ export function withDefaults(rules = {}) {
       ...(rules?.plannerMessages || {}),
     },
     transportBuffers: mergeTransportBuffers(rules?.transportBuffers),
+    dayTimes: {
+      ...DEFAULT_PLANNER_RULES.dayTimes,
+      ...(rules?.dayTimes || {}),
+    },
     mealPrices: MEAL_PLANS.filter((plan) => plan !== "Room only").reduce((prices, plan) => {
       const saved = rules?.mealPrices?.[plan] || {};
       const defaults = DEFAULT_MEAL_PRICES[plan] || { veg: 0, nonVeg: 0 };

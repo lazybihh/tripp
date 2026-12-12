@@ -1,5 +1,6 @@
 // Purpose: What each booking status means to a customer: label, colour, a plain explanation and the next step.
-const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+import { currencySymbol } from "./siteSettings.js";
+const rupees = (n) => `${currencySymbol()}${Number(n || 0).toLocaleString("en-IN")}`;
 
 export const STATUS_INFO = {
   "Awaiting payment": {

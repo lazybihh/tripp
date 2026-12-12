@@ -30,7 +30,7 @@ import { isEmail } from "../utils/validate.js";
 import { BOOKING_STATUSES, ADMIN_TRANSITIONS, setStatus, addHistory, advanceFor, money } from "../utils/bookingStatus.js";
 import Booking from "../models/Booking.js";
 import Destination from "../models/Destination.js";
-import { rebuildTripDetailsFromPlanner } from "../../shared/migratePlaces.js";
+import { rebuildTripDetailsFromPlanner, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { HttpError } from "../middleware/errors.js";
 import { requireText, pick, validatePickup } from "../utils/validate.js";
 import { newId } from "../utils/ids.js";
@@ -53,7 +53,7 @@ export const BOOKING_FIELDS = [
   "timeOfDay", "travelType", "budget", "totalBudget",
   "stay", "transport", "interests", "activities", "image", "hotel", "itinerary", "unscheduled", "bookedAt",
   "transportOption", "transportName", "transportClass", "transportPrice",
-  "rooms", "roomTypeId", "mealPlan", "foodSelections", "outbound", "return",
+  "rooms", "extraBeds", "roomTypeId", "mealPlan", "foodSelections", "outbound", "return",
   "pickup",
   "contact", "travellerDetails", "specialRequests",
 ];
@@ -141,6 +141,7 @@ export async function createBooking(req, res) {
   Object.assign(data, party.party);
   if (Number(data.days) === 1) {
     data.rooms = 0;
+    data.extraBeds = 0;
     data.roomTypeId = "";
   }
   if (Number(data.days) > 1 && data.rooms !== undefined && data.rooms !== null && data.rooms !== "") {
@@ -148,11 +149,24 @@ export async function createBooking(req, res) {
       throw new HttpError(400, "Room count must be a whole number from 0 to 50.");
     }
   }
+  if (Number(data.days) > 1 && data.extraBeds !== undefined && data.extraBeds !== null && data.extraBeds !== "") {
+    if (!Number.isInteger(Number(data.extraBeds)) || Number(data.extraBeds) < 0 || Number(data.extraBeds) > 100) {
+      throw new HttpError(400, "Extra bed count must be a whole number from 0 to 100.");
+    }
+  }
   const check = checkTrip(destination, data, rules, { requirePickupAddress: true });
   if (!check.ok) throw new HttpError(400, check.message);
   const rebuilt = rebuildTripDetailsFromPlanner(destination.planner, data, getPartyUnits(data, rules)?.totalUnits);
   if (!rebuilt.ok) throw new HttpError(400, rebuilt.message);
   Object.assign(data, rebuilt.trip);
+  if (Array.isArray(data.activities)) {
+    const places = destination?.planner?.places || [];
+    data.activities = resolvePlaceActivityKeys(destination, data.activities);
+    data.interests = [...new Set(places.filter((place) =>
+      data.activities.includes(String(place.id || place.name)) ||
+      (place.activities || []).some((activity) => data.activities.includes(`${place.id}:${activity.id}`)))
+      .map((place) => place.interest).filter(Boolean))];
+  }
   data.contact = cleanContact(data.contact);
   // The contact number must be one this browser proved by OTP in the last 30 minutes
   // (a logged-in customer may also use their own verified number).

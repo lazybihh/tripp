@@ -10,6 +10,7 @@ import { useDestinations, getDestinationBannerImage, DEFAULT_DESTINATION_BANNER_
 import { usePlannerRules } from "../hooks/useAsync";
 import { tripDraftService } from "../services/tripService";
 import { optionalNumber } from "../../shared/migratePlaces.js";
+import { describeBeds, roomBeds } from "../../shared/planner/beds.js";
 import { useAuth } from "../context/AuthContext";
 import {
   generateTripSchedule,
@@ -25,6 +26,7 @@ import {
   transportOptions,
 } from "../services/plannerService.js";
 import { describePartyText, formatTripDate } from "../services/format";
+import BackButton from "../components/BackButton";
 import {
   buildTripSnapshot,
   findManagedDestination,
@@ -225,7 +227,7 @@ function useCreateTrip() {
 
   // The real tickets (or own transport) decide when Day 1 starts and when the last day ends.
   const { days: itinerary, unscheduled, notes } = useMemo(
-    () => generateTripSchedule(destination, totalDays, interests, rules, tripData?.activities,
+    () => generateTripSchedule(destination, totalDays, interests, rules, tripData?.activities || [],
       tripScheduleContext({ outbound: outboundLeg, returnLeg, ownTransport, tripData })),
     [destination, interests, rules, totalDays, tripData, outboundLeg, returnLeg, ownTransport]
   );
@@ -443,6 +445,7 @@ function TripHeader({ destination, totalDays, dateText, partyText, travelType, b
         />
         <div className="create-trip-hero-shade" aria-hidden="true" />
         <div className="create-trip-wrap create-trip-hero-inner">
+          <div className="back-row"><BackButton to="/trip-options" tone="dark" /></div>
           <div className="create-trip-hero-top">
             <ol className="create-trip-steps" aria-label="Progress">
               {STEPS.map(([label, state]) => (
@@ -645,6 +648,7 @@ function StayCard({ hotel, totalDays, partyText, roomTypeId, rooms, mealPlan, fo
             {/* TODO(ask): hotel rating and per-person price were shown by the old Your stay card, so they are kept. */}
             {hotel.rating ? <li><FiStar aria-hidden="true" />{hotel.rating}</li> : null}
             <li>{Number(totalDays) === 1 ? "No overnight stay" : `${rooms || 1} × ${room?.label || "room"}`}</li>
+            {room && <li>{describeBeds(roomBeds(room))}</li>}
             <li>{daysLabel(totalDays)}</li>
             <li>{partyText}</li>
           </ul>

@@ -25,8 +25,9 @@ export const createEmptyPickup = (overrides = {}) => ({
 });
 
 // Not the same as utils/format.js formatCurrency (that one rounds and prints "Unavailable"), so it stays local.
+import { currencySymbol } from "./siteSettings.js";
 export const formatCurrency = (number) =>
-  `₹${Number(number || 0).toLocaleString("en-IN")}`;
+  `${currencySymbol()}${Number(number || 0).toLocaleString("en-IN")}`;
 
 export const findManagedDestination = (publishedDestinations, tripData) =>
   publishedDestinations.find((item) =>

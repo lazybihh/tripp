@@ -4,12 +4,14 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiArrowRight, FiCalendar, FiCheck, FiClock, FiCoffee, FiCompass, FiHeart, FiHome, FiMapPin, FiNavigation, FiSmile, FiUser, FiUsers, FiX, FiTag } from "react-icons/fi";
 import { FaBus, FaCar, FaPlane, FaShip, FaTrain } from "react-icons/fa";
 import { SearchSelect } from "../components/SharedUi";
+import BackButton from "../components/BackButton";
 import { getDestinationBannerImage, useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
 import { useAuth } from "../context/AuthContext";
 import { pickupCityStorage, tripDraftService } from "../services/tripService";
 import { createEmptyPickup, FALLBACK_HOTEL_IMAGE } from "../services/createTripModel.js";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import { describeBeds, roomBeds } from "../../shared/planner/beds.js";
 import {
   DEFAULT_PLANNER_RULES,
   checkTrip,
@@ -18,7 +20,7 @@ import {
   getMinDate,
   isPlannable,
   getTripCostBreakdown,
-  getBestMatchTripSelection,
+  getCheapestTripSelection,
   getHotelRoomTypes,
   getPackageEstimate,
   hotelImages,
@@ -29,6 +31,7 @@ import {
   transportOptionKey,
   transportOptions,
 } from "../services/plannerService.js";
+import { currencyCode, currencySymbol } from "../services/siteSettings.js";
 import "./TripPlan.css";
 
 // Banner of the page: the chosen destination's own banner (Admin > Content > Form), otherwise this default.
@@ -80,28 +83,29 @@ const formatCurrency = (amount) =>
   Number.isFinite(amount)
     ? new Intl.NumberFormat("en-IN", {
         style: "currency",
-        currency: "INR",
+        currency: currencyCode(),
         maximumFractionDigits: 0,
       }).format(amount)
     : "Unavailable";
 
 const compactBudgetLabel = (label) => {
   const source = String(label || "");
+  const s = currencySymbol();
   const amounts = (source.match(/[\d,]+/g) || []).map((value) => Number(value.replace(/,/g, "")));
   const compactAmount = (value) => value >= 100000
     ? `${value / 100000}L`
     : `${value / 1000}k`;
 
   if (!amounts.length) return source;
-  if (/under/i.test(source)) return `<₹${compactAmount(amounts[0])}`;
-  if (/\+/.test(source)) return `₹${compactAmount(amounts[0])}+`;
+  if (/under/i.test(source)) return `<${s}${compactAmount(amounts[0])}`;
+  if (/\+/.test(source)) return `${s}${compactAmount(amounts[0])}+`;
   if (amounts.length > 1) {
     const [minimum, maximum] = amounts;
-    if (maximum < 100000) return `₹${minimum / 1000}–${maximum / 1000}k`;
-    if (minimum < 100000) return `₹${compactAmount(minimum)}–${compactAmount(maximum)}`;
-    return `₹${minimum / 100000}–${maximum / 100000}L`;
+    if (maximum < 100000) return `${s}${minimum / 1000}–${maximum / 1000}k`;
+    if (minimum < 100000) return `${s}${compactAmount(minimum)}–${compactAmount(maximum)}`;
+    return `${s}${minimum / 100000}–${maximum / 100000}L`;
   }
-  return `₹${compactAmount(amounts[0])}`;
+  return `${s}${compactAmount(amounts[0])}`;
 };
 
 const travelTypeForAdultCount = (count, options, kids = 0) => {
@@ -483,7 +487,7 @@ function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
 
                   {pkg.room && (
                     <p className="tp-pkg-room">
-                      {pkg.room.label} · {pkg.rooms} room{pkg.rooms === 1 ? "" : "s"} · up to {pkg.room.capacity} guests
+                      {pkg.room.label} · {pkg.rooms} room{pkg.rooms === 1 ? "" : "s"} · up to {pkg.room.capacity} guests · {describeBeds(roomBeds(pkg.room))}
                     </p>
                   )}
 
@@ -641,7 +645,7 @@ function RecommendedMiniCard({ destination, pkg, onOpen }) {
 
 function getTripSelection({ destination, planner, selection, rules }) {
   if (!planner) return null;
-  return getBestMatchTripSelection(destination, selection, getBudgetCap(selection.budget, rules), rules);
+  return getCheapestTripSelection(destination, selection, rules);
 }
 
 const TripPlan = () => {
@@ -684,6 +688,7 @@ const TripPlan = () => {
   const [travelType, setTravelType] = useState(DEFAULT_TRIP.travelType);
   const [budget, setBudget] = useState(DEFAULT_TRIP.budget);
   const [activities, setActivities] = useState(DEFAULT_TRIP.activities);
+  const [packageSelection, setPackageSelection] = useState(null);
   const [pickupCityId, setPickupCityId] = useState("");
   const [ownTransport, setOwnTransport] = useState(false);
   const [pickupDetails, setPickupDetails] = useState(() => createEmptyPickup());
@@ -739,6 +744,7 @@ const TripPlan = () => {
       setTravelType(DEFAULT_TRIP.travelType);
       setBudget(DEFAULT_TRIP.budget);
       setActivities([]);
+      setPackageSelection(null);
       setOwnTransport(false);
       setPickupCityId("");
       setPickupDetails(createEmptyPickup());
@@ -781,6 +787,7 @@ const TripPlan = () => {
       setTravelType(travelTypeForAdultCount(savedAdults, rulesRef.current.travelTypes || DEFAULT_PLANNER_RULES.travelTypes, savedKids)?.name || DEFAULT_TRIP.travelType);
       setBudget(savedTrip.budgetPreference || DEFAULT_TRIP.budget);
       setActivities(Array.isArray(savedTrip.activities) ? savedTrip.activities.map(String) : []);
+      setPackageSelection(null);
     };
 
     if (!isEditReturn) {
@@ -929,19 +936,19 @@ const TripPlan = () => {
     budget: effectiveBudget,
     budgetPreference: effectiveBudget,
     rooms: effectiveRooms,
-    roomTypeId: costSelection?.room?.id || "",
-    stay: costSelection?.hotel?.type || "Hotel",
-    transport: ownTransport ? "Any" : (costSelection?.outbound?.mode || "Any"),
+    stay: packageSelection?.stayType || costSelection?.hotel?.type || "Hotel",
+    transport: ownTransport ? "Any" : (packageSelection?.transport || "Any"),
     pickup,
-    ...(costSelection ? {
-      ...(costSelection.outbound ? { outbound: { transportOption: transportOptionKey(costSelection.outbound) } } : {}),
-      ...(costSelection.returnLeg ? { return: { transportOption: transportOptionKey(costSelection.returnLeg) } } : {}),
-      mealPlan: costSelection.hotel.mealPlan || "",
+    ...(packageSelection ? {
+      hotel: { id: packageSelection.hotelId },
+      ...(packageSelection.roomTypeId ? { roomTypeId: packageSelection.roomTypeId } : {}),
+      ...(packageSelection.mealPlan ? { mealPlan: packageSelection.mealPlan } : {}),
+      ...(packageSelection.outbound ? { outbound: { transportOption: packageSelection.outbound } } : {}),
+      ...(packageSelection.return ? { return: { transportOption: packageSelection.return } } : {}),
       foodSelections: [],
     } : {}),
     interests: effectiveInterests,
     activities: effectiveActivities,
-    ...(costSelection ? { hotel: { id: costSelection.hotel.id } } : {}),
   };
   const tripSignature = JSON.stringify(trip);
   const hasRequiredFields = Boolean(planner && pickupReady && date && hasDays);
@@ -1015,6 +1022,15 @@ const TripPlan = () => {
     setTravelType(packageTrip.travelType || DEFAULT_TRIP.travelType);
     setBudget(packageTrip.budgetPreference || DEFAULT_TRIP.budget);
     setActivities(Array.isArray(packageTrip.activities) ? packageTrip.activities : []);
+    setPackageSelection(packageTrip.hotel?.id ? {
+      hotelId: packageTrip.hotel.id,
+      stayType: packageTrip.stay || "",
+      roomTypeId: packageTrip.roomTypeId || "",
+      transport: packageTrip.transport || "Any",
+      outbound: packageTrip.outbound?.transportOption || "",
+      return: packageTrip.return?.transportOption || "",
+      mealPlan: packageTrip.mealPlan || "",
+    } : null);
     setPartyNotice("");
     setModalState({ destId: nextDestId, step: "closed" });
   };
@@ -1051,10 +1067,7 @@ const TripPlan = () => {
       return;
     }
     try {
-      await tripDraftService.set(
-        { ...trip, totalBudget: finalEstimatedCost },
-        customer?.id
-      );
+      await tripDraftService.set(trip, customer?.id);
       setDraftError("");
       navigate("/trip-options");
     } catch (cause) {
@@ -1107,6 +1120,9 @@ const TripPlan = () => {
           }} />
         )}
         <div className="trip-banner-shade" aria-hidden="true" />
+        <div className="trip-plan-back">
+          <BackButton to="/explore" tone="dark" useHistory />
+        </div>
         <div className="trip-banner-stats" aria-label="Current trip overview">
           <span className="trip-tag"><FiMapPin />{destination?.name || "Choose a destination"}</span>
           <span className="trip-tag"><FiCalendar />{hasDays ? `${effectiveDays} day${effectiveDays === "1" ? "" : "s"}` : "Duration not set"} · {effectiveTravellers} traveller{effectiveTravellers === 1 ? "" : "s"}</span>
@@ -1149,6 +1165,7 @@ const TripPlan = () => {
                     onChange={(value) => {
                       setDestinationId(value);
                       setActivities([]);
+                      setPackageSelection(null);
                       setModalState({ destId: value, step: "ask" });
                     }}
                     options={destinationOptions}

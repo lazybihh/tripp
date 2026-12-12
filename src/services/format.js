@@ -1,4 +1,5 @@
 // format.js — shared money and date formatters used by public and admin pages.
+import { currencyCode, currencySymbol } from "./siteSettings.js";
 
 // Parses "₹45,000" / 45000 / "45000.5" into a number (0 when it is not a number).
 export const parseMoney = (value) => {
@@ -6,12 +7,12 @@ export const parseMoney = (value) => {
   return Number.isFinite(number) ? number : 0;
 };
 
-export const formatMoney = (value) => `₹${Math.round(parseMoney(value)).toLocaleString("en-IN")}`;
+export const formatMoney = (value) => `${currencySymbol()}${Math.round(parseMoney(value)).toLocaleString("en-IN")}`;
 
 export const formatShortMoney = (value) => {
   const n = parseMoney(value);
-  if (n >= 10000000) return `₹${(n / 10000000).toFixed(1)}Cr`;
-  if (n >= 100000) return `₹${(n / 100000).toFixed(1)}L`;
+  if (n >= 10000000) return `${currencySymbol()}${(n / 10000000).toFixed(1)}Cr`;
+  if (n >= 100000) return `${currencySymbol()}${(n / 100000).toFixed(1)}L`;
   return formatMoney(n);
 };
 
@@ -28,7 +29,7 @@ export const formatCurrency = (amount) =>
   Number.isFinite(amount)
     ? new Intl.NumberFormat("en-IN", {
         style: "currency",
-        currency: "INR",
+        currency: currencyCode(),
         maximumFractionDigits: 0,
       }).format(amount)
     : "Unavailable";

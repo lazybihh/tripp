@@ -222,6 +222,13 @@ export function createPageService({ endpoint, defaults = {}, storageKey, onLoad 
         return `${endpoint}: ${error.message || "request failed"}`;
       }
     },
+    async getEditorMeta() {
+      if (!API_MODE) throw new Error("Connect the backend to load page editor definitions.");
+      const result = await api(`${endpoint}/editor`);
+      return result?.meta && typeof result.meta === "object" && !Array.isArray(result.meta)
+        ? result.meta
+        : {};
+    },
     get(key) { return content[key] ?? defaults[key]; },
     getDefault(key) { return defaults[key]; },
     getAll() { return content; },

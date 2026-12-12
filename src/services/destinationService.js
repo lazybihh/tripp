@@ -153,7 +153,7 @@ const defaultDestinations = [
         "place": {
           "location": "North Goa, India",
           "category": "Beach & Sunset",
-          "image": "https://images.unsplash.com/photo-1602303759148-4a5d1f1e4a4d?auto=format&fit=crop&w=1800&q=90",
+          "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=1800&q=90",
           "rating": "4.8",
           "reviews": "1,560",
           "duration": "2–4 Hours",
@@ -353,7 +353,7 @@ const defaultDestinations = [
         "place": {
           "location": "Jaipur, Rajasthan, India",
           "category": "Architecture",
-          "image": "https://images.unsplash.com/photo-1599661046827-dacde6976549?auto=format&fit=crop&w=1800&q=90",
+          "image": "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1800&q=90",
           "rating": "4.8",
           "reviews": "2,870",
           "duration": "1–2 Hours",
@@ -491,7 +491,7 @@ const defaultDestinations = [
       },
       {
         "name": "Kovalam",
-        "image": "https://images.unsplash.com/photo-1602303644390-8f2a6f5c9f9e?auto=format&fit=crop&w=1000&q=90",
+        "image": "https://images.unsplash.com/photo-1596178065887-1198b6148b2b?auto=format&fit=crop&w=1000&q=90",
         "place": {
           "location": "Thiruvananthapuram, Kerala",
           "category": "Beach",

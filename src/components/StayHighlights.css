@@ -1655,3 +1655,337 @@
     transition: none;
   }
 }
+
+/* =========================================================
+   FIXED CARD RATIO
+   Every photo fills a box of fixed size (cropped to fit), so a tall or wide photo can no
+   longer stretch a card. The whole photo is one click away through the "View" button.
+========================================================= */
+
+.stay-side {
+  height: 365px;                              /* same as the large card */
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.stay-card {
+  min-height: 0;
+  height: auto;
+  min-width: 0;
+}
+
+.stay-card-image {
+  min-height: 0;
+  background: #dce9eb;
+}
+
+.stay-card-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stay-card-content {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.stay-card-content h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .stay-side { height: auto; grid-template-rows: none; }
+  .stay-card { height: 170px; }
+}
+@media (max-width: 650px) {
+  .stay-card { height: 155px; }
+}
+@media (max-width: 420px) {
+  .stay-card { height: 145px; }
+}
+@media (max-width: 360px) {
+  .stay-card { height: 140px; }
+}
+
+
+/* =========================================================
+   VIEW BUTTON (over every card)
+========================================================= */
+
+.stay-view-btn {
+  position: absolute;
+  z-index: 4;
+  right: 15px;
+  bottom: 15px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 7px 12px;
+
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 100px;
+
+  background: rgba(9, 35, 46, 0.5);
+  backdrop-filter: blur(8px);
+  color: #fff;
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+
+  cursor: pointer;
+  transition: background 0.25s ease, transform 0.25s ease;
+}
+
+.stay-view-btn:hover,
+.stay-view-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.95);
+  color: #173d4e;
+  transform: translateY(-1px);
+}
+
+.stay-view-btn svg {
+  font-size: 14px;
+}
+
+.stay-view-btn-small {
+  top: 9px;
+  right: 9px;
+  bottom: auto;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+
+/* =========================================================
+   WHOLE-PHOTO VIEWER
+========================================================= */
+
+.stay-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;                              /* above the navbar */
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+  box-sizing: border-box;
+
+  background: rgba(5, 20, 27, 0.88);
+  backdrop-filter: blur(6px);
+
+  animation: stayModalFade 0.25s ease both;
+}
+
+.stay-viewer-box {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.stay-viewer-box img {
+  display: block;
+
+  max-width: min(1100px, 100%);
+  max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
+
+  object-fit: contain;                          /* the whole photo, nothing cropped */
+
+  border-radius: 14px;
+  background: #0d2530;
+}
+
+.stay-viewer-caption {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  color: #fff;
+}
+
+.stay-viewer-caption strong {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.stay-viewer-caption span {
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.stay-viewer-close {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 2;
+
+  display: grid;
+  place-items: center;
+
+  width: 40px;
+  height: 40px;
+
+  border: 0;
+  border-radius: 50%;
+
+  background: #fff;
+  color: #173d4e;
+
+  font-size: 20px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+
+  cursor: pointer;
+}
+
+
+/* =========================================================
+   ALL STAYS POPUP: sits BELOW the fixed navbar, never cropped by it
+========================================================= */
+
+.stay-modal {
+  align-items: flex-start;
+  padding: 104px 24px 24px;                    /* navbar is 72px tall (+ its top gap) */
+  overflow-y: auto;
+}
+
+.stay-modal-dialog {
+  max-height: calc(100vh - 128px);
+  max-height: calc(100dvh - 128px);
+  margin: 0 auto;
+}
+
+.stay-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+
+  padding: 4px 28px 16px;
+}
+
+.stay-modal-search {
+  position: relative;
+
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  height: 44px;
+  padding: 0 10px 0 14px;
+  box-sizing: border-box;
+
+  border: 1px solid rgba(42, 101, 121, 0.18);
+  border-radius: 100px;
+
+  background: #fff;
+  color: #6f8a95;
+
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.stay-modal-search:focus-within {
+  border-color: #2f7893;
+  box-shadow: 0 0 0 4px rgba(47, 120, 147, 0.14);
+}
+
+.stay-modal-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #173d4e;
+
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.stay-modal-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.stay-modal-search button {
+  display: grid;
+  place-items: center;
+
+  width: 26px;
+  height: 26px;
+
+  border: 0;
+  border-radius: 50%;
+
+  background: #eaf3f4;
+  color: #315e70;
+
+  cursor: pointer;
+}
+
+.stay-modal-select {
+  flex: 0 1 240px;
+
+  height: 44px;
+  padding: 0 38px 0 16px;
+  box-sizing: border-box;
+
+  border: 1px solid rgba(42, 101, 121, 0.18);
+  border-radius: 100px;
+
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23315e70' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat right 16px center;
+  color: #173d4e;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+
+  appearance: none;
+  cursor: pointer;
+}
+
+.stay-modal-select:focus-visible {
+  outline: 0;
+  border-color: #2f7893;
+  box-shadow: 0 0 0 4px rgba(47, 120, 147, 0.14);
+}
+
+.stay-modal-empty {
+  margin: 30px 0;
+  text-align: center;
+  color: #6f8a95;
+}
+
+@media (max-width: 700px) {
+  .stay-modal {
+    padding: 108px 12px 12px;                  /* the navbar is taller on phones */
+  }
+  .stay-modal-dialog {
+    max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 120px);
+    border-radius: 18px;
+  }
+  .stay-modal-head { padding: 18px 18px 10px; }
+  .stay-modal-head h3 { font-size: 22px; }
+  .stay-modal-toolbar { padding: 4px 18px 14px; }
+  .stay-modal-search, .stay-modal-select { flex: 1 1 100%; }
+  .stay-modal-body { padding: 4px 18px 20px; }
+}

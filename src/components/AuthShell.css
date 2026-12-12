@@ -71,6 +71,14 @@
   width: 100%;
 }
 
+/* the shared back button sits in the photo panel */
+.auth-back {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 2;
+}
+
 .auth-kicker {
   display: inline-block;
   margin-bottom: 14px;
@@ -349,6 +357,14 @@
   font-size: 0.9375rem;
 }
 
+/* site-readability.css forces dark text on every <p>/<li>; the photo panel needs the light text declared above. */
+#root .auth-visual .auth-visual-title { color: #fff !important; font-size: clamp(2.2rem, 3.6vw, 3.1rem) !important; }
+#root .auth-visual .auth-visual-text  { color: #dbe9ef !important; font-size: 1.0625rem !important; }
+#root .auth-visual .auth-points li    { color: #fff !important; font-size: 0.9375rem !important; }
+@media (max-width: 900px) {
+  #root .auth-visual .auth-visual-title { font-size: 2rem !important; }
+}
+
 /* =========================================================
    TABLET / MOBILE
 ========================================================= */
@@ -361,7 +377,7 @@
   }
 
   .auth-visual {
-    padding: 28px 28px 24px;
+    padding: 76px 28px 24px;
     min-height: 0;
   }
 
@@ -393,12 +409,16 @@
   }
 
   .auth-visual {
-    padding: 22px 22px 20px;
+    padding: 76px 22px 20px;
   }
 
   .auth-form-section {
     padding: 26px 22px 30px;
   }
+}
+
+@media (max-width: 760px) {
+  .auth-back { top: 16px; left: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FaBus, FaCar, FaPlane, FaTrain } from "react-icons/fa";
+import { FaBed, FaBus, FaCar, FaPlane, FaTrain } from "react-icons/fa";
 import { FiNavigation } from "react-icons/fi";
 import uploadService from "../services/uploadService";
 import { DEFAULT_MEALS_COVERED, DEFAULT_PLANNER_RULES, MEAL_PLANS, defaultMealPrice, estimateTripCost, generateTripSchedule, getMaxDate, getMinDate, getPackageEstimate, getHotelRoomTypes, mealPlanOf } from "../services/plannerService.js";
@@ -7,6 +7,10 @@ import { validatePlannerData } from "../services/plannerService.js";
 import ScheduleFields from "./ScheduleFields";
 import { SearchSelect } from "./SharedUi";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import {
+  BED_TYPES, DEFAULT_FREE_BED_AGE, MAX_BEDS_PER_TYPE, MAX_EXTRA_BEDS, MAX_FREE_BED_AGE,
+  bedPlaces, defaultBeds, describeBeds, extraBedPriceOf, extraBedsOf, freeBedAgeOf, roomBeds,
+} from "../../shared/planner/beds.js";
 import "./PlannerFields.css";
 
 import { PROPERTY_TYPES as STAY_TYPES, STAR_LEVELS, SUGGESTED_INTERESTS, MAX_INTEREST_NAME, TRANSPORT_CLASS_PRESETS, TRANSPORT_MODES, hotelImages, hotelStars, transportOptionKey, transportOptions } from "../services/plannerService.js";
@@ -476,13 +480,53 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
 const HOTEL_TABS = [["details", "Details"], ["rooms", "Rooms"], ["meals", "Meals"], ["photos", "Photos"]];
 const DIET_FIELDS = [["veg", "Veg", "vegPricePerPersonPerDay"], ["nonveg", "Non-veg", "nonVegPricePerPersonPerDay"]];
 
+const newRoom = (label = "Standard room", capacity = 2, price = 0) => ({
+  id: newId("room"), label, capacity, pricePerRoomPerNight: price, available: true, beds: defaultBeds(capacity),
+});
+
 const newHotel = (stars) => ({
   id: newId("hotel"), name: "", type: "Hotel", stars, pricePerPersonPerDay: 0,
-  rooms: [{ id: newId("room"), label: "Standard room", capacity: 2, pricePerRoomPerNight: 0, available: true }],
+  rooms: [newRoom()],
   inclusions: [], mealPlan: "Room only", mealsCovered: "",
   vegPricePerPersonPerDay: "", nonVegPricePerPersonPerDay: "",
+  freeBedAge: DEFAULT_FREE_BED_AGE, extraBedsPerRoom: 1, extraBedPricePerNight: 0,
   rating: stars, image: "", images: [],
 });
+
+// Bed steppers for one room row: double, single and sofa beds, with the sleeping places they give.
+function BedSteppers({ room, onChange }) {
+  const beds = roomBeds(room);
+  const places = bedPlaces(beds);
+  return (
+    <div className="sf-bed-cell">
+      <div className="sf-bed-steps">
+        {BED_TYPES.map((type) => (
+          <div className={`sf-bed-step${beds[type.key] > 0 ? " is-on" : ""}`} key={type.key}>
+            <span className="sf-bed-step-name">{type.short}</span>
+            <div className="sf-bed-step-control">
+              <button
+                type="button"
+                aria-label={`One less ${type.label}`}
+                disabled={!beds[type.key]}
+                onClick={() => onChange({ ...beds, [type.key]: beds[type.key] - 1 })}
+              >−</button>
+              <output>{beds[type.key]}</output>
+              <button
+                type="button"
+                aria-label={`One more ${type.label}`}
+                disabled={beds[type.key] >= MAX_BEDS_PER_TYPE}
+                onClick={() => onChange({ ...beds, [type.key]: beds[type.key] + 1 })}
+              >+</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className={`sf-bed-places${places ? "" : " is-warning"}`}>
+        {places ? <>Sleeps <b>{places}</b> · {describeBeds(beds)}</> : "Add at least one bed."}
+      </p>
+    </div>
+  );
+}
 
 export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) {
   const planner = plannerOf(value);
@@ -499,6 +543,11 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
   const tabOf = (hotelId) => (HOTEL_TABS.some(([key]) => key === tabFor[hotelId]) ? tabFor[hotelId] : "details");
   const setTab = (hotelId, tab) => setTabFor((current) => ({ ...current, [hotelId]: tab }));
   const updateHotel = (hotelId, patch) => updateRow("hotels", hotelId, patch);
+  const patchRoom = (hotelId, roomId, patch) => {
+    const hotel = hotels.find((item) => item.id === hotelId);
+    if (!hotel) return;
+    updateHotel(hotelId, { rooms: (hotel.rooms || []).map((room) => room.id === roomId ? { ...room, ...patch } : room) });
+  };
 
   // Removing a hotel used by the recommended package hides the package, so warn first.
   const removeHotel = (hotel) => {
@@ -613,16 +662,14 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                       </p>
                       {!String(hotel.name || "").trim() && <small className="sf-field-error">Name is required.</small>}
                     </div>
-                    <details className="sf-hotel-menu">
-                      <summary aria-label={`Actions for ${hotel.name || "this hotel"}`}>⋯</summary>
-                      <button
-                        type="button"
-                        className="sf-btn sf-btn-danger"
-                        onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); removeHotel(hotel); }}
-                      >
-                        Remove hotel
-                      </button>
-                    </details>
+                    <button
+                      type="button"
+                      className="sf-btn sf-btn-danger sf-hotel-remove"
+                      aria-label={`Remove ${hotel.name || "this hotel"}`}
+                      onClick={() => removeHotel(hotel)}
+                    >
+                      Remove hotel
+                    </button>
                   </div>
                   <div className="sf-tabs" role="tablist" aria-label={`${hotel.name || "Hotel"} sections`}>
                     {HOTEL_TABS.map(([key, label]) => (
@@ -670,6 +717,47 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                           onChange={(event) => updateHotel(hotel.id, { inclusions: event.target.value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean) })}
                         />
                       </label>
+                    <div className="sf-bed-policy">
+                      <div className="sf-bed-policy-head">
+                        <span className="sf-bed-policy-icon" aria-hidden="true"><FaBed /></span>
+                        <div>
+                          <h5>Family beds</h5>
+                          <p>Children at or under the free bed age share a bed, so they do not count in the guest limit. Older children need an extra bed or another room.</p>
+                        </div>
+                      </div>
+                      <div className="sf-bed-policy-grid">
+                        <label className="sf-field">
+                          <span>Free bed age (up to)</span>
+                          <input
+                            type="number" min="0" max={MAX_FREE_BED_AGE} step="1"
+                            value={numberInput(freeBedAgeOf(hotel))}
+                            onChange={(event) => updateHotel(hotel.id, { freeBedAge: event.target.value === "" ? DEFAULT_FREE_BED_AGE : Number(event.target.value) })}
+                          />
+                          <small>Kids older than this need a bed.</small>
+                        </label>
+                        <label className="sf-field">
+                          <span>Extra beds per room</span>
+                          <select
+                            value={extraBedsOf(hotel)}
+                            onChange={(event) => updateHotel(hotel.id, { extraBedsPerRoom: Number(event.target.value) })}
+                          >
+                            {Array.from({ length: MAX_EXTRA_BEDS + 1 }, (_, count) => count).map((count) => (
+                              <option key={count} value={count}>{count === 0 ? "None" : `${count} bed${count === 1 ? "" : "s"}`}</option>
+                            ))}
+                          </select>
+                          <small>Each bed adds one sleeping place.</small>
+                        </label>
+                        <label className="sf-field">
+                          <span>Extra bed price / night</span>
+                          <input
+                            type="number" min="0" step="1"
+                            value={numberInput(extraBedPriceOf(hotel))}
+                            onChange={(event) => updateHotel(hotel.id, { extraBedPricePerNight: event.target.value === "" ? 0 : Number(event.target.value) })}
+                          />
+                          <small>0 means a free extra bed.</small>
+                        </label>
+                      </div>
+                    </div>
                     </div>
                   )}
 
@@ -677,13 +765,13 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                     <div className="sf-hotel-panel">
                       <div className="sf-panel-head">
                         <h5 className="sf-panel-title">Room types</h5>
-                        <p className="sf-hint">Type, capacity and price per night. Remove stays disabled while a hotel has only one room type.</p>
+                        <p className="sf-hint">Name, guest limit, beds and price per night. A double bed sleeps 2; a single or sofa bed sleeps 1. The guest limit counts adults and older kids: a child up to the free bed age shares a bed and does not count.</p>
                       </div>
                       {rooms.length === 0 ? (
                         <div className="sf-empty-state">
                           <p>Every hotel needs at least one room type.</p>
                           <div className="sf-empty-actions">
-                            <button type="button" className="sf-btn sf-btn-primary" onClick={() => updateHotel(hotel.id, { rooms: [{ id: newId("room"), label: "Standard room", capacity: 2, pricePerRoomPerNight: 0, available: true }] })}>
+                            <button type="button" className="sf-btn sf-btn-primary" onClick={() => updateHotel(hotel.id, { rooms: [newRoom()] })}>
                               Add room type
                             </button>
                             {(optionalNumber(hotel.pricePerPersonPerDay ?? hotel.pricePerNight) ?? 0) > 0 && (
@@ -701,7 +789,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                         <div className="sf-table-wrap">
                           <table className="sf-table">
                             <thead>
-                              <tr><th>Room type</th><th>Capacity</th><th>Price / night</th><th>Available</th><th><span className="sf-sr-only">Actions</span></th></tr>
+                              <tr><th>Room type</th><th>Capacity</th><th>Beds</th><th>Price / night</th><th>Available</th><th><span className="sf-sr-only">Actions</span></th></tr>
                             </thead>
                             <tbody>
                               {rooms.map((room) => (
@@ -722,6 +810,9 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                                     >
                                       {[2, 3, 4].map((capacity) => <option key={capacity} value={capacity}>{capacity} guests</option>)}
                                     </select>
+                                  </td>
+                                  <td>
+                                    <BedSteppers room={room} onChange={(beds) => patchRoom(hotel.id, room.id, { beds })} />
                                   </td>
                                   <td>
                                     <input
@@ -753,11 +844,11 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                                 </tr>
                               ))}
                               <tr className="sf-table-add">
-                                <td colSpan={5}>
+                                <td colSpan={6}>
                                   <button
                                     type="button"
                                     className="sf-btn"
-                                    onClick={() => updateHotel(hotel.id, { rooms: [...rooms, { id: newId("room"), label: "New room", capacity: 2, pricePerRoomPerNight: 0, available: true }] })}
+                                    onClick={() => updateHotel(hotel.id, { rooms: [...rooms, newRoom("New room")] })}
                                   >
                                     + Add room type
                                   </button>
@@ -875,6 +966,105 @@ function transportPriceRange(item) {
   }
   const price = optionalNumber(item?.price);
   return price !== undefined && price >= 0 ? formatRupees(price) : "Not priced";
+}
+
+// Weekday order for the "Runs on" control. 0 is Sunday, as in JavaScript Date.getDay().
+const RUN_DAYS = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 0, label: "Sun" },
+];
+
+// Short text for the route row: "Mon, Wed", "5 dates", or empty when the ticket runs every day.
+function runOnLabel(item) {
+  const dates = Array.isArray(item?.availableDates) ? item.availableDates.filter(Boolean) : [];
+  if (dates.length) return `${dates.length} date${dates.length === 1 ? "" : "s"}`;
+  const days = Array.isArray(item?.daysOfWeek) ? item.daysOfWeek : [];
+  const labels = RUN_DAYS.filter((day) => days.includes(day.value)).map((day) => day.label);
+  if (!labels.length || labels.length === RUN_DAYS.length) return "";
+  return labels.join(", ");
+}
+
+const runDateLabel = (isoDate) => {
+  const date = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+};
+
+// "Runs on" control: weekdays (daysOfWeek) or exact tour dates (availableDates).
+// Exact dates win in the traveller view, so the help text says that.
+function RunsOnEditor({ item, onChange }) {
+  const days = Array.isArray(item.daysOfWeek) ? item.daysOfWeek : [];
+  const dates = (Array.isArray(item.availableDates) ? item.availableDates : []).filter(Boolean);
+  const [newDate, setNewDate] = useState("");
+
+  const toggleDay = (day) => onChange({
+    daysOfWeek: days.includes(day) ? days.filter((value) => value !== day) : [...days, day].sort((a, b) => a - b),
+  });
+  const addDate = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate) || dates.includes(newDate)) return;
+    onChange({ availableDates: [...dates, newDate].sort() });
+    setNewDate("");
+  };
+
+  return (
+    <div className="tp-run-on">
+      <div className="tp-two-col">
+        <div>
+          <span className="tp-field-label">Runs on — weekdays</span>
+          <div className="tp-day-row">
+            {RUN_DAYS.map((day) => (
+              <button
+                type="button"
+                key={day.value}
+                className={`tp-btn tp-day${days.includes(day.value) ? " is-on" : ""}`}
+                aria-pressed={days.includes(day.value)}
+                onClick={() => toggleDay(day.value)}
+              >
+                {day.label}
+              </button>
+            ))}
+          </div>
+          <small className="tp-helper">No days and no dates means this ticket runs every day.</small>
+        </div>
+        <div>
+          <span className="tp-field-label">Runs on — exact dates</span>
+          <div className="tp-day-row">
+            <input
+              type="date"
+              aria-label="New ticket date"
+              value={newDate}
+              onChange={(e) => setNewDate(e.target.value)}
+            />
+            <button type="button" className="tp-btn tp-btn-primary" onClick={addDate}>Add date</button>
+          </div>
+          {dates.length > 0 ? (
+            <ul className="tp-date-list">
+              {dates.map((date) => (
+                <li key={date}>
+                  <span>{runDateLabel(date)}</span>
+                  <button
+                    type="button"
+                    className="tp-btn tp-btn-danger tp-date-remove"
+                    aria-label={`Remove ${date}`}
+                    onClick={() => onChange({ availableDates: dates.filter((value) => value !== date) })}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <small className="tp-helper">Exact dates replace the weekday rule. Travellers see only these dates.</small>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES, initialCityFilter = "all" }) {
@@ -1028,7 +1218,7 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
     <div className="planner-fields-group">
       <div className="planner-fields-group-title">
         <h4>Transport routes</h4>
-        <button type="button" onClick={addRow}>+ Add transport</button>
+        <button type="button" className="tp-btn tp-btn-primary" onClick={addRow}>+ Add transport</button>
       </div>
 
       {/* Collapsible coverage grid */}
@@ -1116,7 +1306,7 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
           {hasActiveFilter && (
             <button
               type="button"
-              className="tp-clear-filters"
+              className="tp-btn tp-clear-filters"
               onClick={() => {
                 setSearch("");
                 setCityFilter("all");
@@ -1184,16 +1374,18 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                             {item.active === false && <em className="tp-badge is-muted">Draft</em>}
                             {item.needsPriceReview && <em className="tp-badge is-warn">Needs price review</em>}
                             {missingTimes && <em className="tp-badge is-warn">Add ticket times</em>}
+                            {runOnLabel(item) && <em className="tp-badge is-info">Runs: {runOnLabel(item)}</em>}
                             {issues.missingPrice && <em className="tp-badge is-bad">Not priced</em>}
                             {issues.deletedCity && <em className="tp-badge is-bad">Deleted city</em>}
                           </span>
                         </button>
                         <div className="tp-row-actions">
-                          <button type="button" onClick={() => setExpandedId(isExpanded ? null : item.id)}>
+                          <button type="button" className={`tp-btn ${isExpanded ? "" : "tp-btn-primary"}`} onClick={() => setExpandedId(isExpanded ? null : item.id)}>
                             {isExpanded ? "Close" : "Edit"}
                           </button>
                           <button
                             type="button"
+                            className="tp-btn"
                             onClick={() => {
                               if (duplicatingId === item.id) {
                                 setDuplicatingId(null);
@@ -1205,7 +1397,7 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                           >
                             Duplicate
                           </button>
-                          <button type="button" className="planner-fields-remove" onClick={() => removeRow(item.id)}>
+                          <button type="button" className="tp-btn tp-btn-danger" onClick={() => removeRow(item.id)}>
                             Delete
                           </button>
                         </div>
@@ -1218,8 +1410,8 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                             <option value="">Any city</option>
                             {pickupCities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                           </select>
-                          <button type="button" onClick={() => duplicateItem(item, dupTargetCity)}>Create draft copy</button>
-                          <button type="button" onClick={() => setDuplicatingId(null)}>Cancel</button>
+                          <button type="button" className="tp-btn tp-btn-primary" onClick={() => duplicateItem(item, dupTargetCity)}>Create draft copy</button>
+                          <button type="button" className="tp-btn" onClick={() => setDuplicatingId(null)}>Cancel</button>
                         </div>
                       )}
 
@@ -1334,16 +1526,24 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
 
                             <details className="planner-transport-panel">
                               <summary>Schedule times (going &amp; return)</summary>
-                              <p className="tp-helper">Departure and arrival times are required for every leg. A return-only route needs only the return times; a going-only route needs only the going times.</p>
+                              <p className="tp-helper">{needsGoing && needsReturn ? "Departure and arrival times are required for both the going and the return leg." : needsGoing ? "Going only: set the going departure and arrival times. Return times are hidden." : "Return only: set the return departure and arrival times. Going times are hidden."}</p>
                               {missingTimes && <p className="tp-ticket-warning" role="status">Add ticket times for this route.</p>}
                               <div className="tp-two-col">
-                                <label>Outbound departure<input type="time" required={needsGoing} value={item.departTime || ""} onChange={(e) => updateRow(item.id, { departTime: e.target.value })} /></label>
-                                <label>Outbound arrival<input type="time" required={needsGoing} aria-invalid={Boolean(goingArrivalError)} value={item.arriveTime || ""} onChange={(e) => updateRow(item.id, { arriveTime: e.target.value })} />{goingArrivalError && <small role="alert">Arrival before departure.</small>}</label>
-                                <label>Going +N days<input type="number" min="0" max="7" step="1" value={numberInput(item.arriveDayOffset ?? 0)} onChange={(e) => updateRow(item.id, { arriveDayOffset: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
-                                <label>Return departure<input type="time" required={needsReturn} value={item.returnDepartTime || ""} onChange={(e) => updateRow(item.id, { returnDepartTime: e.target.value })} /></label>
-                                <label>Return arrival<input type="time" required={needsReturn} aria-invalid={Boolean(returnArrivalError)} value={item.returnArriveTime || ""} onChange={(e) => updateRow(item.id, { returnArriveTime: e.target.value })} />{returnArrivalError && <small role="alert">Arrival before departure.</small>}</label>
-                                <label>Return +N days<input type="number" min="0" max="7" step="1" value={numberInput(item.returnArriveDayOffset ?? 0)} onChange={(e) => updateRow(item.id, { returnArriveDayOffset: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
-                              </div>
+                                {needsGoing && (
+                                  <>
+                                  <label>Outbound departure<input type="time" required={needsGoing} value={item.departTime || ""} onChange={(e) => updateRow(item.id, { departTime: e.target.value })} /></label>
+                                  <label>Outbound arrival<input type="time" required={needsGoing} aria-invalid={Boolean(goingArrivalError)} value={item.arriveTime || ""} onChange={(e) => updateRow(item.id, { arriveTime: e.target.value })} />{goingArrivalError && <small role="alert">Arrival before departure.</small>}</label>
+                                  <label>Going +N days<input type="number" min="0" max="7" step="1" value={numberInput(item.arriveDayOffset ?? 0)} onChange={(e) => updateRow(item.id, { arriveDayOffset: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
+                                  </>
+                                )}
+                                {needsReturn && (
+                                  <>
+                                  <label>Return departure<input type="time" required={needsReturn} value={item.returnDepartTime || ""} onChange={(e) => updateRow(item.id, { returnDepartTime: e.target.value })} /></label>
+                                  <label>Return arrival<input type="time" required={needsReturn} aria-invalid={Boolean(returnArrivalError)} value={item.returnArriveTime || ""} onChange={(e) => updateRow(item.id, { returnArriveTime: e.target.value })} />{returnArrivalError && <small role="alert">Arrival before departure.</small>}</label>
+                                  <label>Return +N days<input type="number" min="0" max="7" step="1" value={numberInput(item.returnArriveDayOffset ?? 0)} onChange={(e) => updateRow(item.id, { returnArriveDayOffset: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
+                                  </>
+                                )}
+                            </div>
                             </details>
                           </div>
 
@@ -1360,6 +1560,7 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                                 <span>Active (visible to travellers)</span>
                               </label>
                             </div>
+                            <RunsOnEditor item={item} onChange={(patch) => updateRow(item.id, patch)} />
                           </div>
 
                           <div className="tp-expand-section">
@@ -1426,7 +1627,9 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                                       <td>
                                         <button
                                           type="button"
-                                          className="planner-fields-remove"
+                                          className="tp-btn tp-btn-danger tp-btn-icon"
+                                          aria-label="Remove ticket class"
+                                          title="Remove ticket class"
                                           onClick={() => updateRow(item.id, { classes: classes.filter((c) => c.id !== cls.id) })}
                                         >
                                           ×
@@ -1438,9 +1641,9 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                               </table>
                             )}
                             <div className="planner-class-actions">
-                              <button type="button" onClick={() => addClass(item, "")}>+ Add ticket class</button>
+                              <button type="button" className="tp-btn tp-btn-primary" onClick={() => addClass(item, "")}>+ Add ticket class</button>
                               {presets.map((name) => (
-                                <button type="button" className="planner-preset" key={name} onClick={() => addClass(item, name)}>+ {name}</button>
+                                <button type="button" className="tp-btn tp-btn-soft planner-preset" key={name} onClick={() => addClass(item, name)}>+ {name}</button>
                               ))}
                             </div>
                           </div>
@@ -1462,7 +1665,6 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
 export function InterestsEditor({ value, onChange }) {
   const planner = plannerOf(value);
   const interests = Array.isArray(planner.interests) ? planner.interests : [];
-  const [uploadingInterest, setUploadingInterest] = useState(null);
   const update = (patch) => onChange({ ...planner, ...patch });
 
   const updateInterest = (index, patch) => {
@@ -1475,19 +1677,7 @@ export function InterestsEditor({ value, onChange }) {
         : {}),
     });
   };
-  const uploadInterestImage = async (index, event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setUploadingInterest(index);
-    try {
-        updateInterest(index, { image: await uploadService.uploadFile(file) });
-    } catch (error) {
-        window.alert(error.message || "Could not upload this image.");
-    } finally {
-        setUploadingInterest(null);
-    }
-  };
+  const placeCount = (interest) => (planner.places || []).filter((place) => place.interest === interest.name).length;
   const removeInterest = (index) => {
     const name = interests[index]?.name;
     const owned = (planner.places || []).filter((place) => place.interest === name).length;
@@ -1525,35 +1715,10 @@ export function InterestsEditor({ value, onChange }) {
                 onChange={(event) => updateInterest(index, { name: event.target.value })}
                 onBlur={(event) => updateInterest(index, { name: event.target.value.trim() })}
               />
-              <button type="button" className="planner-fields-remove" aria-label={`Remove ${interest.name || "interest"}`} onClick={() => removeInterest(index)}>×</button>
-              <div className="planner-interest-image-fields">
-                <label>
-                  Category image URL
-                  <input
-                    type="text"
-                    value={interest.image || ""}
-                    placeholder="Paste an image URL"
-                    onChange={(event) => updateInterest(index, { image: event.target.value })}
-                  />
-                </label>
-                <label>
-                  Upload category image
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingInterest !== null}
-                    onChange={(event) => uploadInterestImage(index, event)}
-                  />
-                </label>
-                {uploadingInterest === index && <span role="status">Uploading image...</span>}
-                {interest.image && (
-                  <img
-                    className="planner-interest-image-preview"
-                    src={interest.image}
-                    alt={`${interest.name || "Category"} image preview`}
-                  />
-                )}
-              </div>
+              <span className="planner-interest-count" title="Places in this interest">
+                {placeCount(interest)} {placeCount(interest) === 1 ? "place" : "places"}
+              </span>
+              <button type="button" className="planner-fields-remove" aria-label={`Remove ${interest.name || "interest"}`} title="Remove interest" onClick={() => removeInterest(index)}>×</button>
             </div>
           ))}
         </div>

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { usePolicy } from "../services/policyService";
+import BackButton from "../components/BackButton";
 import "./RefundPolicy.css";
 
 export default function RefundPolicy() {
@@ -9,6 +10,7 @@ export default function RefundPolicy() {
   return (
     <main className="refund-policy-page">
       <div className="refund-policy-container">
+        <div className="back-row"><BackButton to="/" useHistory /></div>
         <header className="refund-policy-header">
           <span className="refund-policy-eyebrow">CANCELLATIONS &amp; REFUNDS</span>
           <h1>{policy.title}</h1>

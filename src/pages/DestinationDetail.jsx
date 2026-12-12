@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import {
-  FiArrowLeft,
   FiArrowUpRight,
   FiCalendar,
   FiChevronLeft,
@@ -22,6 +21,7 @@ import { useWishlist } from "../context/WishlistContext";
 import { DEFAULT_DESTINATION_BANNER_URL, getDestinationBannerImage, useDestinations } from "../services/destinationService";
 import { usePlannerRules } from "../hooks/useAsync";
 import DestinationReviews from "../components/DestinationReviews";
+import BackButton from "../components/BackButton";
 import { getDestinationPriceText } from "../services/plannerService.js";
 
 import "./DestinationDetail.css";
@@ -218,10 +218,7 @@ const DestinationDetail = () => {
 
         <div className="detail-hero-top">
 
-          <Link to="/explore" className="back-explore">
-            <FiArrowLeft />
-            <span>Back to Explore</span>
-          </Link>
+          <BackButton to="/explore" tone="dark" useHistory />
 
           <button
             type="button"

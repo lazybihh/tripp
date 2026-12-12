@@ -2,7 +2,6 @@
 import { Link, useParams } from "react-router-dom";
 
 import {
-  FiArrowLeft,
   FiArrowUpRight,
   FiCalendar,
   FiCheck,
@@ -14,6 +13,8 @@ import {
 
 import "./PlaceDetail.css";
 import { useDestinations, destinationPath } from "../services/destinationService";
+import BackButton from "../components/BackButton";
+import { currencySymbol } from "../services/siteSettings.js";
 
 const PlaceDetail = () => {
   const { destinationId, placeId } = useParams();
@@ -92,16 +93,10 @@ const PlaceDetail = () => {
 
         <div className="place-detail-top">
 
-          <Link
+          <BackButton
             to={masterDestination ? destinationPath(masterDestination) : "/explore"}
-            className="place-back"
-          >
-            <FiArrowLeft />
-
-            <span>
-              Back to {place.destination}
-            </span>
-          </Link>
+            tone="dark"
+          />
 
         
 
@@ -241,7 +236,7 @@ const PlaceDetail = () => {
                     <strong>
                       {experience.name}
                     </strong>
-                    {Number(experience.costPerPerson) > 0 && <small>From ₹{Number(experience.costPerPerson).toLocaleString("en-IN")} per person</small>}
+                    {Number(experience.costPerPerson) > 0 && <small>From {currencySymbol()}{Number(experience.costPerPerson).toLocaleString("en-IN")} per person</small>}
 
                   </div>
                 )

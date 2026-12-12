@@ -8,6 +8,7 @@ import { usePlannerRules } from "../../hooks/useAsync";
 import ScheduleFields from "../../components/ScheduleFields";
 import { DEFAULT_PLANNER, InterestsEditor } from "../../components/PlannerFields";
 import { DESTINATIONS_PATH, DestinationAdminShell, DestinationNotFound, saveDestinationPart, useSavePage } from "./AdminDestinationForm";
+import "./AdminDestinationPlaces.css";
 
 export default function AdminDestinationPlaces() {
   const { id } = useParams();
@@ -61,8 +62,8 @@ function AdminDestinationPlacesEditor({ destination }) {
           <div className="places-section-head">
             <h3>Interests (“Things you love”)</h3>
             <p>
-              {(planner.interests || []).length} interests · categories that group places, activities and the
-              schedule. Renaming an interest moves its places with it.
+              {(planner.interests || []).length} interests · {(planner.places || []).length} places. Interests group
+              places, activities and the schedule. Renaming an interest moves its places with it.
             </p>
           </div>
           <InterestsEditor value={planner} onChange={changeInterests} />

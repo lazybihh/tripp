@@ -1,6 +1,7 @@
 // AdminAboutContent: page-specific site content editor.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import BackButton from "../../components/BackButton";
 import homeService from "../../services/homeService";
 import aboutService from "../../services/aboutService";
 import exploreService from "../../services/exploreService";
@@ -10,10 +11,10 @@ import guidesService from "../../services/guidesService";
 import contactService from "../../services/contactService";
 import { wishlistContentService } from "../../services/wishlistService";
 import sharedDefaults from "../../services/sharedDefaults";
-import contentMeta from "./content/aboutMeta";
 import { contentPages } from "./AdminLayout";
 import uploadService from "../../services/uploadService";
 import "./AdminSiteEditor.css";
+
 
 /* =========================================================
    SMALL HELPERS
@@ -75,8 +76,8 @@ const runForKeys = (keys, method) => {
    ONE FIELD
 ========================================================= */
 
-function Field({ k, value, changed, onChange, onReset, onError }) {
-  const m = contentMeta[k];
+function Field({ k, meta, value, changed, onChange, onReset, onError }) {
+  const m = meta || { type: "text", label: k };
 
   let control;
   if (m.type === "vis")
@@ -123,23 +124,40 @@ const page = "about";
 const info = contentPages.find((item) => item.id === page);
 
 export default function AdminAboutContent() {
-  return <AboutPageEditor page={page} info={info} />;
+  return <AboutPageEditor page={page} info={info} pageService={aboutService} />;
 }
 
-function AboutPageEditor({ page, info }) {
+function AboutPageEditor({ page, info, pageService }) {
   const [draft, setDraft] = useState({}); // unsaved edits  { key: value }
   const [query, setQuery] = useState("");
   const [, setVersion] = useState(() => aboutService.getVersion());
 
   useEffect(() => aboutService.subscribe(() => setVersion(aboutService.getVersion())), []);
   // group name -> true/false (the first group of the page starts open)
-  const [open, setOpen] = useState(() => {
-    const first = Object.values(contentMeta)
-      .filter((m) => m.page === page)
-      .sort((a, b) => a.order - b.order)[0];
-    return first ? { [first.group]: true } : {};
-  });
+  const [open, setOpen] = useState({});
   const [status, setStatus] = useState(null); // { type, text }
+  const [contentMeta, setContentMeta] = useState({});
+  const [metaReady, setMetaReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    pageService.getEditorMeta().then((meta) => {
+      if (!active) return;
+      setContentMeta(meta);
+      setMetaReady(true);
+    }).catch((error) => {
+      if (!active) return;
+      setMetaReady(true);
+      setStatus({ type: "error", text: "Could not load page field definitions: " + error.message });
+    });
+    return () => { active = false; };
+  }, [pageService]);
+  useEffect(() => {
+    if (!metaReady) return;
+    const first = Object.values(contentMeta)
+      .filter((field) => field.page === page)
+      .sort((a, b) => a.order - b.order)[0];
+    if (first) setOpen({ [first.group]: true });
+  }, [metaReady, contentMeta, page]);
 
   // every field of this page, in the same order as on the website
   const keys = useMemo(
@@ -147,7 +165,7 @@ function AboutPageEditor({ page, info }) {
       Object.keys(contentMeta)
         .filter((k) => contentMeta[k].page === page)
         .sort((a, b) => contentMeta[a].order - contentMeta[b].order),
-    [page]
+    [page, contentMeta]
   );
 
   const groups = useMemo(() => {
@@ -158,7 +176,7 @@ function AboutPageEditor({ page, info }) {
       map.get(g).push(k);
     });
     return [...map.entries()];
-  }, [keys]);
+  }, [keys, contentMeta]);
 
   // warn before leaving with unsaved edits
   const dirtyCount = Object.keys(draft).length;
@@ -230,8 +248,10 @@ function AboutPageEditor({ page, info }) {
     return `${contentMeta[k].label} ${text}`.toLowerCase().includes(q);
   };
 
+
   return (
     <div className="ac-page">
+      <div className="back-row"><BackButton to="/admin-secret/content" tone="light" /></div>
       <datalist id="ac-site-links">
         {SITE_LINKS.map((l) => <option key={l} value={l} />)}
       </datalist>
@@ -277,42 +297,44 @@ function AboutPageEditor({ page, info }) {
         </div>
       )}
 
-      {/* GROUPS */}
-      {groups.map(([group, groupKeys]) => {
-        const shown = groupKeys.filter(matches);
-        if (!shown.length) return null;
-        const isOpen = q ? true : !!open[group];
-        const edited = groupKeys.filter((k) => k in draft).length;
+      {!metaReady ? (
+        <p className="ac-empty">Loading page editor fields…</p>
+      ) : (
+        groups.map(([group, groupKeys]) => {
+          const shown = groupKeys.filter(matches);
+          if (!shown.length) return null;
+          const isOpen = q ? true : !!open[group];
+          const edited = groupKeys.filter((k) => k in draft).length;
 
-        return (
-          <section className="ac-group" key={group}>
-            <button type="button" className="ac-group-head" onClick={() => setOpen({ ...open, [group]: !open[group] })}>
-              <span>{group}</span>
-              <span className="ac-group-meta">
-                {edited > 0 && <b>{edited} unsaved</b>}
-                {shown.length} fields {isOpen ? "▾" : "▸"}
-              </span>
-            </button>
-
-            {isOpen && (
-              <div className="ac-group-body">
-                {shown.map((k) => (
-                  <Field
-                    key={k}
-                    k={k}
-                    value={valueOf(k)}
-                    changed={isChanged(k)}
-                    onChange={(v) => edit(k, v)}
-                    onReset={() => undoField(k)}
-                    onError={showError}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        );
-      })}
-
+          return (
+            <section className="ac-group" key={group}>
+              <button type="button" className="ac-group-head" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [group]: !open[group] })}>
+                <span>{group}</span>
+                <span className="ac-group-meta">
+                  {edited > 0 && <b>{edited} unsaved</b>}
+                  {shown.length} fields {isOpen ? "▾" : "▸"}
+                </span>
+              </button>
+              {isOpen && (
+                <div className="ac-group-body">
+                  {shown.map((k) => (
+                    <Field
+                      key={k}
+                      meta={contentMeta[k]}
+                      k={k}
+                      value={valueOf(k)}
+                      changed={isChanged(k)}
+                      onChange={(v) => edit(k, v)}
+                      onReset={() => undoField(k)}
+                      onError={showError}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })
+      )}
       {/* SAVE BAR */}
       <div className={`ac-savebar ${dirtyCount ? "ac-savebar-on" : ""}`}>
         <span>{dirtyCount ? `${dirtyCount} unsaved change${dirtyCount > 1 ? "s" : ""}` : "No unsaved changes"}</span>

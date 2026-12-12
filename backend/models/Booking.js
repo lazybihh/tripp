@@ -28,6 +28,7 @@ const bookingSchema = new mongoose.Schema(
     transportClass: String,
     transportPrice: Number,
     rooms: Number,
+    extraBeds: Number,
     roomTypeId: String,
     mealPlan: String,
     foodSelections: [String],

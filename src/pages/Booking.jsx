@@ -16,9 +16,29 @@ import { useAuth } from "../context/AuthContext";
 import { canEditPickup } from "../services/plannerService.js";
 import { describePartyText, formatTripDate } from "../services/format";
 import { FALLBACK_HOTEL_IMAGE } from "../services/createTripModel.js";
+import { currencySymbol } from "../services/siteSettings.js";
+import { describeBeds, extraBedPriceOf, roomBeds } from "../../shared/planner/beds.js";
 
 const formatCurrency = (number) => {
-  return `₹${Number(number || 0).toLocaleString("en-IN")}`;
+  return `${currencySymbol()}${Number(number || 0).toLocaleString("en-IN")}`;
+};
+
+// What the booking holds for the stay: room type, beds and any extra beds the guest added.
+const bookingStayLine = (booking) => {
+  const rooms = Array.isArray(booking.hotel?.rooms) ? booking.hotel.rooms : [];
+  const room = rooms.find((item) => item.id === booking.roomTypeId) || rooms[0] || null;
+  const parts = [];
+  if (Number(booking.rooms) > 0) parts.push(`${Number(booking.rooms)} × ${room?.label || "room"}`);
+  if (room) parts.push(describeBeds(roomBeds(room)));
+  return parts.join(" · ");
+};
+
+const bookingExtraBedText = (booking) => {
+  const count = Math.max(0, Number(booking.extraBeds) || 0);
+  if (!count) return "";
+  const nights = Math.max(0, Number(booking.days || 1) - 1);
+  const charge = count * nights * extraBedPriceOf(booking.hotel);
+  return `${count} extra bed${count === 1 ? "" : "s"}${charge > 0 ? ` · ${formatCurrency(charge)} for the stay` : " · free"}`;
 };
 
 const formatParty = (booking) => {
@@ -334,10 +354,12 @@ function BookingCard({
               <small>YOUR STAY</small>
               <h3>{booking.hotel.name || "Recommended Stay"}</h3>
               <p>{booking.hotel.type || "Hotel"}</p>
+              {bookingStayLine(booking) && <p className="booking-hotel-room">{bookingStayLine(booking)}</p>}
+              {bookingExtraBedText(booking) && <p className="booking-hotel-room">{bookingExtraBedText(booking)}</p>}
             </div>
             <div className="booking-hotel-price">
               <small>FROM</small>
-              <strong>{booking.hotel.price || "₹0"}</strong>
+              <strong>{booking.hotel.price || `${currencySymbol()}0`}</strong>
               <span>/ night</span>
             </div>
           </div>

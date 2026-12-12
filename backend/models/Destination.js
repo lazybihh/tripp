@@ -858,6 +858,7 @@ const legacyDefaultPlannerCatalogs = {
         "pickupPoints": [],
         "doorPickupFee": 0,
         "active": true,
+        "availableDates": ["2027-01-05", "2027-01-20", "2027-01-31", "2027-02-11", "2027-02-21"],
         "classes": [
           {
             "id": "goa-bus-non-ac",
@@ -922,6 +923,7 @@ const legacyDefaultPlannerCatalogs = {
         "pickupPoints": [],
         "doorPickupFee": 300,
         "active": true,
+        "daysOfWeek": [1, 3, 5],
         "classes": [
           {
             "id": "goa-cab-standard",
@@ -954,6 +956,7 @@ const legacyDefaultPlannerCatalogs = {
         "pickupPoints": [],
         "doorPickupFee": 0,
         "active": true,
+        "availableDates": ["2027-01-29", "2027-02-03", "2027-02-04", "2027-02-28", "2027-03-16"],
         "classes": [
           {
             "id": "goa-flight-economy",
@@ -986,6 +989,7 @@ const legacyDefaultPlannerCatalogs = {
         "pickupPoints": [],
         "doorPickupFee": 0,
         "active": true,
+        "availableDates": ["2027-01-09", "2027-01-10", "2027-01-28", "2027-01-30", "2027-03-16"],
         "departTime": "07:15",
         "arriveTime": "08:30",
         "returnDepartTime": "19:30",
@@ -1018,6 +1022,7 @@ const legacyDefaultPlannerCatalogs = {
         "pickupPoints": [],
         "doorPickupFee": 0,
         "active": true,
+        "daysOfWeek": [0, 2, 4, 6],
         "departTime": "09:10",
         "arriveTime": "10:25",
         "returnDepartTime": "18:00",
@@ -1043,6 +1048,7 @@ const legacyDefaultPlannerCatalogs = {
         "pickupPoints": [],
         "doorPickupFee": 0,
         "active": true,
+        "availableDates": ["2027-01-10", "2027-03-15", "2027-03-16", "2027-03-18", "2027-03-27"],
         "classes": [
           {
             "id": "goa-train-sleeper",
@@ -1605,7 +1611,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "none",
         "pickupPoints": [],
         "doorPickupFee": 0,
-        "active": true
+        "active": true,
+        "availableDates": ["2027-02-02", "2027-02-18", "2027-02-19", "2027-02-24", "2027-02-25"]
       },
       {
         "id": "transport-manali-bus-chandigarh",
@@ -1617,7 +1624,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "none",
         "pickupPoints": [],
         "doorPickupFee": 0,
-        "active": true
+        "active": true,
+        "daysOfWeek": [1, 4]
       },
       {
         "id": "transport-rental-car-shared-cab-2",
@@ -1641,7 +1649,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "door",
         "pickupPoints": [],
         "doorPickupFee": 300,
-        "active": true
+        "active": true,
+        "daysOfWeek": [0, 3, 6]
       }
     ],
     "interests": [
@@ -2083,7 +2092,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "none",
         "pickupPoints": [],
         "doorPickupFee": 0,
-        "active": true
+        "active": true,
+        "availableDates": ["2027-01-24", "2027-01-26", "2027-01-31", "2027-03-16", "2027-03-21"]
       },
       {
         "id": "transport-jaipur-train-delhi",
@@ -2095,7 +2105,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "none",
         "pickupPoints": [],
         "doorPickupFee": 0,
-        "active": true
+        "active": true,
+        "daysOfWeek": [1, 2, 3, 4, 5]
       },
       {
         "id": "transport-jaipur-flight-mumbai",
@@ -2107,7 +2118,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "none",
         "pickupPoints": [],
         "doorPickupFee": 0,
-        "active": true
+        "active": true,
+        "availableDates": ["2027-01-02", "2027-02-19", "2027-03-12", "2027-03-23", "2027-03-24"]
       },
       {
         "id": "transport-cab-2",
@@ -2131,7 +2143,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "door",
         "pickupPoints": [],
         "doorPickupFee": 300,
-        "active": true
+        "active": true,
+        "daysOfWeek": [0, 6]
       }
     ],
     "interests": [
@@ -2402,7 +2415,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "none",
         "pickupPoints": [],
         "doorPickupFee": 0,
-        "active": true
+        "active": true,
+        "availableDates": ["2027-02-20", "2027-03-02", "2027-03-07", "2027-03-14", "2027-03-16"]
       },
       {
         "id": "transport-kerala-flight-mumbai",
@@ -2414,7 +2428,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "none",
         "pickupPoints": [],
         "doorPickupFee": 0,
-        "active": true
+        "active": true,
+        "daysOfWeek": [0, 2, 4, 6]
       },
       {
         "id": "transport-kerala-flight-chennai",
@@ -2426,7 +2441,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "none",
         "pickupPoints": [],
         "doorPickupFee": 0,
-        "active": true
+        "active": true,
+        "availableDates": ["2027-01-18", "2027-02-01", "2027-03-06", "2027-03-16", "2027-03-19"]
       },
       {
         "id": "transport-cab-2",
@@ -2438,7 +2454,8 @@ const legacyDefaultPlannerCatalogs = {
         "pickupType": "door",
         "pickupPoints": [],
         "doorPickupFee": 300,
-        "active": true
+        "active": true,
+        "daysOfWeek": [1, 3, 5]
       },
       {
         "id": "transport-private-cab-3",
@@ -2759,14 +2776,16 @@ const legacyDefaultPlannerCatalogs = {
         "mode": "Bus",
         "name": "Auto / Local Bus",
         "price": 500,
-        "priceType": "perDay"
+        "priceType": "perDay",
+        "availableDates": ["2027-01-02", "2027-01-21", "2027-02-13", "2027-02-21", "2027-03-22"]
       },
       {
         "id": "transport-cab-2",
         "mode": "Car",
         "name": "Cab",
         "price": 1200,
-        "priceType": "perDay"
+        "priceType": "perDay",
+        "daysOfWeek": [1, 3, 5]
       },
       {
         "id": "transport-private-cab-3",

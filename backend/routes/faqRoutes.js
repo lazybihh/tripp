@@ -10,7 +10,7 @@
 import { Router } from "express";
 import { wrap } from "../middleware/errors.js";
 import { adminOnly } from "../middleware/adminAuth.js";
-import FaqContent from "../models/FaqContent.js";
+import FaqContent, { faqContentMeta } from "../models/FaqContent.js";
 import { HttpError } from "../middleware/errors.js";
 
 
@@ -42,7 +42,7 @@ export async function getFaq(req, res) {
 
 export async function getFaqEditor(req, res) {
   const page = await findPage();
-  res.json({ content: page.content, saved: page.saved, original: page.original });
+  res.json({ content: page.content, saved: page.saved, original: page.original, meta: faqContentMeta });
 }
 
 export async function saveFaq(req, res) {

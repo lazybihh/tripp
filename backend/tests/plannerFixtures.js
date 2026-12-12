@@ -113,8 +113,10 @@ export function buildCases() {
   }
   add("rules:scheduleTimeError-empty", "scheduleTimeError", {});
   add("rules:scheduleTimeError-valid", "scheduleTimeError", { dayStart: "09:00 AM", dayEnd: "09:00 PM" });
-  add("rules:scheduleTimeError-bad-start", "scheduleTimeError", { dayStart: "25:00", dayEnd: "09:00 PM" });
-  add("rules:scheduleTimeError-backwards", "scheduleTimeError", { dayStart: "09:00 AM", dayEnd: "08:00 AM" });
+  add("rules:scheduleTimeError-legacy-day-times-ignored", "scheduleTimeError", {
+    dayStart: "25:00", dayEnd: "08:00 AM",
+    timing: { latestFirstActivity: "bad", eveningStartsAt: "bad", nightStartsAt: "bad", eveningEndsAt: "bad" },
+  });
   for (const plan of ["Room only", "Breakfast", "Half board", "Full board"]) {
     for (const diet of ["veg", "nonveg"]) add(`rules:defaultMealPrice-${plan}-${diet}`, "defaultMealPrice", plan, diet, RULES);
   }
@@ -123,6 +125,10 @@ export function buildCases() {
   add("rules:validate-default", "validatePlannerRules", RULES);
   add("rules:validate-empty", "validatePlannerRules", {});
   add("rules:validate-null", "validatePlannerRules", null);
+  add("rules:validate-day-times-order", "validatePlannerRules", {
+    ...RULES,
+    dayTimes: { ...RULES.dayTimes, morningEndsAt: "09:00 AM" },
+  });
   add("rules:validate-bad-tiers", "validatePlannerRules", { ...RULES, budgetTiers: [{ label: "bad", min: 10, max: 5 }] });
   add("rules:validate-last-tier-max", "validatePlannerRules", { ...RULES, budgetTiers: RULES.budgetTiers.map((tier) => ({ ...tier, max: tier.max ?? 999999 })) });
   add("rules:validate-max-travellers-0", "validatePlannerRules", { ...RULES, maxTravellers: 0 });

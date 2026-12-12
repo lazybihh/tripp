@@ -3,6 +3,7 @@
 // storage: choosing a destination in the Plan Trip form shows that destination's banner, and a destination
 // without one shows the default banner. Every banner accepts a pasted link OR an uploaded file.
 import { useEffect, useMemo, useRef, useState } from "react";
+import BackButton from "../../components/BackButton";
 import { getDestinationBannerImage, useDestinations } from "../../services/destinationService";
 import destinationService from "../../services/destinationService";
 import uploadService from "../../services/uploadService";
@@ -87,6 +88,7 @@ export default function AdminForm() {
 
   return (
     <div className="ac-page">
+      <div className="back-row"><BackButton to="/admin-secret/content" tone="light" /></div>
       <div className="ac-header">
         <div>
           <h1>📝 Form</h1>

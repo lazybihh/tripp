@@ -15,7 +15,7 @@ import { Router } from "express";
 import { wrap, HttpError } from "../middleware/errors.js";
 import { adminOnly } from "../middleware/adminAuth.js";
 import Destination from "../models/Destination.js";
-import DestinationsPageContent from "../models/DestinationsPageContent.js";
+import DestinationsPageContent, { destinationsPageContentMeta } from "../models/DestinationsPageContent.js";
 import { parseMinutes as parseClockMinutes, scheduleTimeError } from "../utils/plannerRules.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
 import { resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
@@ -45,6 +45,59 @@ function migratePlannerInventory(destination) {
         return { ...hotel, rooms: [{ id: "legacy-room", label: "Standard room", capacity: 2, pricePerRoomPerNight: legacyPrice * 2, available: true }] };
       }),
       transport: (planner.transport || []).map((item) => ({ ...item, direction: item.direction || "both" })),
+    },
+  };
+}
+
+// The admin is the only one who changes a destination's planner. Remember that the places were saved
+// by the admin, so the one-time starter lists can never replace them later.
+export function markPlacesEditedByAdmin(destination) {
+  if (!destination || typeof destination !== "object" || Array.isArray(destination)) return destination;
+  const planner = destination.planner;
+  if (!planner || typeof planner !== "object" || Array.isArray(planner)) return destination;
+  return { ...destination, planner: { ...planner, placesEditedByAdmin: true } };
+}
+
+// Strip the former destination-specific copies of global schedule clock values on save.
+// Reads continue to accept old stored records; scheduleSettings ignores these values.
+export function stripLegacyScheduleTimes(destination) {
+  const schedule = destination?.planner?.schedule;
+  if (!schedule || typeof schedule !== "object" || Array.isArray(schedule)) return destination;
+  const { dayStart, dayEnd, ...localSchedule } = schedule;
+  void dayStart;
+  void dayEnd;
+  const timing = localSchedule.timing;
+  if (timing && typeof timing === "object" && !Array.isArray(timing)) {
+    const {
+      latestFirstActivity,
+      eveningStartsAt,
+      nightStartsAt,
+      eveningEndsAt,
+      ...localTiming
+    } = timing;
+    void latestFirstActivity;
+    void eveningStartsAt;
+    void nightStartsAt;
+    void eveningEndsAt;
+    localSchedule.timing = localTiming;
+  }
+  const meals = localSchedule.meals;
+  if (meals && typeof meals === "object" && !Array.isArray(meals)) {
+    localSchedule.meals = { ...meals };
+    for (const key of ["breakfast", "lunch", "dinner"]) {
+      const meal = meals[key];
+      if (meal && typeof meal === "object" && !Array.isArray(meal)) {
+        const { start, ...localMeal } = meal;
+        void start;
+        localSchedule.meals[key] = localMeal;
+      }
+    }
+  }
+  return {
+    ...destination,
+    planner: {
+      ...destination.planner,
+      schedule: localSchedule,
     },
   };
 }
@@ -164,6 +217,21 @@ function checkPlanner(planner) {
       (!Array.isArray(hotel.images) || hotel.images.length > 20 || hotel.images.some((src) => typeof src !== "string"))) {
       throw new HttpError(400, "Planner hotel images must be a list of up to 20 image links.");
     }
+    if (hotel.freeBedAge !== undefined && hotel.freeBedAge !== "" && hotel.freeBedAge !== null) {
+      const age = Number(hotel.freeBedAge);
+      if (!Number.isInteger(age) || age < 0 || age > 17) {
+        throw new HttpError(400, "Hotel free bed age must be a whole number from 0 to 17.");
+      }
+    }
+    if (hotel.extraBedsPerRoom !== undefined && hotel.extraBedsPerRoom !== "" && hotel.extraBedsPerRoom !== null) {
+      const count = Number(hotel.extraBedsPerRoom);
+      if (!Number.isInteger(count) || count < 0 || count > 2) {
+        throw new HttpError(400, "Hotel extra beds per room must be 0, 1 or 2.");
+      }
+    }
+    if (hotel.extraBedPricePerNight !== undefined && hotel.extraBedPricePerNight !== "" && hotel.extraBedPricePerNight !== null) {
+      plannerNumber(hotel.extraBedPricePerNight, "Hotel extra bed price per night");
+    }
     if (hotel.rooms !== undefined) {
       if (!Array.isArray(hotel.rooms) || hotel.rooms.length < 1 || hotel.rooms.length > 30) {
         throw new HttpError(400, "Every hotel needs at least one room type.");
@@ -176,6 +244,18 @@ function checkPlanner(planner) {
         roomIds.add(room.id);
         if (typeof room.label !== "string" || !room.label.trim()) throw new HttpError(400, "Every room type needs a label.");
         if (![2, 3, 4].includes(room.capacity)) throw new HttpError(400, "Room capacity must be 2, 3 or 4 guests.");
+        if (room.beds !== undefined) {
+          if (!room.beds || typeof room.beds !== "object" || Array.isArray(room.beds)) {
+            throw new HttpError(400, "Room beds must be a list of bed counts.");
+          }
+          for (const type of ["double", "single", "sofa"]) {
+            const value = room.beds[type];
+            if (value === undefined) continue;
+            if (!Number.isInteger(value) || value < 0 || value > 4) {
+              throw new HttpError(400, "Room bed counts must be whole numbers from 0 to 4.");
+            }
+          }
+        }
         plannerNumber(room.pricePerRoomPerNight, "Room price per night");
         if (room.available !== undefined && typeof room.available !== "boolean") throw new HttpError(400, "Room availability must be true or false.");
       });
@@ -233,6 +313,19 @@ function checkPlanner(planner) {
     }
     if (item.active !== undefined && typeof item.active !== "boolean") {
       throw new HttpError(400, "Transport active flag must be true or false.");
+    }
+    // Optional run dates. daysOfWeek uses 0 (Sunday) to 6 (Saturday); availableDates uses YYYY-MM-DD.
+    if (item.daysOfWeek !== undefined) {
+      if (!Array.isArray(item.daysOfWeek) || item.daysOfWeek.length > 7 ||
+        item.daysOfWeek.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
+        throw new HttpError(400, "Transport daysOfWeek must be a list of whole numbers from 0 (Sunday) to 6 (Saturday).");
+      }
+    }
+    if (item.availableDates !== undefined) {
+      if (!Array.isArray(item.availableDates) || item.availableDates.length > 400 ||
+        item.availableDates.some((date) => typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T00:00:00`).getTime()))) {
+        throw new HttpError(400, "Transport availableDates must be a list of dates in YYYY-MM-DD format.");
+      }
     }
     if (item.pickupPoints !== undefined) {
       if (!Array.isArray(item.pickupPoints) || item.pickupPoints.length > 50) {
@@ -437,7 +530,10 @@ export async function listDestinations(req, res) {
 }
 
 export async function saveDestinations(req, res) {
-  const list = Array.isArray(req.body) ? req.body.map(migratePlannerInventory) : req.body;
+  const list = Array.isArray(req.body)
+    ? req.body.map((destination) => markPlacesEditedByAdmin(
+      migratePlannerInventory(stripLegacyScheduleTimes(destination))))
+    : req.body;
   checkDestinations(list);
 
   const ids = list.map((destination) => destination.id);
@@ -494,7 +590,7 @@ export async function getDestinationsPage(req, res) {
 
 export async function getDestinationsPageEditor(req, res) {
   const page = await findPage();
-  res.json({ content: page.content, saved: page.saved, original: page.original });
+  res.json({ content: page.content, saved: page.saved, original: page.original, meta: destinationsPageContentMeta });
 }
 
 export async function saveDestinationsPage(req, res) {

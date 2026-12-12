@@ -5,13 +5,15 @@
 //     An account that already uses the email is not touched: the guest still pays as a guest.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { optionalNumber } from "../../shared/migratePlaces.js";
+import { bedPlaces, describeBeds, extraBedPriceOf, freeBedAgeOf, roomBeds } from "../../shared/planner/beds.js";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FiLock, FiShield, FiCheck, FiClock, FiArrowLeft, FiUser, FiLogIn, FiRefreshCw } from "react-icons/fi";
+import { FiLock, FiShield, FiCheck, FiClock, FiUser, FiLogIn, FiRefreshCw } from "react-icons/fi";
 
 import "./BookingSummary.css";
 import "./CheckoutFlow.css";
 
 import OtpVerify from "../components/OtpVerify";
+import BackButton from "../components/BackButton";
 import { usePayBooking, PayMessages } from "../components/PayBooking";
 import { bookingActions } from "../services/accountService";
 import { API_MODE } from "../services/api";
@@ -40,11 +42,12 @@ const addTripDays = (value, days = 0) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
-// Not the same as utils/format.js (shows "₹0" for anything that is not a number), so it stays local.
+// Not the same as utils/format.js (shows the zero amount for anything that is not a number), so it stays local.
+import { currencySymbol } from "../services/siteSettings.js";
 const formatPrice = (value) => {
   const number = Number(value || 0);
-  if (!number) return "₹0";
-  return `₹${number.toLocaleString("en-IN")}`;
+  if (!number) return `${currencySymbol()}0`;
+  return `${currencySymbol()}${number.toLocaleString("en-IN")}`;
 };
 
 // Same rule as the server (utils/bookingStatus.js advanceFor): shown before the booking is saved. The server's figure is the real one.
@@ -91,6 +94,7 @@ const buildBooking = ({
   transportClass: trip.pickup?.ownTransport ? "" : (trip.transportClass || trip.outbound?.className || ""),
   transportPrice: trip.pickup?.ownTransport ? 0 : (optionalNumber(trip.transportPrice) ?? 0),
   rooms: optionalNumber(trip.rooms) ?? 1,
+  extraBeds: optionalNumber(trip.extraBeds) ?? 0,
   roomTypeId: trip.roomTypeId || "",
   mealPlan: trip.mealPlan || trip.hotel?.mealPlan || "Room only",
   foodSelections: Array.isArray(trip.foodSelections) ? trip.foodSelections : [],
@@ -217,6 +221,21 @@ function useBookingCheckout() {
     if (!isPlannable(destination) || !trip) return 0;
     return estimateTripCost(destination, { ...trip, hotel: trip.hotel?.id || trip.hotel }, rules);
   }, [destination, rules, trip]);
+  // The draft keeps only the hotel id, so the room details come from the destination inventory.
+  const stayHotel = useMemo(() => {
+    if (!trip?.hotel) return null;
+    const id = trip.hotel.id || trip.hotel;
+    const found = (destination?.planner?.hotels || []).find((hotel) => String(hotel.id) === String(id));
+    return found || (typeof trip.hotel === "object" ? trip.hotel : null);
+  }, [destination, trip]);
+  const stayRoom = useMemo(() => {
+    const rooms = Array.isArray(stayHotel?.rooms) ? stayHotel.rooms : [];
+    return rooms.find((room) => room.id === trip?.roomTypeId) || rooms[0] || null;
+  }, [stayHotel, trip?.roomTypeId]);
+  const stayBeds = stayRoom ? roomBeds(stayRoom) : null;
+  const stayNights = Math.max(0, Number(trip?.days || 1) - 1);
+  const extraBeds = Math.max(0, Number(trip?.extraBeds) || 0);
+  const extraBedCharge = extraBeds * stayNights * extraBedPriceOf(stayHotel);
   const budgetCap = getBudgetCap(trip?.budget || trip?.budgetPreference, rules);
   const withinBudget = Number.isFinite(totalAmount) && totalAmount <= budgetCap;
   const advancePercent = payment.config?.advancePercent || 30;
@@ -341,6 +360,7 @@ function useBookingCheckout() {
   return {
     navigate, customer, rules, rulesError, trip, tripDraftError, tripLoading,
     totalAmount, withinBudget,
+    stay: stayHotel ? { hotel: stayHotel, room: stayRoom, beds: stayBeds, extraBeds, extraBedCharge } : null,
     contact, travellerRows, specialRequests, setSpecialRequests,
     changeContact, changeTraveller, errors, payment, saving, booking, paidBooking, advanceAmount, advancePercent,
     policyChecks, togglePolicy, allPoliciesAccepted,
@@ -401,7 +421,7 @@ const BookingSummary = () => {
 
   return (
     <div className="booking-summary-page">
-      <CheckoutHeader onBack={() => navigate(-1)} />
+      <CheckoutHeader />
 
       <main className="checkout-layout checkout-layout-single">
         <section className="payment-section">
@@ -428,6 +448,32 @@ const BookingSummary = () => {
               <strong className="payment-amount-highlight">{formatPrice(checkout.advanceAmount)}</strong>
             </div>
           </div>
+
+          {checkout.stay && (
+            <div className="review-stay-card">
+              <div className="review-stay-main">
+                <span>Your stay</span>
+                <strong>{checkout.stay.hotel.name || "Recommended stay"}</strong>
+                <small>
+                  {[
+                    checkout.stay.room ? checkout.stay.room.label : "",
+                    trip.rooms ? `${trip.rooms} room${Number(trip.rooms) === 1 ? "" : "s"}` : "",
+                    checkout.stay.beds ? describeBeds(checkout.stay.beds) : "",
+                    checkout.stay.beds ? `sleeps ${bedPlaces(checkout.stay.beds)}` : "",
+                  ].filter(Boolean).join(" · ")}
+                </small>
+              </div>
+              <div className={`review-stay-extra${checkout.stay.extraBeds > 0 ? " is-on" : ""}`}>
+                <span>Extra beds</span>
+                <strong>{checkout.stay.extraBeds}</strong>
+                <small>
+                  {checkout.stay.extraBeds === 0
+                    ? `Free share for kids up to ${freeBedAgeOf(checkout.stay.hotel)}`
+                    : checkout.stay.extraBedCharge > 0 ? `${formatPrice(checkout.stay.extraBedCharge)} for the stay` : "Free"}
+                </small>
+              </div>
+            </div>
+          )}
 
           {!API_MODE && <p role="alert" className="field-error">Booking needs the server connection. Set VITE_API_URL and start the backend.</p>}
           {checkout.rulesError && <p role="alert" className="field-error">{checkout.rulesError}</p>}
@@ -749,14 +795,11 @@ function CheckoutResult({ booking, isGuest }) {
 
 // CheckoutHeader — back button, title, secure label and the 3-step progress bar of the payment page.
 
-function CheckoutHeader({ onBack }) {
+function CheckoutHeader() {
   return (
     <>
       <header className="checkout-header">
-        <button type="button" className="checkout-back" onClick={onBack}>
-          <FiArrowLeft />
-          Back
-        </button>
+        <BackButton to="/create-trip" tone="light" />
 
         <div className="checkout-title">
           <span>TRIPPER PAYMENT</span>

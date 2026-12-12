@@ -6,14 +6,19 @@ import {
   FiTwitter,
   FiCompass,
   FiMail,
+  FiPhone,
 } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
 
 import "./TravelFooter.css";
 import sharedDefaults from "../services/sharedDefaults";
+import { useSiteSettings } from "../hooks/useSiteSettings";
 
 const TravelFooter = () => {
   const t = (key) => sharedDefaults[key] ?? "";
+  const { email, phone } = useSiteSettings();
+  const contactEmail = email || t("footer.main.text17");
+  const phoneHref = `tel:${String(phone || "").replace(/[^\d+]/g, "")}`;
   const navigate = useNavigate();
   return (
     <footer className="travel-footer">
@@ -149,12 +154,20 @@ const TravelFooter = () => {
 
             <h4>{t("footer.main.text16")}</h4>
 
-            {t("footer.main.text17") && (<a
-              href={t("footer.main.link10")}
+            {contactEmail && (<a
+              href={`mailto:${contactEmail}`}
               className="footer-email"
             >
               <FiMail />
-              {t("footer.main.text17")}
+              {contactEmail}
+            </a>)}
+
+            {phone && (<a
+              href={phoneHref}
+              className="footer-email"
+            >
+              <FiPhone />
+              {phone}
             </a>)}
 
 

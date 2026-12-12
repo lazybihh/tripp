@@ -29,7 +29,7 @@
   min-height: 100vh;
   margin: 0;
   padding: 0;
-  padding-top: 60px;
+  padding-top: var(--nav-offset);
 
   background: var(--bg);
   color: var(--text);
@@ -131,48 +131,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-
-/* =========================================================
-   BACK BUTTON
-========================================================= */
-
-.place-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-
-  min-height: 40px;
-
-  padding: 0 13px;
-
-  border: 1px solid rgba(255, 255, 255, 0.3);
-
-  border-radius: 10px;
-
-  background: rgba(255, 255, 255, 0.12);
-
-  backdrop-filter: blur(10px);
-
-  color: #ffffff;
-
-  font-size: 13px;
-  font-weight: 600;
-
-  transition: 0.25s ease;
-}
-
-.place-back svg {
-  font-size: 16px;
-}
-
-.place-back:hover {
-  background: #ffffff;
-
-  color: var(--blue);
-
-  transform: translateY(-2px);
 }
 
 
@@ -1017,14 +975,6 @@
     padding: 13px 14px;
   }
 
-  .place-back {
-    min-height: 38px;
-
-    padding: 0 10px;
-
-    font-size: 12px;
-  }
-
   .place-heart {
     width: 38px;
     height: 38px;
@@ -1237,17 +1187,6 @@
     min-height: 375px;
   }
 
-  .place-back span {
-    display: none;
-  }
-
-  .place-back {
-    width: 38px;
-
-    padding: 0;
-
-    justify-content: center;
-  }
 
   .place-detail-content h1 {
     font-size: 27px;
@@ -1324,8 +1263,7 @@ body {
 
   .place-detail-content .place-category,
   .place-detail-content h1,
-  .place-detail-content > p,
-  .place-detail-top .place-back span {
+  .place-detail-content > p {
     display: none;
   }
 

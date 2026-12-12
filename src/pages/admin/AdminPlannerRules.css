@@ -102,6 +102,80 @@
   line-height: 1.5;
 }
 
+.planner-day-times-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.planner-day-time-field {
+  display: grid;
+  gap: 6px;
+  color: var(--admin-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.planner-day-time-field .clock-time-input,
+.planner-day-time-field input {
+  width: 100%;
+}
+
+.planner-day-times-helper {
+  margin-top: 14px !important;
+}
+
+.planner-day-time-preview {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-lg);
+  background: color-mix(in srgb, var(--admin-accent) 5%, var(--admin-card));
+  color: var(--admin-text);
+  font-size: 13px;
+}
+
+.planner-day-time-bar {
+  position: relative;
+  height: 24px;
+  overflow: hidden;
+  border: 1px solid var(--admin-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--admin-border) 30%, white);
+}
+
+.planner-day-time-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #17334a;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.planner-day-time-band.is-morning { background: #d9ebfb; }
+.planner-day-time-band.is-afternoon { background: #afd4f2; }
+.planner-day-time-band.is-evening { background: #7eb6df; opacity: 0.82; }
+.planner-day-time-band.is-night { background: #306e9d; color: #fff; opacity: 0.72; }
+
+.planner-day-time-labels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  color: var(--admin-text-muted);
+  font-size: 12px;
+}
+
+.planner-day-time-labels b { color: var(--admin-text); }
+
 /* BUTTONS */
 
 .planner-rules-card-heading > button,
@@ -562,7 +636,8 @@
   }
 
   .planner-tier-row,
-  .planner-rules-grid {
+  .planner-rules-grid,
+  .planner-day-times-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

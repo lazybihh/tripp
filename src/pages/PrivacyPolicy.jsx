@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { usePolicy } from "../services/policyService";
+import BackButton from "../components/BackButton";
 import "./PrivacyPolicy.css";
 
 export default function PrivacyPolicy() {
@@ -9,6 +10,7 @@ export default function PrivacyPolicy() {
   return (
     <main className="privacy-policy-page">
       <div className="privacy-policy-container">
+        <div className="back-row"><BackButton to="/" useHistory /></div>
         <header className="privacy-policy-header">
           <span className="privacy-policy-eyebrow">LEGAL &amp; PRIVACY</span>
           <h1>{policy.title}</h1>

@@ -1,0 +1,38 @@
+/* AdminDestinationContent: styling for Destination > Content (and the Add Destination form, which uses the same fields).
+   Scoped to .destination-content-editor. Header, tabs, section cards and the save bar are in AdminDestinationForm.css. */
+
+.destination-content-editor .destination-field > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-text);
+}
+.destination-content-editor .destination-field input:not([type="checkbox"]):not([type="file"]),
+.destination-content-editor .destination-field select,
+.destination-content-editor .destination-field textarea {
+  box-sizing: border-box;
+  min-height: var(--dp-field-h);
+  padding: 8px 12px;
+  border: 1px solid #c9d9ea;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.destination-content-editor .destination-field textarea { line-height: 1.5; }
+.destination-content-editor .destination-field input:focus,
+.destination-content-editor .destination-field select:focus,
+.destination-content-editor .destination-field textarea:focus {
+  outline: none;
+  border-color: var(--admin-primary);
+  box-shadow: var(--dp-ring);
+}
+.destination-content-editor ::placeholder { color: #8da2b6; }
+.destination-content-editor .destination-checkbox-option {
+  border: 1px solid var(--dp-line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+}
+.destination-content-editor input[type="checkbox"] { accent-color: var(--admin-primary); }

@@ -7,7 +7,9 @@ process.env.JWT_SECRET ||= 'test-only-secret-not-for-production';
 process.env.CLIENT_ORIGIN ||= 'http://localhost:5173';
 
 const { requireText, isEmail, requireRating, validatePickup } = await import('../utils/validate.js');
-const { checkDestinations } = await import('../routes/destinationRoutes.js');
+const { checkDestinations, stripLegacyScheduleTimes, markPlacesEditedByAdmin } = await import('../routes/destinationRoutes.js');
+const { normalizeDefaultPlaceCatalog, PLACE_CATALOG_VERSION } = await import('../../shared/defaultPlaceCatalog.js');
+const { normalizeGoaInventory } = await import('../../shared/goaSeedInventory.js');
 const { DEFAULT_PLANNER_RULES } = await import('../utils/plannerRules.js');
 const { validatePlannerRules } = await import('../utils/plannerRules.js');
 const { migratePlaces, resolvePlaceActivityKeys, rebuildTransportLeg, rebuildTripDetailsFromPlanner, optionalNumber, foodSelectionsWithDefaults, addTripDays } = await import('../../shared/migratePlaces.js');
@@ -48,7 +50,12 @@ assert.throws(() => checkDestinations([{ id: 'goa', slug: 'goa' }]), /Every dest
 assert.doesNotThrow(() => validatePlannerRules(DEFAULT_PLANNER_RULES));
 const { scheduleTimeError: beScheduleTimeError, DEFAULT_TIMING: beDefaultTiming } = await import('../utils/plannerRules.js');
 assert.equal(beScheduleTimeError({}), '', 'backend default schedule settings pass scheduleTimeError');
-assert.notEqual(beScheduleTimeError({ timing: { latestFirstActivity: '11:30 PM' } }), '', 'backend rejects latestFirstActivity after eveningEndsAt');
+assert.equal(beScheduleTimeError({ timing: { latestFirstActivity: '11:30 PM' } }), '', 'backend ignores legacy destination latestFirstActivity');
+assert.throws(() => validatePlannerRules({
+  ...DEFAULT_PLANNER_RULES,
+  dayTimes: { ...DEFAULT_PLANNER_RULES.dayTimes, latestFirstActivity: '11:30 PM' },
+}), /Latest first activity must be after Day starts and no later than Evening and night end/,
+'backend validates latest first activity in the global rules');
 assert.notEqual(beScheduleTimeError({ timing: { hotelCheckOutTime: 'not-a-time' } }), '', 'backend rejects invalid hotelCheckOutTime');
 assert.equal(beScheduleTimeError({ timing: { hotelCheckOutTime: '11:00 AM' } }), '', 'backend accepts valid hotelCheckOutTime');
 
@@ -133,8 +140,20 @@ const adminClearedGoa = {
 };
 assert.equal(migratePlaces(adminClearedGoa).planner.hotels[0].inclusions.length, 0,
   'Goa sample migration does not refill fields cleared after the upgrade');
-assert(!defaultDestinations.find((destination) => destination.id === 'manali').planner.hotels.some((hotel) => hotel.rooms),
+const manaliSeed = defaultDestinations.find((destination) => destination.id === 'manali');
+assert(!manaliSeed.planner.hotels.some((hotel) => hotel.rooms),
   'Goa sample room data is not applied to other destinations');
+// A fresh Plan form draft has no chosen hotel, room or ticket; it must still validate.
+const freshPlanDraft = {
+  date: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10), days: 3,
+  budget: DEFAULT_PLANNER_RULES.budgetTiers.at(-1).label, stay: manaliSeed.planner.hotels[0].type,
+  transport: 'Any', interests: [], activities: [], adults: 2, kids: 0, travellers: 2,
+  pickup: { ownTransport: true, cityId: '' },
+};
+assert.equal(freshPlanDraft.hotel, undefined);
+assert.equal(freshPlanDraft.outbound, undefined);
+assert.equal(freshPlanDraft.return, undefined);
+assert.equal(checkTrip(manaliSeed, freshPlanDraft).ok, true, 'a fresh draft with no chosen stay or ticket validates');
 assert.deepEqual(resolvePlaceActivityKeys(goaSeed, ['place-goa-baga-parasailing']), ['place-baga-beach:activity-parasailing']);
 const categoryImageDestination = { planner: {
   interests: [
@@ -184,6 +203,67 @@ assert.deepEqual(migratedGoa.planner.recommendedPackage.activities, ['baga-place
 assert.deepEqual(resolvePlaceActivityKeys(migratedGoa, ['nightlife-placeholder']), [
   migratedGoa.planner.places.find((place) => place.name === 'Tito’s Lane').id,
 ]);
+
+// Admin edits are final. The starter lists never replace places an admin saved, even when the version
+// constant in the code is different.
+const adminSavedManali = {
+  id: 'manali', slug: 'manali', name: 'Manali',
+  planner: {
+    placeCatalogVersion: 'starter-six-places-three-activities-v1',
+    placesEditedByAdmin: true,
+    places: [{ id: 'place-admin-stop', name: 'Admin Stop', interest: 'Nature', activities: [
+      { id: 'activity-admin-walk', name: 'Admin Walk', interest: 'Nature' },
+    ] }],
+  },
+};
+assert.equal(normalizeDefaultPlaceCatalog(adminSavedManali), adminSavedManali,
+  'an admin-saved destination keeps its places when the starter version differs');
+assert.deepEqual(migratePlaces(adminSavedManali).planner.places.map((place) => place.id), ['place-admin-stop'],
+  'place migration keeps the places an admin saved');
+const adminSavedGoa = {
+  id: 'goa', name: 'Goa',
+  planner: {
+    goaInventoryVersion: 'goa-six-places-three-activities-v1', placesEditedByAdmin: true,
+    places: [{ id: 'place-admin-beach', name: 'Admin Beach', interest: 'Beaches', activities: [] }],
+  },
+};
+assert.equal(normalizeGoaInventory(adminSavedGoa), adminSavedGoa,
+  'an admin-saved Goa keeps its places when the starter version differs');
+assert.deepEqual(migratePlaces(adminSavedGoa).planner.places.map((place) => place.id), ['place-admin-beach'],
+  'Goa migration keeps the places an admin saved');
+
+// A destination the admin created keeps its places, even when its name is "Manali".
+const newDestinationNamedManali = {
+  id: 'destination-manali-view', slug: 'manali-view', name: 'Manali',
+  planner: { places: [{ id: 'place-our-stop', name: 'Our Stop', interest: 'Nature', activities: [
+    { id: 'activity-our-walk', name: 'Our Walk', interest: 'Nature' },
+  ] }] },
+};
+assert.equal(normalizeDefaultPlaceCatalog(newDestinationNamedManali), newDestinationNamedManali,
+  'a new destination named Manali keeps its own places');
+const newNamedManaliOldVersion = { ...newDestinationNamedManali,
+  planner: { ...newDestinationNamedManali.planner, placeCatalogVersion: 'starter-six-places-three-activities-v1' } };
+assert.equal(normalizeDefaultPlaceCatalog(newNamedManaliOldVersion), newNamedManaliOldVersion,
+  'a new destination named Manali keeps its own places when the starter version differs');
+assert.deepEqual(migratePlaces(newNamedManaliOldVersion).planner.places.map((place) => place.id), ['place-our-stop'],
+  'place migration keeps the places of a new destination named Manali');
+
+// A seeded destination that the admin never saved still gets the starter list, and old ids still resolve.
+const seededManaliOldVersion = { id: 'manali', planner: {
+  placeCatalogVersion: 'starter-six-places-three-activities-v1',
+  places: [{ id: 'place-legacy-valley', name: 'Legacy Valley', interest: 'Nature', activities: [] }],
+} };
+const upgradedSeededManali = normalizeDefaultPlaceCatalog(seededManaliOldVersion);
+assert.equal(upgradedSeededManali.planner.placeCatalogVersion, PLACE_CATALOG_VERSION,
+  'a seeded destination still gets the starter list');
+assert(upgradedSeededManali.planner.places.some((place) => (place.legacyPlaceIds || []).includes('place-legacy-valley')),
+  'old place ids still resolve after the starter list is applied');
+
+// The backend save route marks a destination as admin-saved.
+assert.equal(markPlacesEditedByAdmin({ id: 'goa', planner: { places: [] } }).planner.placesEditedByAdmin, true,
+  'the destination save route sets the admin edit flag');
+assert.deepEqual(markPlacesEditedByAdmin({ id: 'goa' }), { id: 'goa' },
+  'a destination without a planner is unchanged');
 
 const pricedDestination = { id: 'sample', planner: {
   enabled: true, minDays: 1, maxDays: 5,
@@ -681,6 +761,86 @@ if (existsSync(frontendPlanner)) {
     }
   }
   assert.deepEqual(beDefaultTiming, fe.DEFAULT_SCHEDULE.timing, '(c) frontend and backend timing defaults match');
+
+  const invalidDayTimes = {
+    ...DEFAULT_PLANNER_RULES,
+    dayTimes: { ...DEFAULT_PLANNER_RULES.dayTimes, morningEndsAt: '09:00 AM' },
+  };
+  assert.throws(() => validatePlannerRules(invalidDayTimes), /Day starts must be before Morning ends/, 'backend rejects out-of-order global day times');
+  assert.match(fe.validatePlannerRules(invalidDayTimes), /Day starts must be before Morning ends/, 'frontend reports the same global day-time validation');
+  assert.throws(() => validatePlannerRules({ ...DEFAULT_PLANNER_RULES, dayTimes: [] }), /Day times must be an object/,
+    'backend rejects malformed day-times groups');
+  assert.match(fe.validatePlannerRules({ ...DEFAULT_PLANNER_RULES, dayTimes: [] }), /Day times must be an object/,
+    'frontend rejects malformed day-times groups');
+
+  const legacyDestination = {
+    ...goaSeed,
+    slug: 'goa',
+    planner: {
+      ...goaSeed.planner,
+      schedule: {
+        dayStart: 'invalid legacy time',
+        dayEnd: 'invalid legacy time',
+        arrival: { checkInTime: '03:00 PM' },
+        timing: {
+          latestFirstActivity: 'invalid legacy time',
+          eveningStartsAt: 'invalid legacy time',
+          nightStartsAt: 'invalid legacy time',
+          eveningEndsAt: 'invalid legacy time',
+          hotelCheckOutTime: '11:30 AM',
+          restMinutes: 30,
+        },
+        meals: {
+          enabled: true,
+          breakfast: { title: 'Breakfast', start: 'invalid legacy time', minutes: 45, text: 'At your hotel' },
+          lunch: { title: 'Lunch', start: 'invalid legacy time', minutes: 60, text: 'Local lunch break' },
+          dinner: { title: 'Dinner', start: 'invalid legacy time', minutes: 60, text: 'At your hotel' },
+        },
+      },
+    },
+  };
+  assert.doesNotThrow(() => checkDestinations([legacyDestination]), 'legacy destination global times do not block destination saves');
+  const legacyRead = fe.scheduleSettings(legacyDestination.planner, DEFAULT_PLANNER_RULES);
+  assert.equal(legacyRead.dayStart, '10:00 AM', 'legacy destination day start is ignored in favor of global rules');
+  assert.equal(legacyRead.timing.eveningStartsAt, '05:00 PM', 'legacy destination evening start is ignored in favor of global rules');
+  assert.equal(legacyRead.meals.breakfast.start, '08:00 AM', 'legacy destination meal start is ignored in favor of global rules');
+  const legacySaved = stripLegacyScheduleTimes(legacyDestination);
+  assert.equal(Object.hasOwn(legacySaved.planner.schedule, 'dayStart'), false, 'destination save removes legacy day start');
+  assert.equal(Object.hasOwn(legacySaved.planner.schedule.timing, 'eveningStartsAt'), false, 'destination save removes legacy evening start');
+  assert.equal(Object.hasOwn(legacySaved.planner.schedule.meals.breakfast, 'start'), false, 'destination save removes legacy meal start');
+  assert.equal(legacySaved.planner.schedule.timing.hotelCheckOutTime, '11:30 AM', 'destination save preserves local hotel check-out time');
+
+  const makeDayTimeDestination = (name) => ({
+    id: name.toLowerCase(),
+    name,
+    planner: {
+      maxDays: 2,
+      interests: [{ name: 'Scenic' }],
+      places: [
+        { id: `${name}-morning`, name: `${name} Morning place`, interest: 'Scenic', durationHours: 0.5, bestTimeOfDay: 'Morning' },
+        { id: `${name}-afternoon`, name: `${name} Afternoon place`, interest: 'Scenic', durationHours: 0.5, bestTimeOfDay: 'Afternoon' },
+      ],
+      schedule: { gapMinutes: 0, meals: { enabled: false } },
+    },
+  });
+  const customDayRules = {
+    ...DEFAULT_PLANNER_RULES,
+    dayTimes: { ...DEFAULT_PLANNER_RULES.dayTimes, morningEndsAt: '11:00 AM' },
+  };
+  const customSchedules = ['Goa', 'Manali'].map((name) => {
+    const destination = makeDayTimeDestination(name);
+    const result = fe.generateTripSchedule(destination, 1, ['Scenic'], customDayRules, undefined, { ownTransport: true });
+    const rows = result.days[0].schedule;
+    const morning = rows.find((row) => row.title === `${name} Morning place`);
+    const afternoon = rows.find((row) => row.title === `${name} Afternoon place`);
+    assert.ok(morning && fe.parseMinutes(morning.time) < 11 * 60, `${name} Morning place starts before the 11:00 AM boundary`);
+    assert.ok(afternoon && fe.parseMinutes(afternoon.time) >= 11 * 60, `${name} Afternoon place starts at or after 11:00 AM`);
+    const defaultRows = fe.generateTripSchedule(destination, 1, ['Scenic'], DEFAULT_PLANNER_RULES, undefined, { ownTransport: true }).days[0].schedule;
+    const defaultAfternoon = defaultRows.find((row) => row.title === `${name} Afternoon place`);
+    assert.equal(fe.parseMinutes(defaultAfternoon.time), 12 * 60, `${name} schedule uses noon when global rules are unchanged`);
+    return rows;
+  });
+  assert.equal(customSchedules.length, 2, 'a global morning boundary affects plans for two destinations');
 
   // Verify seeded evening places have bestTimeOfDay and bestTime still holds seasons.
   const titosLane = goaSeed.planner.places.find((p) => p.name === 'Tito’s Lane');

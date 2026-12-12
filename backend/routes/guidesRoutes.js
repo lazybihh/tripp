@@ -10,7 +10,7 @@
 import { Router } from "express";
 import { wrap } from "../middleware/errors.js";
 import { adminOnly } from "../middleware/adminAuth.js";
-import GuidesContent from "../models/GuidesContent.js";
+import GuidesContent, { guidesContentMeta } from "../models/GuidesContent.js";
 import { HttpError } from "../middleware/errors.js";
 
 
@@ -42,7 +42,7 @@ export async function getGuides(req, res) {
 
 export async function getGuidesEditor(req, res) {
   const page = await findPage();
-  res.json({ content: page.content, saved: page.saved, original: page.original });
+  res.json({ content: page.content, saved: page.saved, original: page.original, meta: guidesContentMeta });
 }
 
 export async function saveGuides(req, res) {

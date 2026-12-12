@@ -1,11 +1,12 @@
 // AdminPlannerRules: presentation grouping over the existing trip planner rules form.
-// Every control, field name, validation message and settingsService.save payload is unchanged.
+// Existing planner controls keep their stored contract; global day-time rules are edited here.
 import { useEffect, useMemo, useState } from "react";
-import { mergePlannerRules } from "../../services/plannerService.js";
+import { formatMinutes, mergePlannerRules, parseMinutes } from "../../services/plannerService.js";
 import { DEFAULT_SETTINGS, settingsService } from "../../services/adminService";
 import { useDestinations } from "../../services/destinationService";
 import { validatePlannerRules } from "../../services/plannerService.js";
 import { arrivalDepartureExample } from "../../services/plannerService.js";
+import ClockTimeInput from "../../components/ClockTimeInput";
 import "./AdminPlannerRules.css";
 
 const copyDefaults = () => mergePlannerRules();
@@ -104,6 +105,23 @@ export default function AdminPlannerRules() {
     return pickupCities.filter((c) => `${c.name} ${c.state || ""}`.toLowerCase().includes(q));
   }, [pickupCities, citySearch]);
 
+  const dayTimeBands = [
+    { label: "Morning", start: rules.dayTimes.dayStart, end: rules.dayTimes.morningEndsAt, color: "morning" },
+    { label: "Afternoon", start: rules.dayTimes.morningEndsAt, end: rules.dayTimes.eveningStartsAt, color: "afternoon" },
+    { label: "Evening", start: rules.dayTimes.eveningStartsAt, end: rules.dayTimes.eveningEndsAt, color: "evening" },
+    { label: "Night", start: rules.dayTimes.nightStartsAt, end: rules.dayTimes.eveningEndsAt, color: "night" },
+  ].map((band) => {
+    const start = parseMinutes(band.start) ?? 6 * 60;
+    const end = parseMinutes(band.end) ?? start;
+    const width = Math.max(0, (Math.min(end, 24 * 60) - Math.max(start, 6 * 60)) / (18 * 60) * 100);
+    return {
+      ...band,
+      left: `${Math.max(0, (start - 6 * 60) / (18 * 60) * 100)}%`,
+      width: `${Math.min(100, width)}%`,
+      range: `${band.start || "—"}–${band.end || "—"}`,
+    };
+  });
+
   const addPickupCity = () => {
     const name = newCityName.trim();
     const state = newCityState.trim();
@@ -136,6 +154,11 @@ export default function AdminPlannerRules() {
     updateRule("pickupCities", pickupCities.filter((c) => c.id !== city.id));
     setCityError("");
   };
+
+  const updateDayTime = (field, minutes) => updateRule("dayTimes", {
+    ...rules.dayTimes,
+    [field]: minutes === null ? "" : formatMinutes(minutes),
+  });
 
   const save = async (event) => {
     event.preventDefault();
@@ -259,6 +282,48 @@ export default function AdminPlannerRules() {
             <h2 className="planner-group-title">Time configuration</h2>
             <p>When the day starts, and the time allowed around real travel tickets.</p>
           </div>
+
+          <section className="planner-rules-card">
+            <h3>Day times</h3>
+            <p>One global schedule for every destination. Existing defaults keep today&apos;s timing until you change them.</p>
+            <div className="planner-day-times-grid">
+              {[
+                ["dayStart", "Day starts"],
+                ["morningEndsAt", "Morning ends / Afternoon starts"],
+                ["eveningStartsAt", "Evening starts"],
+                ["nightStartsAt", "Night starts"],
+                ["eveningEndsAt", "Evening and night end"],
+                ["dayEnd", "Day ends"],
+                ["latestFirstActivity", "Latest first activity"],
+                ["breakfastStartsAt", "Breakfast starts"],
+                ["lunchStartsAt", "Lunch starts"],
+                ["dinnerStartsAt", "Dinner starts"],
+              ].map(([field, label]) => (
+                <label className="planner-day-time-field" key={field}>{label}
+                  <ClockTimeInput
+                    ariaLabel={label}
+                    value={parseMinutes(rules.dayTimes[field])}
+                    onChange={(minutes) => updateDayTime(field, minutes)}
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="planner-day-times-helper">Morning runs from Day starts to Morning ends. Afternoon runs from Morning ends to Evening starts. Evening and Night can continue after Day ends, until Evening and night end.</p>
+            <div className="planner-day-time-preview" aria-label="Live day-times preview">
+              <strong>Live timeline · 6:00 AM to midnight</strong>
+              <div className="planner-day-time-bar">
+                {dayTimeBands.map((band) => (
+                  <div key={band.label} className={`planner-day-time-band is-${band.color}`}
+                    style={{ left: band.left, width: band.width }} title={`${band.label} ${band.range}`}>
+                    {Number.parseFloat(band.width) > 8 && <span>{band.label}</span>}
+                  </div>
+                ))}
+              </div>
+              <div className="planner-day-time-labels">
+                {dayTimeBands.map((band) => <span key={band.label}><b>{band.label}</b> {band.range}</span>)}
+              </div>
+            </div>
+          </section>
 
           <section className="planner-rules-card">
             <h3>Arrival and departure buffers</h3>

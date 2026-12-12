@@ -19,7 +19,7 @@ import Destination from "../models/Destination.js";
 import WishlistItem from "../models/WishlistItem.js";
 import { HttpError } from "../middleware/errors.js";
 import { requireText } from "../utils/validate.js";
-import WishlistContent from "../models/WishlistContent.js";
+import WishlistContent, { wishlistContentMeta } from "../models/WishlistContent.js";
 
 
 
@@ -95,7 +95,7 @@ export async function getWishlistDrawer(req, res) {
 
 export async function getWishlistDrawerEditor(req, res) {
   const page = await findPage();
-  res.json({ content: page.content, saved: page.saved, original: page.original });
+  res.json({ content: page.content, saved: page.saved, original: page.original, meta: wishlistContentMeta });
 }
 
 export async function saveWishlistDrawer(req, res) {

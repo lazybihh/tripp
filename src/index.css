@@ -1,1 +1,2 @@
 /* index: Styles for index.css. */
+:root { --nav-offset: 72px; } /* height of .trip-navbar-wrap. Change it here if the navbar height ever changes. */

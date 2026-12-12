@@ -1,0 +1,853 @@
+/* Places & Activities editor only. Keep these visual overrides out of shared admin pages. */
+.places-admin-page {
+  --places-blue: var(--admin-primary, #14527c);
+  --places-blue-deep: var(--admin-primary-strong, #0d3555);
+  --places-blue-soft: var(--admin-info-bg, #edf6fc);
+  --places-ink: var(--admin-text, #15334d);
+  --places-muted: var(--admin-text-muted, #647b8d);
+  --places-line: #d9e6ef;
+  --places-shadow: 0 12px 30px rgba(16, 56, 87, 0.08);
+  display: flex;
+  max-width: 1100px;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 24px 96px;
+  color: var(--places-ink);
+}
+
+.places-admin-page .places-interests-section,
+.places-admin-page .places-editor-root {
+  border: 1px solid var(--places-line);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f5faff 0%, #ffffff 72%);
+  box-shadow: var(--places-shadow);
+}
+
+.places-admin-page .places-interests-section {
+  padding: 24px;
+}
+
+.places-admin-page .places-section-head {
+  margin: 0 0 18px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--places-line);
+}
+
+.places-admin-page .places-section-head h3 {
+  margin: 0 0 5px;
+  color: var(--places-ink);
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.places-admin-page .places-section-head p {
+  color: var(--places-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Interest editor */
+.places-admin-page .planner-fields-group {
+  display: grid;
+  gap: 14px;
+}
+
+.places-admin-page .planner-fields-group-title {
+  align-items: center;
+  gap: 12px;
+}
+
+.places-admin-page .planner-fields-group-title h4 {
+  color: var(--places-ink);
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.places-admin-page .planner-fields-group-title button,
+.places-admin-page .places-btn {
+  min-height: 42px;
+  height: auto;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.places-admin-page .planner-fields-group-title button,
+.places-admin-page .places-btn-primary {
+  border: 1px solid var(--places-blue);
+  background: linear-gradient(135deg, var(--places-blue), var(--places-blue-deep));
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(20, 82, 124, 0.18);
+  cursor: pointer;
+}
+
+.places-admin-page .planner-fields-group-title button:hover,
+.places-admin-page .places-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 9px 18px rgba(20, 82, 124, 0.24);
+}
+
+.places-admin-page .places-btn:active:not(:disabled),
+.places-admin-page .planner-fields-group-title button:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.places-admin-page .planner-fields-hint {
+  color: var(--places-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.places-admin-page .planner-fields-interest-grid {
+  gap: 11px;
+}
+
+.places-admin-page .planner-fields-interest {
+  min-height: 58px;
+  padding: 9px 11px;
+  border-color: var(--places-line);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 3px 10px rgba(16, 56, 87, 0.035);
+}
+
+.places-admin-page .planner-fields-interest:focus-within {
+  border-color: var(--places-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--places-blue) 15%, transparent);
+}
+
+.places-admin-page .planner-fields-interest .planner-interest-name {
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--places-ink);
+  font-size: 14px;
+}
+
+.places-admin-page .planner-fields-interest .planner-interest-name:focus {
+  border-color: var(--places-line);
+  background: #fff;
+}
+
+.places-admin-page .planner-interest-count {
+  padding: 6px 10px;
+  background: var(--places-blue-soft);
+  color: var(--places-blue-deep);
+  font-size: 12px;
+}
+
+.places-admin-page .planner-fields-interest .planner-fields-remove {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff2f2;
+  font-size: 18px;
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+.places-admin-page .planner-fields-interest .planner-fields-remove:hover {
+  transform: scale(1.04);
+  background: #ffe4e4;
+}
+
+.places-admin-page .planner-class-actions {
+  align-items: center;
+  gap: 8px;
+}
+
+.places-admin-page .planner-preset {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #cbdff0 !important;
+  border-radius: 999px;
+  background: #f0f7fd !important;
+  color: var(--places-blue-deep) !important;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.places-admin-page .planner-preset:hover {
+  transform: translateY(-1px);
+  border-color: #9fc3df !important;
+  background: #e3f1fb !important;
+}
+
+/* Places list, filters, and expandable cards */
+.places-admin-page .places-editor-root {
+  padding: 22px;
+  gap: 18px;
+  overflow: visible;
+}
+
+.places-admin-page .places-page-header {
+  align-items: flex-start;
+  padding: 0 0 18px;
+  border-bottom-color: var(--places-line);
+}
+
+.places-admin-page .places-page-title-block {
+  gap: 12px;
+}
+
+.places-admin-page .places-page-title-row h2 {
+  color: var(--places-ink);
+  font-size: 25px;
+  letter-spacing: -0.03em;
+}
+
+.places-admin-page .places-dest-chip {
+  padding: 6px 12px;
+  border-color: #cfe1ef;
+  background: var(--places-blue-soft);
+  color: var(--places-blue-deep);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.places-admin-page .places-summary-chips {
+  gap: 8px;
+}
+
+.places-admin-page .places-summary-chip {
+  min-height: 31px;
+  padding: 5px 11px;
+  border-color: var(--places-line);
+  background: #fff;
+  color: var(--places-ink);
+  font-size: 12px;
+}
+
+.places-admin-page .places-summary-chip.is-warning {
+  border-color: #f0d49c;
+  background: #fff8e9;
+  color: #8a5b0a;
+}
+
+.places-admin-page .places-toolbar {
+  top: 12px;
+  padding: 11px;
+  border-color: var(--places-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 22px rgba(16, 56, 87, 0.09);
+  backdrop-filter: blur(8px);
+}
+
+.places-admin-page .places-search-field input,
+.places-admin-page .places-toolbar-select {
+  height: 42px;
+  border-color: var(--places-line);
+  border-radius: 11px;
+  background: #f8fbfe;
+  color: var(--places-ink);
+  font-size: 13px;
+}
+
+.places-admin-page .places-search-field input {
+  padding-left: 38px;
+}
+
+.places-admin-page .places-search-field input:focus,
+.places-admin-page .places-toolbar-select:focus {
+  outline: none;
+  border-color: var(--places-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--places-blue) 13%, transparent);
+}
+
+.places-admin-page .places-btn-secondary {
+  border: 1px solid #cbdce9;
+  background: #fff;
+  color: var(--places-blue-deep);
+  cursor: pointer;
+}
+
+.places-admin-page .places-btn-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #9ebbd1;
+  background: #f3f8fc;
+  box-shadow: 0 5px 12px rgba(16, 56, 87, 0.08);
+}
+
+.places-admin-page .places-filter-pill {
+  min-height: 42px;
+  border-color: var(--places-line);
+  background: #fff;
+  color: var(--places-ink);
+}
+
+.places-admin-page .places-filter-pill.is-active {
+  border-color: #e6c77d;
+  background: #fff7e5;
+  color: #76500b;
+  box-shadow: inset 0 0 0 1px rgba(230, 199, 125, 0.2);
+}
+
+.places-admin-page .places-list {
+  gap: 11px;
+}
+
+.places-admin-page .places-row-card {
+  border-color: var(--places-line);
+  border-radius: 15px;
+  box-shadow: 0 3px 10px rgba(16, 56, 87, 0.035);
+  transition: border-color 170ms ease, box-shadow 170ms ease, transform 170ms ease;
+}
+
+.places-admin-page .places-row-card:hover {
+  border-color: #b8d1e3;
+  box-shadow: 0 8px 20px rgba(16, 56, 87, 0.08);
+}
+
+.places-admin-page .places-row-card.is-expanded {
+  border-color: #a9c9df;
+  box-shadow: 0 12px 28px rgba(16, 56, 87, 0.11);
+}
+
+.places-admin-page .places-row-header {
+  min-height: 76px;
+  padding: 12px 16px;
+  gap: 13px;
+  color: var(--places-ink);
+  transition: background 150ms ease;
+}
+
+.places-admin-page .places-row-header:hover {
+  background: linear-gradient(90deg, #f3f9fd, #fff 70%);
+}
+
+.places-admin-page .places-row-card.is-expanded .places-row-header {
+  background: linear-gradient(90deg, #edf6fc, #fff 75%);
+}
+
+.places-admin-page .places-thumb {
+  width: 54px;
+  height: 54px;
+  border: 1px solid #d7e5ef;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #e8f3fa, #f8fbfe);
+  color: var(--places-blue);
+}
+
+.places-admin-page .places-row-name {
+  color: var(--places-ink);
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.places-admin-page .places-row-location,
+.places-admin-page .places-row-meta {
+  color: #586f82;
+  font-size: 12.5px;
+}
+
+.places-admin-page .places-badge {
+  min-height: 27px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.places-admin-page .places-badge-interest {
+  border: 1px solid #d4e5f2;
+  background: #f0f7fc;
+  color: var(--places-blue-deep);
+}
+
+.places-admin-page .places-badge-time {
+  background: #eaf6ef;
+  color: #2f6848;
+}
+
+.places-admin-page .places-badge-time.is-evening,
+.places-admin-page .places-badge-time.is-night {
+  background: #f0edfa;
+  color: #5c4c8a;
+}
+
+.places-admin-page .places-badge-time.is-morning {
+  background: #fff5df;
+  color: #805908;
+}
+
+.places-admin-page .places-badge-time.is-any {
+  background: #eef3f7;
+  color: #566b7b;
+}
+
+.places-admin-page .places-row-chevron {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #edf5fb;
+  color: var(--places-blue);
+}
+
+.places-admin-page .places-expanded-body {
+  border-top-color: var(--places-line);
+  background: linear-gradient(180deg, #f8fbfe 0%, #fff 180px);
+}
+
+.places-admin-page .places-tabs {
+  gap: 7px;
+  padding: 12px 18px 0;
+  border-bottom-color: var(--places-line);
+  background: transparent;
+}
+
+.places-admin-page .places-tab {
+  height: 38px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: 10px 10px 0 0;
+  color: #5e7386;
+  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.places-admin-page .places-tab:hover {
+  color: var(--places-blue-deep);
+  background: #eef6fb;
+}
+
+.places-admin-page .places-tab.is-active {
+  border-color: var(--places-line);
+  border-bottom-color: #fff;
+  background: #fff;
+  color: var(--places-blue-deep);
+}
+
+.places-admin-page .places-tab-panel {
+  padding: 20px;
+}
+
+.places-admin-page .places-field label,
+.places-admin-page .schedule-field {
+  color: var(--places-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.places-admin-page .places-field input:not([type="file"]):not([type="checkbox"]),
+.places-admin-page .places-field select,
+.places-admin-page .places-field textarea,
+.places-admin-page .schedule-field input:not([type="checkbox"]),
+.places-admin-page .schedule-field select {
+  min-height: 44px;
+  padding: 9px 12px;
+  border-color: #d3e0e9;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--places-ink);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.places-admin-page .places-field textarea {
+  min-height: 104px;
+}
+
+.places-admin-page .places-field input:focus,
+.places-admin-page .places-field select:focus,
+.places-admin-page .places-field textarea:focus,
+.places-admin-page .schedule-field input:focus,
+.places-admin-page .schedule-field select:focus {
+  outline: 0;
+  border-color: var(--places-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--places-blue) 13%, transparent);
+}
+
+.places-admin-page .places-helper,
+.places-admin-page .schedule-field small {
+  color: #60778a;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.places-admin-page .places-image-preview-box {
+  width: 172px;
+  height: 112px;
+  border-color: var(--places-line);
+  border-radius: 13px;
+  background: linear-gradient(145deg, #eaf4fa, #f8fbfd);
+  color: #657f92;
+}
+
+.places-admin-page .places-image-inputs input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 8px 12px;
+  border: 1px solid #cbdce9;
+  border-radius: 9px;
+  background: #f0f7fc;
+  color: var(--places-blue-deep);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Activity cards and actions */
+.places-admin-page .places-activities-head {
+  align-items: center;
+  margin: 0 0 15px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--places-line);
+}
+
+.places-admin-page .places-activities-title h4 {
+  color: var(--places-ink);
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.places-admin-page .places-activities-table-wrap {
+  border-color: var(--places-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(16, 56, 87, 0.035);
+}
+
+.places-admin-page .places-activities-table {
+  font-size: 13.5px;
+}
+
+.places-admin-page .places-activities-table th {
+  padding: 13px 14px;
+  background: #f1f7fb;
+  border-bottom-color: var(--places-line);
+  color: #536d81;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.places-admin-page .places-activities-table td {
+  padding: 13px 14px;
+  border-bottom-color: #e7eef3;
+  color: var(--places-ink);
+}
+
+.places-admin-page .places-activities-table tbody tr:not(.places-activity-edit-row):hover {
+  background: #f8fbfe;
+}
+
+.places-admin-page .places-desc-cell {
+  color: #5d7385;
+}
+
+.places-admin-page .places-row-actions {
+  gap: 6px;
+}
+
+.places-admin-page .places-row-actions .places-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.places-admin-page .places-row-actions .places-btn-ghost {
+  border-color: #d7e5ef;
+  background: #f7fbfe;
+  color: var(--places-blue-deep);
+}
+
+.places-admin-page .places-row-actions .places-btn-ghost-danger {
+  border-color: #f0dada;
+  background: #fff9f9;
+  color: #a53e3e;
+}
+
+.places-admin-page .places-activity-edit-row td {
+  background: #f5f9fc;
+}
+
+.places-admin-page .places-activity-inline-editor {
+  gap: 14px;
+}
+
+.places-admin-page .places-inline-actions {
+  padding-top: 4px;
+}
+
+.places-admin-page .places-card-footer {
+  padding: 13px 20px;
+  border-top-color: var(--places-line);
+  background: #f8fbfd;
+}
+
+.places-admin-page .places-btn-danger-outline {
+  min-height: 38px;
+  border-color: #efcaca;
+  border-radius: 10px;
+  background: #fff;
+  color: #a53e3e;
+}
+
+.places-admin-page .places-btn-danger-outline:hover:not(:disabled) {
+  border-color: #d99797;
+  background: #fff5f5;
+}
+
+.places-admin-page .places-empty-state,
+.places-admin-page .places-empty-inline {
+  border-color: #c8dcea;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #f3f9fd, #fff);
+  color: var(--places-muted);
+}
+
+.places-admin-page .places-empty-state p {
+  color: var(--places-ink);
+  font-weight: 650;
+}
+
+/* Scheduling controls and persistent save actions */
+.places-admin-page .places-secondary-section {
+  border-color: var(--places-line);
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(16, 56, 87, 0.04);
+}
+
+.places-admin-page .places-secondary-section > summary {
+  min-height: 68px;
+  padding: 16px 20px;
+  background: linear-gradient(100deg, #edf6fc, #f9fcfe);
+}
+
+.places-admin-page .places-secondary-section > summary strong {
+  color: var(--places-ink);
+  font-size: 15px;
+}
+
+.places-admin-page .places-secondary-section > summary small {
+  color: #5d7385;
+  font-size: 13px;
+}
+
+.places-admin-page .places-secondary-section > summary::after {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid #cbdce9;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--places-blue);
+}
+
+.places-admin-page .places-secondary-body {
+  gap: 18px;
+  padding: 18px;
+  border-top-color: var(--places-line);
+}
+
+.places-admin-page .schedule-settings-nav {
+  top: 10px;
+  padding: 7px;
+  border-color: var(--places-line);
+  border-radius: 13px;
+  box-shadow: 0 5px 15px rgba(16, 56, 87, 0.07);
+}
+
+.places-admin-page .schedule-settings-nav a {
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #4f6a7e;
+  font-size: 13px;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.places-admin-page .schedule-settings-nav a:hover {
+  border-color: #d3e4f0;
+  background: #f0f7fc;
+  color: var(--places-blue-deep);
+}
+
+.places-admin-page .schedule-global-time-summary,
+.places-admin-page .schedule-settings-card,
+.places-admin-page .schedule-message-card {
+  border-color: var(--places-line);
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(16, 56, 87, 0.035);
+}
+
+.places-admin-page .schedule-global-time-summary {
+  background: #eff7fc;
+}
+
+.places-admin-page .schedule-settings-card > strong,
+.places-admin-page .schedule-message-card > strong {
+  color: var(--places-ink);
+  font-size: 15px;
+}
+
+.places-admin-page .places-save-bar {
+  margin: 10px -22px -22px;
+  padding: 15px 22px;
+  border-top-color: var(--places-line);
+  border-radius: 0 0 18px 18px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -8px 24px rgba(16, 56, 87, 0.1);
+  backdrop-filter: blur(10px);
+}
+
+.places-admin-page .places-save-state {
+  color: var(--places-ink);
+  font-size: 13px;
+}
+
+.places-admin-page .places-save-state.is-dirty { color: #805908; }
+.places-admin-page .places-save-state.is-saved { color: #2c694b; }
+.places-admin-page .places-save-state.is-error { color: #a53e3e; }
+
+.places-admin-page :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--places-blue) 35%, transparent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .places-admin-page .places-row-header {
+    grid-template-columns: 52px minmax(0, 1fr) auto auto;
+  }
+
+  .places-admin-page .places-row-meta,
+  .places-admin-page .places-row-warn {
+    grid-column: 2 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .places-admin-page {
+    padding: 16px 12px 112px;
+  }
+
+  .places-admin-page .places-interests-section,
+  .places-admin-page .places-editor-root {
+    padding: 16px;
+    border-radius: 15px;
+  }
+
+  .places-admin-page .places-page-title-row h2 {
+    font-size: 21px;
+  }
+
+  .places-admin-page .places-toolbar {
+    position: static;
+  }
+
+  .places-admin-page .places-search-field {
+    flex-basis: 100%;
+  }
+
+  .places-admin-page .places-toolbar-select,
+  .places-admin-page .places-filter-pill,
+  .places-admin-page .places-toolbar > .places-btn {
+    flex: 1 1 calc(50% - 8px);
+  }
+
+  .places-admin-page .places-row-header {
+    grid-template-columns: 48px minmax(0, 1fr) 24px;
+    gap: 8px 11px;
+    padding: 11px;
+  }
+
+  .places-admin-page .places-thumb {
+    width: 48px;
+    height: 48px;
+    grid-row: span 2;
+  }
+
+  .places-admin-page .places-row-name {
+    white-space: normal;
+  }
+
+  .places-admin-page .places-row-header > .places-badge,
+  .places-admin-page .places-row-meta,
+  .places-admin-page .places-row-warn {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .places-admin-page .places-row-header > .places-row-chevron {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .places-admin-page .places-row-header > .places-row-meta {
+    display: inline-flex;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #f0f6fa;
+    text-align: left;
+  }
+
+  .places-admin-page .places-tabs {
+    padding: 10px 12px 0;
+  }
+
+  .places-admin-page .places-tab-panel,
+  .places-admin-page .places-secondary-body {
+    padding: 14px;
+  }
+
+  .places-admin-page .places-activities-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .places-admin-page .places-activities-head > .places-btn {
+    width: 100%;
+  }
+
+  .places-admin-page .places-activities-table tr {
+    padding: 12px;
+  }
+
+  .places-admin-page .places-activities-table td {
+    align-items: flex-start;
+    color: var(--places-ink);
+  }
+
+  .places-admin-page .places-activities-table td[data-label]::before {
+    min-width: 82px;
+    color: #60778a;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .places-admin-page .places-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .places-admin-page .places-save-bar {
+    margin: 8px -16px -16px;
+    padding: 12px 16px;
+    border-radius: 0 0 15px 15px;
+  }
+
+  .places-admin-page .places-save-bar-actions {
+    width: 100%;
+  }
+
+  .places-admin-page .places-save-bar-actions .places-btn {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .places-admin-page *,
+  .places-admin-page *::before,
+  .places-admin-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

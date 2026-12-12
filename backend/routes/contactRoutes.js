@@ -10,7 +10,7 @@
 import { Router } from "express";
 import { wrap } from "../middleware/errors.js";
 import { adminOnly } from "../middleware/adminAuth.js";
-import ContactContent from "../models/ContactContent.js";
+import ContactContent, { contactContentMeta } from "../models/ContactContent.js";
 import { HttpError } from "../middleware/errors.js";
 
 
@@ -42,7 +42,7 @@ export async function getContact(req, res) {
 
 export async function getContactEditor(req, res) {
   const page = await findPage();
-  res.json({ content: page.content, saved: page.saved, original: page.original });
+  res.json({ content: page.content, saved: page.saved, original: page.original, meta: contactContentMeta });
 }
 
 export async function saveContact(req, res) {

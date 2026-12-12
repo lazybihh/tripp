@@ -17,7 +17,7 @@ import { HttpError } from "../middleware/errors.js";
 import { newId } from "../utils/ids.js";
 import { getPartyUnits, normalizeTripParty, withDefaults } from "../utils/plannerRules.js";
 import { validatePickup } from "../utils/validate.js";
-import { rebuildTripDetailsFromPlanner } from "../../shared/migratePlaces.js";
+import { rebuildTripDetailsFromPlanner, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 
 
 
@@ -27,7 +27,7 @@ const DRAFT_FIELDS = new Set([
   "destinationId", "destination", "country", "date", "days", "travellers", "adults", "kids", "kidAges",
   "timeOfDay", "travelType", "budget", "budgetPreference", "totalBudget", "stay", "transport", "interests",
   "activities", "image", "hotel", "itinerary", "unscheduled", "transportOption", "transportName",
-  "transportClass", "transportPrice", "rooms", "roomTypeId", "mealPlan", "foodSelections", "outbound", "return", "pickup",
+  "transportClass", "transportPrice", "rooms", "extraBeds", "roomTypeId", "mealPlan", "foodSelections", "outbound", "return", "pickup",
 ]);
 
 export function getDraftData(body) {
@@ -53,7 +53,7 @@ async function validateDraftData(data) {
     validated = { ...data, ...result.party };
   }
   if (Number(validated.days) === 1) {
-    validated = { ...validated, rooms: 0, roomTypeId: "" };
+    validated = { ...validated, rooms: 0, extraBeds: 0, roomTypeId: "" };
   }
   for (const field of ["activities", "interests", "foodSelections", "kidAges", "itinerary", "unscheduled"]) {
     if (validated[field] !== undefined && !Array.isArray(validated[field])) throw new HttpError(400, `${field} must be a list.`);
@@ -62,6 +62,10 @@ async function validateDraftData(data) {
   if (Number(validated.days) > 1 && validated.rooms !== undefined && validated.rooms !== null && validated.rooms !== "" &&
     (!Number.isInteger(Number(validated.rooms)) || Number(validated.rooms) < 0 || Number(validated.rooms) > 50)) {
     throw new HttpError(400, "Room count must be a whole number from 0 to 50.");
+  }
+  if (Number(validated.days) > 1 && validated.extraBeds !== undefined && validated.extraBeds !== null && validated.extraBeds !== "" &&
+    (!Number.isInteger(Number(validated.extraBeds)) || Number(validated.extraBeds) < 0 || Number(validated.extraBeds) > 100)) {
+    throw new HttpError(400, "Extra bed count must be a whole number from 0 to 100.");
   }
   if (Array.isArray(validated.foodSelections) && validated.foodSelections.some((id) => typeof id !== "string" || id.length > 120)) {
     throw new HttpError(400, "Food selections must be valid option IDs.");
@@ -73,6 +77,14 @@ async function validateDraftData(data) {
     const rebuilt = rebuildTripDetailsFromPlanner(planner, validated, getPartyUnits(validated, rules)?.totalUnits);
     if (!rebuilt.ok) throw new HttpError(400, rebuilt.message);
     validated = rebuilt.trip;
+    if (Array.isArray(validated.activities)) {
+      const places = planner.places || [];
+      validated = { ...validated, activities: resolvePlaceActivityKeys({ planner }, validated.activities) };
+      validated.interests = [...new Set(places.filter((place) =>
+        validated.activities.includes(String(place.id || place.name)) ||
+        (place.activities || []).some((activity) => validated.activities.includes(`${place.id}:${activity.id}`)))
+        .map((place) => place.interest).filter(Boolean))];
+    }
     const hotel = validated.hotel;
     if (hotel?.rooms?.some((room) => room.id === "legacy-room") && String(validated.roomTypeId || "").startsWith("legacy-")) {
       validated.roomTypeId = "legacy-room";
@@ -82,7 +94,7 @@ async function validateDraftData(data) {
 }
 
 function draftPartyFields(data) {
-  const persisted = ["rooms", "roomTypeId", "hotel", "mealPlan", "foodSelections", "outbound", "return", "pickup"];
+  const persisted = ["rooms", "extraBeds", "roomTypeId", "hotel", "mealPlan", "foodSelections", "outbound", "return", "pickup"];
   return {
     ...(data.adults !== undefined ? { adults: data.adults } : {}),
     ...(data.kids !== undefined ? { kids: data.kids } : {}),

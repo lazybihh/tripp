@@ -6,6 +6,7 @@ import { HttpError } from "../middleware/errors.js";
 import Settings from "../models/Settings.js";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
+import { dayTimesError } from "../../shared/planner/dayTimes.js";
 import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
 import { mealPlanOf, mealsCoveredOf, isNonVegText, isVegText, MEAL_PLAN_FOOD, foodItemText, legacyFoodItemsForPlan, legacyMealPrice, defaultMealPrice, resolveMealPrices, hotelMealMenu, dietForFoodSelections, effectiveFoodSelections } from "../../shared/planner/meals.js";
 export { mealPlanOf, mealsCoveredOf, legacyFoodItemsForPlan, defaultMealPrice, resolveMealPrices, hotelMealMenu, dietForFoodSelections };
@@ -170,74 +171,46 @@ export function parseMinutes(value) {
   return hour * 60 + minute;
 }
 
-// Defaults of the destination schedule times; keep equal to DEFAULT_SCHEDULE in the frontend.
-const DEFAULT_DAY = { dayStart: "10:00 AM", dayEnd: "06:00 PM" };
 export const DEFAULT_TIMING = {
   allowBeforeCheckIn: true,
-  latestFirstActivity: "08:00 PM",
   restMinutes: 45,
   extraTransferMinutes: 0,
   checkOutMinutes: 30,
   hotelCheckOutTime: "",
-  eveningStartsAt: "05:00 PM",
-  nightStartsAt: "09:00 PM",
-  eveningEndsAt: "11:00 PM",
 };
 const DEFAULT_MEALS = {
-  breakfast: { title: "Breakfast", start: "08:00 AM", minutes: 45, text: "At your hotel" },
-  lunch: { title: "Lunch", start: "01:00 PM", minutes: 60, text: "Local lunch break" },
-  dinner: { title: "Dinner", start: "08:00 PM", minutes: 60, text: "Dinner at your hotel" },
+  breakfast: { title: "Breakfast", minutes: 45, text: "At your hotel" },
+  lunch: { title: "Lunch", minutes: 60, text: "Local lunch break" },
+  dinner: { title: "Dinner", minutes: 60, text: "Dinner at your hotel" },
 };
 
 // Why the day window, meals or check-in time cannot be saved ("" when they can).
 export function scheduleTimeError(schedule = {}) {
   const time = (value) => (typeof value === "string" ? parseMinutes(value) : null);
-  const dayStart = time(schedule.dayStart ?? DEFAULT_DAY.dayStart);
-  const dayEnd = time(schedule.dayEnd ?? DEFAULT_DAY.dayEnd);
-  if (dayStart === null || dayEnd === null || dayStart >= dayEnd) return "The day must start before it ends.";
   const checkIn = schedule.arrival?.checkInTime;
   if (checkIn && time(checkIn) === null) return "Choose a valid hotel check-in time.";
   const timing = { ...DEFAULT_TIMING, ...(schedule.timing || {}) };
   if (timing.hotelCheckOutTime !== undefined && timing.hotelCheckOutTime !== "" && time(timing.hotelCheckOutTime) === null) {
     return "Choose a valid hotel check-out time.";
   }
-  for (const [key, label] of [["latestFirstActivity", "latest first activity"],
-    ["eveningStartsAt", "evening start"], ["nightStartsAt", "night start"], ["eveningEndsAt", "evening end"]]) {
-    if (time(timing[key]) === null) return `Choose a valid ${label} time.`;
-  }
   const minutesIn = (value, min, max) => value === undefined || value === "" ||
     (Number(value) >= min && Number(value) <= max);
   if (!minutesIn(timing.restMinutes, 0, 240)) return "Rest after arrival must be from 0 to 240 minutes.";
   if (!minutesIn(timing.extraTransferMinutes, 0, 240)) return "Extra transfer minutes must be from 0 to 240.";
   if (!minutesIn(timing.checkOutMinutes, 0, 180)) return "Check-out time must be from 0 to 180 minutes.";
-  const latest = time(timing.latestFirstActivity);
-  const evening = time(timing.eveningStartsAt);
-  const night = time(timing.nightStartsAt);
-  const eveningEnd = time(timing.eveningEndsAt);
-  if (evening >= eveningEnd) return "The evening must start before it ends.";
-  if (night < evening || night >= eveningEnd) return "The night must start after the evening begins and before it ends.";
-  if (latest <= dayStart || latest > eveningEnd) {
-    return "The latest first activity must be after day start and not after evening end.";
-  }
   if (schedule.meals !== undefined && schedule.meals?.enabled !== undefined && typeof schedule.meals.enabled !== "boolean") {
     return "Meals enabled must be true or false.";
   }
-  const meals = [];
   for (const key of Object.keys(DEFAULT_MEALS)) {
     const meal = { ...DEFAULT_MEALS[key], ...(schedule.meals?.[key] || {}) };
-    const start = time(meal.start);
-    if (start === null || !Number.isInteger(meal.minutes) || meal.minutes < 1 || meal.minutes > 240 ||
-      start + meal.minutes > 1440) {
-      return `Set a valid start time and 1 to 240 minutes for ${key}.`;
+    if (!Number.isInteger(meal.minutes) || meal.minutes < 1 || meal.minutes > 240) {
+      return `Set 1 to 240 minutes for ${key}.`;
     }
     if ([meal.title, meal.text].some((value) => typeof value !== "string" || value.length > 200)) {
       return `The ${key} title and text can be up to 200 characters.`;
     }
-    meals.push({ key, start, end: start + meal.minutes });
   }
-  meals.sort((a, b) => a.start - b.start);
-  const clash = meals.findIndex((meal, index) => index > 0 && meal.start < meals[index - 1].end);
-  return clash > 0 ? `${meals[clash - 1].key} and ${meals[clash].key} overlap.` : "";
+  return "";
 }
 
 // ---------- validating the rules an admin saves ----------
@@ -246,7 +219,13 @@ export function validatePlannerRules(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new HttpError(400, "Trip planner rules must be an object.");
   }
+  if (input.dayTimes !== undefined &&
+    (!input.dayTimes || typeof input.dayTimes !== "object" || Array.isArray(input.dayTimes))) {
+    throw new HttpError(400, "Day times must be an object.");
+  }
   const rules = withDefaults(input);
+  const dayTimeError = dayTimesError(rules.dayTimes);
+  if (dayTimeError) throw new HttpError(400, dayTimeError);
   const nonNegative = ["minDaysAhead", "maxAdvanceDays", "maxTravellers"];
   for (const field of nonNegative) {
     if (!finite(rules[field]) || Number(rules[field]) < 0) {

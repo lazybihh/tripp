@@ -192,7 +192,7 @@ const generatedPlaceDescription = (value) => {
 };
 
 // This function is pure and idempotent. Old activity ids are retained on their nested activity.
-export function migratePlaces(destination = {}) {
+function migratePlacesInner(destination = {}) {
   const planner = destination.planner && typeof destination.planner === "object"
     ? destination.planner : {};
   if (planner.goaInventoryVersion === GOA_INVENTORY_VERSION) return destination;
@@ -339,6 +339,32 @@ export function migratePlaces(destination = {}) {
   delete output.gallery;
   delete output.places;
   return normalizeDefaultPlaceCatalog(normalizeGoaInventory(output));
+}
+
+const interestId = (name) => `interest-${String(name).toLowerCase().trim()
+  .replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+
+// Every place and activity interest must exist in planner.interests, or checkTrip rejects a visible place.
+// Returns the same object when nothing is missing, so an unchanged destination is not saved again.
+export function ensurePlaceInterests(destination = {}) {
+  const planner = destination?.planner;
+  if (!planner || typeof planner !== "object") return destination;
+  const interests = Array.isArray(planner.interests) ? planner.interests : [];
+  const names = new Set(interests.map((interest) => interest?.name));
+  const missing = [];
+  for (const place of Array.isArray(planner.places) ? planner.places : []) {
+    for (const name of [place?.interest, ...(place?.activities || []).map((item) => item?.interest)]) {
+      if (typeof name !== "string" || !name.trim() || names.has(name)) continue;
+      names.add(name);
+      missing.push({ id: interestId(name), name });
+    }
+  }
+  if (!missing.length) return destination;
+  return { ...destination, planner: { ...planner, interests: [...interests, ...missing] } };
+}
+
+export function migratePlaces(destination = {}) {
+  return ensurePlaceInterests(migratePlacesInner(destination));
 }
 
 // Resolve both the old flat place ids and the current place / place:activity keys.

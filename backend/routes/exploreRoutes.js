@@ -11,7 +11,7 @@
 import { Router } from "express";
 import { wrap } from "../middleware/errors.js";
 import { adminOnly } from "../middleware/adminAuth.js";
-import ExploreContent from "../models/ExploreContent.js";
+import ExploreContent, { exploreContentMeta } from "../models/ExploreContent.js";
 import Destination from "../models/Destination.js";
 import { HttpError } from "../middleware/errors.js";
 import { slugify } from "../utils/slugify.js";
@@ -124,7 +124,7 @@ export async function saveExploreCategories(req, res) {
 
 export async function getExploreEditor(req, res) {
   const page = await findPage();
-  res.json({ content: page.content, saved: page.saved, original: page.original });
+  res.json({ content: page.content, saved: page.saved, original: page.original, meta: exploreContentMeta });
 }
 
 export async function saveExplore(req, res) {

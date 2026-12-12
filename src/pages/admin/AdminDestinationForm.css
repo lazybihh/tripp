@@ -466,6 +466,11 @@
   color: var(--admin-success);
 }
 
+/* The empty status placeholder should not occupy space in the shared save bar. */
+.destination-save-status:empty {
+  display: none;
+}
+
 .destination-save-status[role="alert"] {
   color: var(--admin-danger);
 }
@@ -595,7 +600,18 @@
   }
 
   .destination-form-actions {
-    flex-direction: column-reverse;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .destination-form-actions .destination-save-status {
+    flex: 0 1 auto;
+  }
+
+  .destination-form-actions .destination-save-warnings {
+    flex: 0 1 auto;
+    order: 0;
   }
 
   .destination-checkbox-grid {
@@ -865,3 +881,84 @@ body:has(.destination-form-page) {
 .destination-banner-upload input { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .destination-banner-editor > small { color:#637b8e; line-height:1.55; }
 .destination-banner-preview { display:block; width:100%; max-height:260px; aspect-ratio:16/7; object-fit:contain; background:#0d2942; border:1px solid #d8e4ed; border-radius:12px; }
+
+
+/* =========================================================
+   PROFESSIONAL ADMIN LOOK - shared by all four destination pages
+   (header, tabs, section cards and the sticky save bar).
+   Page-specific styling lives in AdminDestinationContent.css, AdminDestinationStays.css and AdminDestinationTransport.css.
+========================================================= */
+.destination-form-page {
+  --dp-radius: 10px;
+  --dp-field-h: 40px;
+  --dp-ring: 0 0 0 3px color-mix(in srgb, var(--admin-primary) 18%, transparent);
+  --dp-line: var(--admin-border);
+  --dp-soft: var(--admin-canvas);
+}
+
+/* ---------- Header + tabs ---------- */
+.destination-form-page .destination-form-header h1 { font-size: 24px; letter-spacing: -0.01em; }
+.destination-form-page .destination-form-header p { font-size: 14px; color: var(--admin-text-muted); }
+
+.destination-form-page .destination-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--dp-line);
+  border-radius: 12px;
+  background: var(--admin-card);
+  overflow-x: auto;
+}
+.destination-form-page .destination-tab {
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--admin-text-muted);
+}
+.destination-form-page .destination-tab:hover { background: var(--dp-soft); color: var(--admin-text); }
+.destination-form-page .destination-tab.active {
+  background: var(--admin-primary);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(11, 41, 66, 0.25);
+}
+
+/* ---------- Card + sections ---------- */
+.destination-form-page .destination-form-card { padding: 0; overflow: visible; }
+.destination-form-page .destination-editor-section {
+  padding: 24px 28px;
+  border-bottom: 1px solid var(--dp-line);
+}
+.destination-form-page .destination-editor-section:last-of-type { border-bottom: 0; }
+.destination-form-page .destination-section-head { margin-bottom: 18px; }
+.destination-form-page .destination-section-head h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--admin-text);
+}
+.destination-form-page .destination-section-head p {
+  margin: 0;
+  max-width: 760px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--admin-text-muted);
+}
+
+/* ---------- Sticky save bar ---------- */
+.destination-form-page .destination-form-actions {
+  margin: 0;
+  padding: 14px 28px;
+  border-top: 1px solid var(--dp-line);
+  border-radius: 0 0 var(--admin-radius-lg) var(--admin-radius-lg);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 -4px 16px rgba(11, 41, 66, 0.08);
+}
+.destination-form-page .destination-save-btn:disabled { opacity: 0.6; cursor: wait; }
+
+@media (max-width: 900px) {
+  .destination-form-page .destination-editor-section { padding: 18px 16px; }
+  .destination-form-page .destination-form-actions { padding: 12px 16px; }
+}

@@ -1,4 +1,4 @@
-export const GOA_INVENTORY_VERSION = "goa-six-places-three-activities-v8";
+export const GOA_INVENTORY_VERSION = "goa-six-places-three-activities-v9";
 
 const goaPlaces = [
   {
@@ -82,6 +82,19 @@ const goaPlaces = [
   },
 ];
 
+// The starter places as normalizeGoaInventory writes them (fixed seed costs and length).
+// Used only to tell an admin edit from the untouched seed list.
+export function goaStarterPlaces() {
+  return goaPlaces.map((spec) => ({
+    id: spec.id,
+    name: spec.name,
+    interest: spec.interest,
+    entryCostPerPerson: 0,
+    durationHours: 2,
+    activities: spec.activities.map(([id, name]) => ({ id, name, costPerPerson: 1000 })),
+  }));
+}
+
 // Sample images used to prefill the Goa category image fields in admin.
 const goaCategorySampleImages = {
   Beaches: goaPlaces.find((place) => place.id === "place-baga-beach")?.image,
@@ -98,9 +111,12 @@ const goaCategorySampleImages = {
 const goaStaySamples = {
   "hotel-goa-comfort-stay-1": {
     rooms: [
-      { id: "goa-comfort-standard", label: "Standard double", capacity: 2, pricePerRoomPerNight: 5000, available: true },
-      { id: "goa-comfort-family", label: "Family room", capacity: 4, pricePerRoomPerNight: 8500, available: true },
+      { id: "goa-comfort-standard", label: "Standard double", capacity: 2, pricePerRoomPerNight: 5000, available: true, beds: { double: 1, single: 0, sofa: 0 } },
+      { id: "goa-comfort-family", label: "Family room", capacity: 4, pricePerRoomPerNight: 8500, available: true, beds: { double: 2, single: 0, sofa: 0 } },
     ],
+    freeBedAge: 8,
+    extraBedsPerRoom: 1,
+    extraBedPricePerNight: 900,
     mealPlan: "Breakfast",
     vegPricePerPersonPerDay: 150,
     nonVegPricePerPersonPerDay: 250,
@@ -114,9 +130,12 @@ const goaStaySamples = {
   },
   "hotel-palm-breeze-resort-2": {
     rooms: [
-      { id: "goa-palm-standard", label: "Garden double", capacity: 2, pricePerRoomPerNight: 7000, available: true },
-      { id: "goa-palm-family", label: "Family suite", capacity: 4, pricePerRoomPerNight: 11800, available: true },
+      { id: "goa-palm-standard", label: "Garden double", capacity: 2, pricePerRoomPerNight: 7000, available: true, beds: { double: 1, single: 0, sofa: 0 } },
+      { id: "goa-palm-family", label: "Family suite", capacity: 4, pricePerRoomPerNight: 11800, available: true, beds: { double: 1, single: 2, sofa: 0 } },
     ],
+    freeBedAge: 8,
+    extraBedsPerRoom: 1,
+    extraBedPricePerNight: 1200,
     mealPlan: "Breakfast",
     vegPricePerPersonPerDay: 150,
     nonVegPricePerPersonPerDay: 250,
@@ -129,9 +148,12 @@ const goaStaySamples = {
   },
   "hotel-coconut-grove-retreat-3": {
     rooms: [
-      { id: "goa-coconut-cottage", label: "Garden cottage", capacity: 2, pricePerRoomPerNight: 9000, available: true },
-      { id: "goa-coconut-family", label: "Family cottage", capacity: 4, pricePerRoomPerNight: 15000, available: true },
+      { id: "goa-coconut-cottage", label: "Garden cottage", capacity: 2, pricePerRoomPerNight: 9000, available: true, beds: { double: 1, single: 0, sofa: 0 } },
+      { id: "goa-coconut-family", label: "Family cottage", capacity: 4, pricePerRoomPerNight: 15000, available: true, beds: { double: 2, single: 0, sofa: 0 } },
     ],
+    freeBedAge: 6,
+    extraBedsPerRoom: 1,
+    extraBedPricePerNight: 1500,
     mealPlan: "Half board",
     vegPricePerPersonPerDay: 450,
     nonVegPricePerPersonPerDay: 650,
@@ -144,9 +166,12 @@ const goaStaySamples = {
   },
   "hotel-luxury-bay-resort-4": {
     rooms: [
-      { id: "goa-bay-deluxe", label: "Bay-view deluxe", capacity: 2, pricePerRoomPerNight: 15000, available: true },
-      { id: "goa-bay-suite", label: "Family bay suite", capacity: 4, pricePerRoomPerNight: 25000, available: true },
+      { id: "goa-bay-deluxe", label: "Bay-view deluxe", capacity: 2, pricePerRoomPerNight: 15000, available: true, beds: { double: 1, single: 0, sofa: 0 } },
+      { id: "goa-bay-suite", label: "Family bay suite", capacity: 4, pricePerRoomPerNight: 25000, available: true, beds: { double: 2, single: 0, sofa: 0 } },
     ],
+    freeBedAge: 5,
+    extraBedsPerRoom: 1,
+    extraBedPricePerNight: 2000,
     mealPlan: "Breakfast",
     vegPricePerPersonPerDay: 150,
     nonVegPricePerPersonPerDay: 250,
@@ -158,9 +183,12 @@ const goaStaySamples = {
   },
   "hotel-sea-pearl-boutique-resort-5": {
     rooms: [
-      { id: "goa-sea-pearl-room", label: "Boutique sea-view room", capacity: 2, pricePerRoomPerNight: 18000, available: true },
-      { id: "goa-sea-pearl-suite", label: "Sea-view suite", capacity: 4, pricePerRoomPerNight: 30000, available: true },
+      { id: "goa-sea-pearl-room", label: "Boutique sea-view room", capacity: 2, pricePerRoomPerNight: 18000, available: true, beds: { double: 1, single: 0, sofa: 0 } },
+      { id: "goa-sea-pearl-suite", label: "Sea-view suite", capacity: 4, pricePerRoomPerNight: 30000, available: true, beds: { double: 2, single: 0, sofa: 0 } },
     ],
+    freeBedAge: 5,
+    extraBedsPerRoom: 0,
+    extraBedPricePerNight: 0,
     mealPlan: "Full board",
     vegPricePerPersonPerDay: 750,
     nonVegPricePerPersonPerDay: 1000,
@@ -172,9 +200,12 @@ const goaStaySamples = {
   },
   "hotel-goa-backpackers-hostel": {
     rooms: [
-      { id: "goa-hostel-dorm", label: "Shared dorm room", capacity: 2, pricePerRoomPerNight: 1800, available: true },
-      { id: "goa-hostel-private", label: "Private double room", capacity: 2, pricePerRoomPerNight: 2200, available: true },
+      { id: "goa-hostel-dorm", label: "Shared dorm room", capacity: 2, pricePerRoomPerNight: 1800, available: true, beds: { double: 0, single: 2, sofa: 0 } },
+      { id: "goa-hostel-private", label: "Private double room", capacity: 2, pricePerRoomPerNight: 2200, available: true, beds: { double: 1, single: 0, sofa: 0 } },
     ],
+    freeBedAge: 10,
+    extraBedsPerRoom: 0,
+    extraBedPricePerNight: 0,
     mealPlan: "Room only",
     inclusions: ["Shared lounge", "Wi-Fi", "Lockable storage", "Common kitchen"],
     foodMenu: [
@@ -184,9 +215,12 @@ const goaStaySamples = {
   },
   "hotel-fontainhas-heritage-inn": {
     rooms: [
-      { id: "goa-fontainhas-classic", label: "Heritage double", capacity: 2, pricePerRoomPerNight: 4400, available: true },
-      { id: "goa-fontainhas-family", label: "Family heritage room", capacity: 4, pricePerRoomPerNight: 7600, available: true },
+      { id: "goa-fontainhas-classic", label: "Heritage double", capacity: 2, pricePerRoomPerNight: 4400, available: true, beds: { double: 1, single: 0, sofa: 0 } },
+      { id: "goa-fontainhas-family", label: "Family heritage room", capacity: 4, pricePerRoomPerNight: 7600, available: true, beds: { double: 1, single: 2, sofa: 0 } },
     ],
+    freeBedAge: 8,
+    extraBedsPerRoom: 1,
+    extraBedPricePerNight: 700,
     mealPlan: "Breakfast",
     vegPricePerPersonPerDay: 150,
     nonVegPricePerPersonPerDay: 250,
@@ -198,9 +232,12 @@ const goaStaySamples = {
   },
   "hotel-palmside-family-villa": {
     rooms: [
-      { id: "goa-villa-two-bedroom", label: "Two-bedroom villa", capacity: 4, pricePerRoomPerNight: 20800, available: true },
-      { id: "goa-villa-three-bedroom", label: "Three-bedroom villa", capacity: 4, pricePerRoomPerNight: 28000, available: true },
+      { id: "goa-villa-two-bedroom", label: "Two-bedroom villa", capacity: 4, pricePerRoomPerNight: 20800, available: true, beds: { double: 2, single: 0, sofa: 0 } },
+      { id: "goa-villa-three-bedroom", label: "Three-bedroom villa", capacity: 4, pricePerRoomPerNight: 28000, available: true, beds: { double: 2, single: 2, sofa: 0 } },
     ],
+    freeBedAge: 6,
+    extraBedsPerRoom: 2,
+    extraBedPricePerNight: 1000,
     mealPlan: "Room only",
     inclusions: ["Private kitchen", "Living room", "Wi-Fi", "Garden seating"],
     foodMenu: [
@@ -367,7 +404,11 @@ function addGoaPlannerSamples(planner) {
       return fillMissing(room, roomSample);
     });
     return {
-      ...hotel,
+      ...fillMissing(hotel, {
+        freeBedAge: sample.freeBedAge,
+        extraBedsPerRoom: sample.extraBedsPerRoom,
+        extraBedPricePerNight: sample.extraBedPricePerNight,
+      }),
       rooms,
       mealPlan: isBlank(hotel.mealPlan) ? sample.mealPlan : hotel.mealPlan,
       vegPricePerPersonPerDay: isBlank(hotel.vegPricePerPersonPerDay)
@@ -412,6 +453,50 @@ function addGoaPlannerSamples(planner) {
   return { ...planner, hotels, transport, recommendedPackage };
 }
 
+// Beds and the family bed policy for hotels that are already saved. It only fills blank fields and
+// replaces the auto-made legacy room, so admin edits, prices and photos are kept.
+export function backfillHotelBedSamples(destination, samples = goaStaySamples) {
+  const planner = destination?.planner;
+  if (!planner || !Array.isArray(planner.hotels)) return destination;
+  let changed = false;
+  const hotels = planner.hotels.map((hotel) => {
+    const sample = samples[hotel.id];
+    if (!sample) return hotel;
+    const currentRooms = Array.isArray(hotel.rooms) ? hotel.rooms : [];
+    const onlyLegacyRooms = !currentRooms.length ||
+      currentRooms.every((room) => String(room?.id || "").startsWith("legacy-"));
+    let rooms = currentRooms;
+    if (onlyLegacyRooms) {
+      rooms = sample.rooms;
+      changed = true;
+    } else {
+      rooms = currentRooms.map((room) => {
+        const roomSample = sample.rooms.find((candidate) => candidate.id === room.id) ||
+          sample.rooms.find((candidate) => candidate.capacity === room.capacity) || sample.rooms[0];
+        if (room.beds || !roomSample?.beds) return room;
+        changed = true;
+        return { ...room, beds: { ...roomSample.beds } };
+      });
+    }
+    const next = { ...hotel, rooms };
+    if (isBlank(hotel.freeBedAge) && sample.freeBedAge !== undefined) {
+      next.freeBedAge = sample.freeBedAge;
+      changed = true;
+    }
+    if (isBlank(hotel.extraBedsPerRoom) && sample.extraBedsPerRoom !== undefined) {
+      next.extraBedsPerRoom = sample.extraBedsPerRoom;
+      changed = true;
+    }
+    if (isBlank(hotel.extraBedPricePerNight) && sample.extraBedPricePerNight !== undefined) {
+      next.extraBedPricePerNight = sample.extraBedPricePerNight;
+      changed = true;
+    }
+    return next;
+  });
+  if (!changed) return destination;
+  return { ...destination, planner: { ...planner, hotels } };
+}
+
 const slug = (value) => String(value || "").toLowerCase().trim()
   .replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const matchByName = (rows, names) => rows.find((row) => names.some((name) => slug(row?.name) === slug(name)));
@@ -421,8 +506,9 @@ const matchByName = (rows, names) => rows.find((row) => names.some((name) => slu
 const GOA_BEST_TIMES = ["Morning", "Afternoon", "Evening", "Night"];
 const goaBestTimeIndex = (value) => Array.from(String(value))
   .reduce((sum, char) => sum + char.charCodeAt(0), 0) % GOA_BEST_TIMES.length;
-const isGoa = (destination) => [destination?.id, destination?.slug, destination?.name]
-  .some((value) => slug(value) === "goa");
+// Only the seeded Goa id holds the starter list. A destination the admin created keeps its own places,
+// even when its name or URL looks like Goa.
+const isGoa = (destination) => slug(destination?.id) === "goa";
 
 function addGoaCategorySampleImages(destination) {
   const planner = destination?.planner;
@@ -439,6 +525,8 @@ function addGoaCategorySampleImages(destination) {
 
 // One-time Goa seed cleanup used for both fresh seed data and destinations already in MongoDB.
 export function normalizeGoaInventory(destination = {}) {
+  // An admin saved these places. Never replace them, whatever version constant the code carries.
+  if (destination?.planner?.placesEditedByAdmin === true) return destination;
   if (!isGoa(destination)) return destination;
   if (destination.planner?.goaInventoryVersion === GOA_INVENTORY_VERSION) {
     return addGoaCategorySampleImages(destination);

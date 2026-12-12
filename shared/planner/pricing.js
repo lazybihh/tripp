@@ -4,6 +4,7 @@ import { DEFAULT_PLANNER_RULES } from "./defaultPlannerRules.js";
 import { optionalNumber } from "../migratePlaces.js";
 import { plannerFor, transportForPickup, transportOptions, transportOptionKey, hotelMatchesStay } from "./basics.js";
 import { getPartyUnits } from "./party.js";
+import { extraBedPriceOf, extraBedsForRooms, extraBedsOf, roomsForParty } from "./beds.js";
 import { withDefaults } from "./ruleMerge.js";
 import { effectiveFoodSelections, hotelMealMenu } from "./meals.js";
 
@@ -83,9 +84,13 @@ export function getTripCostBreakdownCore(destination, selection = {}, rules = DE
   const ownTransport = Boolean(selection?.pickup?.ownTransport);
   const nights = Math.max(0, days - 1);
   const requestedRooms = optionalNumber(selection.rooms);
-  const rooms = nights === 0 ? 0 : Number.isInteger(requestedRooms) ? requestedRooms :
-    room ? Math.ceil(party.countedGuests / Number(room.capacity || 2)) : 0;
-  const minRooms = room ? Math.ceil(party.countedGuests / Number(room.capacity || 2)) : 0;
+  const minRooms = room ? roomsForParty(hotel, room, party).rooms : 0;
+  const rooms = nights === 0 ? 0 : Number.isInteger(requestedRooms) ? requestedRooms : minRooms;
+  // The group minimum is always added. The traveller may add more, up to the hotel limit per room.
+  const neededExtraBeds = nights === 0 || !room ? 0 : extraBedsForRooms(hotel, room, party, rooms);
+  const maxExtraBeds = rooms * extraBedsOf(hotel);
+  const wantedExtraBeds = optionalNumber(selection.extraBeds);
+  const extraBeds = Math.min(maxExtraBeds, Math.max(neededExtraBeds, Number.isInteger(wantedExtraBeds) ? wantedExtraBeds : neededExtraBeds));
   if (!hotel || (!room && nights > 0) || (!ownTransport && (!outbound || !returnLeg)) || !Number.isFinite(days) || days < 1 ||
     party.travellers < 1 || (nights > 0 && (rooms < minRooms || rooms < 1))) {
     return null;
@@ -98,7 +103,7 @@ export function getTripCostBreakdownCore(destination, selection = {}, rules = DE
   if ((nights > 0 && roomPrice === undefined) || outboundPrice === undefined || returnPrice === undefined) return null;
   const legDoorFee = (leg) => (leg?.pickupType === "door" ? Math.max(0, optionalNumber(leg.doorPickupFee) ?? 0) : 0);
   const doorPickup = legDoorFee(outbound) + legDoorFee(returnLeg);
-  const stay = nights === 0 ? 0 : rooms * nights * roomPrice;
+  const stay = nights === 0 ? 0 : rooms * nights * roomPrice + extraBeds * nights * extraBedPriceOf(hotel);
   const outboundTotal = outboundPrice * party.totalUnits;
   const returnTotal = returnPrice * party.totalUnits;
   const transportTotal = outboundTotal + returnTotal;

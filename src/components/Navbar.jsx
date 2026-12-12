@@ -12,6 +12,7 @@ import {
 } from "react-icons/fi";
 
 import { useWishlist } from "../context/WishlistContext";
+import { useSiteSettings } from "../hooks/useSiteSettings";
 import { useAuth } from "../context/AuthContext";
 
 import "./Navbar.css";
@@ -19,6 +20,8 @@ import sharedDefaults from "../services/sharedDefaults";
 
 const Navbar = () => {
   const t = (key) => sharedDefaults[key] ?? "";
+  const { siteName } = useSiteSettings();
+  const brand = siteName || `${t("navbar.main.text1")} ${t("navbar.main.text2")}`.trim();
   const { customer, loading, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [showNavbar, setShowNavbar] = useState(true);
@@ -94,7 +97,7 @@ const Navbar = () => {
 
         {/* ================= LOGO ================= */}
 
-        {t("navbar.main.text2") && (<Link
+        {brand && (<Link
           to={t("navbar.main.link1")}
           className="trip-logo"
           onClick={closeMenu}
@@ -131,7 +134,7 @@ const Navbar = () => {
           </span>
 
           <span className="trip-logo-text">
-            <strong>{t("navbar.main.text1")}</strong> {t("navbar.main.text2")}
+            <strong>{brand}</strong>
           </span>
         </Link>)}
 
