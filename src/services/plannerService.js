@@ -225,25 +225,9 @@ export function foodSelectionNames(hotel, foodSelections = [], rules = DEFAULT_P
 
 
 
-function activityCostPerPerson(destination, selection) {
-  const places = Array.isArray(plannerFor(destination).places) ? plannerFor(destination).places : [];
-  if (!places.length) return 0;
-  const selected = resolvePlaceActivityKeys(destination, selection.activities || []);
-  const selectedSet = new Set(selected);
-  if (!selected.length) return 0;
-  return places.reduce((total, place) => {
-    const placeId = String(place.id || place.name || "");
-    if (selectedSet.has(placeId)) return total + (Number(place.entryCostPerPerson) || 0);
-    return total + (place.activities || []).reduce((sum, item) => {
-      const key = `${placeId}:${item.id}`;
-      return sum + (selectedSet.has(key) ? Math.max(0, Number(item.costPerPerson) || 0) : 0);
-    }, 0);
-  }, 0);
-}
-
 // `selection.days` must already be a finite number (wrappers resolve it); null when the trip cannot be priced.
 export function getTripCostBreakdownCore(destination, selection = {}, rules = DEFAULT_PLANNER_RULES) {
-  return sharedCostCore(destination, selection, rules, activityCostPerPerson);
+  return sharedCostCore(destination, selection, rules);
 }
 
 export function estimateTripCostCore(destination, selection = {}, rules = DEFAULT_PLANNER_RULES) {
@@ -393,7 +377,7 @@ export function getBudgetCap(label, rules = DEFAULT_PLANNER_RULES) {
 // missing/odd maxDays differently, so each wrapper passes its own.
 export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, resolveMaxDays, options = {}) {
   void resolveMaxDays;
-  return sharedCheckTripCore(destination, trip, rules, options, activityCostPerPerson);
+  return sharedCheckTripCore(destination, trip, rules, options);
 }
 
 

@@ -127,6 +127,33 @@ export function checkDestinations(list) {
   });
 }
 
+function validatePricing(pricing, label) {
+  if (pricing === undefined) return;
+  if (!pricing || !["legacy", "free", "same", "age", "group", "venue", "unconfirmed"].includes(pricing.mode)) {
+    throw new HttpError(400, `${label} has an invalid pricing type.`);
+  }
+  if (pricing.minAge !== undefined && (!Number.isInteger(pricing.minAge) || pricing.minAge < 0 || pricing.minAge > 17)) {
+    throw new HttpError(400, `${label} minimum age must be 0 to 17.`);
+  }
+  if (pricing.mode !== "age") return;
+  if (!Array.isArray(pricing.bands) || !pricing.bands.length || pricing.bands.length > 18) {
+    throw new HttpError(400, `${label} needs at least one child rate.`);
+  }
+  const covered = new Set();
+  for (const band of pricing.bands) {
+    if (!band || !Number.isInteger(band.from) || !Number.isInteger(band.to) || band.from < 0 ||
+        band.to > 17 || band.from > band.to || !["fixed", "percent"].includes(band.unit) ||
+        typeof band.amount !== "number" || !Number.isFinite(band.amount) || band.amount < 0 ||
+        (band.unit === "percent" && band.amount > 100)) {
+      throw new HttpError(400, `${label} has an invalid child age band or amount.`);
+    }
+    for (let age = band.from; age <= band.to; age += 1) {
+      if (covered.has(age)) throw new HttpError(400, `${label} child age bands overlap.`);
+      covered.add(age);
+    }
+  }
+}
+
 function plannerNumber(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     throw new HttpError(400, `${label} must be a number greater than or equal to zero.`);
@@ -210,6 +237,11 @@ function checkPlanner(planner) {
       plannerNumber(hotel.pricePerPersonPerDay ?? hotel.pricePerNight, "Planner hotel price per person per day");
     }
     if (hotel.rating !== undefined) plannerNumber(hotel.rating, "Planner hotel rating");
+    if (hotel.childExtraBedPricePerNight != null) plannerNumber(hotel.childExtraBedPricePerNight, "Child extra-bed price");
+    if (hotel.sharingChildrenPerRoom !== undefined &&
+      (!Number.isInteger(hotel.sharingChildrenPerRoom) || hotel.sharingChildrenPerRoom < 0 || hotel.sharingChildrenPerRoom > 4)) {
+      throw new HttpError(400, "Choose 0 to 4 children sharing beds per room.");
+    }
     if (hotel.stars !== undefined && (!Number.isInteger(hotel.stars) || hotel.stars < 1 || hotel.stars > 5)) {
       throw new HttpError(400, "Planner hotel stars must be a whole number from 1 to 5.");
     }
@@ -256,6 +288,18 @@ function checkPlanner(planner) {
             }
           }
         }
+        if (room.maxGuests !== undefined && (!Number.isInteger(room.maxGuests) || room.maxGuests < 1 || room.maxGuests > 50)) {
+          throw new HttpError(400, "Room maximum guests must be a whole number from 1 to 50.");
+        }
+        if (room.extraBedsPerRoom != null && (!Number.isInteger(room.extraBedsPerRoom) ||
+            room.extraBedsPerRoom < 0 || room.extraBedsPerRoom > 2)) {
+          throw new HttpError(400, "Choose 0 to 2 extra beds for this room.");
+        }
+        if (room.includedGuests != null && (!Number.isInteger(room.includedGuests) || room.includedGuests < 1 ||
+          room.includedGuests > 16)) throw new HttpError(400, "Choose a valid included guest count.");
+        for (const field of ["extraBedPricePerNight", "childExtraBedPricePerNight", "additionalGuestPrice", "additionalChildPrice"]) {
+          if (room[field] != null) plannerNumber(room[field], "Room supplement");
+        }
         plannerNumber(room.pricePerRoomPerNight, "Room price per night");
         if (room.available !== undefined && typeof room.available !== "boolean") throw new HttpError(400, "Room availability must be true or false.");
       });
@@ -295,6 +339,8 @@ function checkPlanner(planner) {
     if (!PLANNER_TRANSPORT_MODES.includes(item.mode)) throw new HttpError(400, "Planner transport mode is not supported.");
     if (!PLANNER_PRICE_TYPES.includes(item.priceType)) throw new HttpError(400, "Planner transport price type is not supported.");
     plannerNumber(item.price, "Planner transport price");
+    validatePricing(item.pricing, "Transport fare");
+    validatePricing(item.returnPricing, "Return fare");
     if (item.direction !== undefined && !["checkin", "checkout", "both"].includes(item.direction)) throw new HttpError(400, "Transport direction must be checkin, checkout or both.");
     if (item.pickupId !== undefined && typeof item.pickupId !== "string") throw new HttpError(400, "Transport pickupId must be text.");
     if (item.pickupType !== undefined && !["none", "door", "point"].includes(item.pickupType)) {
@@ -373,6 +419,8 @@ function checkPlanner(planner) {
           throw new HttpError(400, "Every transport ticket class needs a name.");
         }
         plannerNumber(cls.price, "Planner ticket price");
+        validatePricing(cls.pricing, "Class fare");
+        validatePricing(cls.returnPricing, "Class return fare");
         if (cls.returnPrice !== undefined && cls.returnPrice !== null && cls.returnPrice !== "") plannerNumber(cls.returnPrice, "Planner ticket return price");
         if (cls.priceType !== undefined && !PLANNER_PRICE_TYPES.includes(cls.priceType)) {
           throw new HttpError(400, "Planner ticket price type is not supported.");
@@ -410,6 +458,7 @@ function checkPlanner(planner) {
   places.forEach((place) => {
     if (typeof place.interest !== "string") throw new HttpError(400, "Planner place interest must be text.");
     plannerNumber(place.entryCostPerPerson, "Planner place entry cost");
+    validatePricing(place.admissionPricing, `${place.name} admission`);
     if (place.durationHours !== undefined &&
       (typeof place.durationHours !== "number" || !(place.durationHours >= 0.5 && place.durationHours <= 12))) {
       throw new HttpError(400, "Planner place duration must be from 0.5 to 12 hours.");
@@ -442,6 +491,10 @@ function checkPlanner(planner) {
       activityIds.add(activity.id);
       if (typeof activity.interest !== "string") throw new HttpError(400, `Activity ${activity.name} interest must be text.`);
       plannerNumber(activity.costPerPerson, `Activity ${activity.name} price per person`);
+      validatePricing(activity.pricing, activity.name);
+      if (activity.admission !== undefined && !["none", "separate", "included"].includes(activity.admission)) {
+        throw new HttpError(400, "Choose a valid activity admission option.");
+      }
       if (activity.legacyIds !== undefined && (!Array.isArray(activity.legacyIds) || activity.legacyIds.some((id) => typeof id !== "string"))) {
         throw new HttpError(400, `Activity ${activity.name} legacy IDs must be a list of text values.`);
       }

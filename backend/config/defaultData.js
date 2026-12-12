@@ -21,7 +21,7 @@ import Policy, { defaultPolicies } from "../models/Policy.js";
 import Settings, { defaultSettings } from "../models/Settings.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
 import { PLACE_CATALOG_VERSION, starterPlacesFor } from "../../shared/defaultPlaceCatalog.js";
-import { GOA_INVENTORY_VERSION, backfillHotelBedSamples } from "../../shared/goaSeedInventory.js";
+import { GOA_INVENTORY_VERSION, backfillHotelBedSamples, starterTicketPricing } from "../../shared/goaSeedInventory.js";
 
 // A fresh copy, so the default objects in the model files are never changed by accident.
 const copy = (value) => structuredClone(value);
@@ -159,7 +159,7 @@ export async function createDefaultData() {
   const bedRows = await Destination.find({ id: { $in: Object.keys(defaultPlannerCatalogs) } });
   let bedDestinations = 0;
   for (const row of bedRows) {
-    const updated = backfillHotelBedSamples(row.data);
+    const updated = backfillStarterPricing(backfillHotelBedSamples(row.data), defaultPlannerCatalogs[row.id]);
     if (updated === row.data) continue;
     row.data = updated;
     row.markModified("data");
@@ -177,6 +177,31 @@ export async function createDefaultData() {
   }
 
   console.log(created.length ? "Created default data: " + created.join(", ") : "Default data already exists - nothing to create.");
+}
+
+// Older startup versions marked some starter records as admin-edited. Match seed IDs and prices
+// before filling new pricing fields, so edits, new inventory and explicit policies keep precedence.
+export function backfillStarterPricing(destination, seed) {
+  const planner = destination?.planner;
+  if (!planner || !seed) return destination;
+  let changed = false;
+  const fill = (row, sample, key, priceKey) => {
+    if (!sample || row[key] || Number(row[priceKey]) !== Number(sample[priceKey])) return row;
+    changed = true;
+    return { ...row, [key]: starterTicketPricing(row[priceKey]) };
+  };
+  const places = (planner.places || []).map((place) => {
+    const sample = (seed.places || []).find((row) => row.id === place.id);
+    if (!sample) return place;
+    return {
+      ...fill(place, sample, "admissionPricing", "entryCostPerPerson"),
+      activities: (place.activities || []).map((activity) =>
+        fill(activity, sample.activities?.find((item) => item.id === activity.id), "pricing", "costPerPerson")),
+    };
+  });
+  const transport = (planner.transport || []).map((item) =>
+    fill(item, seed.transport?.find((row) => row.id === item.id), "pricing", "price"));
+  return changed ? { ...destination, planner: { ...planner, places, transport } } : destination;
 }
 
 // True when a saved destination already holds places that the starter lists must never replace, so the

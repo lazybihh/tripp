@@ -30,13 +30,15 @@ import { isEmail } from "../utils/validate.js";
 import { BOOKING_STATUSES, ADMIN_TRANSITIONS, setStatus, addHistory, advanceFor, money } from "../utils/bookingStatus.js";
 import Booking from "../models/Booking.js";
 import Destination from "../models/Destination.js";
-import { rebuildTripDetailsFromPlanner, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import { optionalNumber, rebuildTripDetailsFromPlanner, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import { roomQuote } from "../../shared/planner/beds.js";
+import { findHotel, selectedRoom } from "../../shared/planner/pricing.js";
 import { HttpError } from "../middleware/errors.js";
 import { requireText, pick, validatePickup } from "../utils/validate.js";
 import { newId } from "../utils/ids.js";
 import { startRefunds, finishRefundIfDone } from "../services/refundService.js";
 import {
-  canEditPickup, checkTrip, estimateTripCost, getPartyUnits, isPlannable, loadPlannerRules, normalizeTripParty, withDefaults,
+  canEditPickup, checkTrip, getTripCostBreakdown, getPartyUnits, isPlannable, loadPlannerRules, normalizeTripParty, withDefaults,
 } from "../utils/plannerRules.js";
 
 
@@ -178,7 +180,20 @@ export async function createBooking(req, res) {
   data.specialRequests = text(data.specialRequests, 1000);
   data.unscheduled = (Array.isArray(data.unscheduled) ? data.unscheduled : []).slice(0, 50)
     .map((place) => ({ id: text(place?.id, 120), name: text(place?.name, 200), interest: text(place?.interest, 80) }));
-  const estimatedTotal = estimateTripCost(destination, data, rules);
+  const price = getTripCostBreakdown(destination, data, rules);
+  if (!price) throw new HttpError(400, "Review your room and ticket choices before booking.");
+  const estimatedTotal = price.total;
+  if (data.outbound) data.transportPrice = price.transportOutbound;
+  data.rooms = price.rooms;
+  if (price.rooms > 0) {
+    const pricedHotel = findHotel(destination, data);
+    const pricedParty = getPartyUnits(data, rules);
+    const pricedRoom = selectedRoom(pricedHotel, data, pricedParty);
+    const stay = pricedRoom && roomQuote(pricedHotel, pricedRoom, pricedParty, price.rooms, optionalNumber(data.extraBeds));
+    if (!stay) throw new HttpError(400, "Review your room choice before booking.");
+    data.roomTypeId = pricedRoom.id;
+    data.extraBeds = stay.extras;
+  }
   // Always save the server calculation; the submitted total is display-only input.
   data.totalBudget = estimatedTotal;
 

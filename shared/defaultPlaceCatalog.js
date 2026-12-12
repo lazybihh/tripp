@@ -15,12 +15,14 @@ const bestTimeIndex = (value) => Array.from(String(value))
 
 const activity = (id, name, interest, costPerPerson, description, image, bestTimeOfDay) => ({
   id, name, interest, costPerPerson, description, image, bestTimeOfDay,
+  pricing: starterTicketPricing(costPerPerson),
 });
 
 const place = (row) => ({
   entryCostPerPerson: 0,
   durationHours: 2,
   ...row,
+  admissionPricing: starterTicketPricing(row.entryCostPerPerson),
   activities: row.activities.map(([id, name, cost, description], index) => activity(
     id, name, row.interest, cost, description, row.image,
     BEST_TIMES[(bestTimeIndex(row.id) + index) % BEST_TIMES.length]
@@ -402,7 +404,7 @@ const rishikesh = [
   }),
 ];
 
-import { goaStarterPlaces } from "./goaSeedInventory.js";
+import { goaStarterPlaces, starterTicketPricing } from "./goaSeedInventory.js";
 
 const catalogs = { manali, jaipur, kerala, rishikesh };
 
@@ -449,7 +451,16 @@ export function normalizeDefaultPlaceCatalog(destination = {}) {
   if (planner.placesEditedByAdmin === true) return destination;
   const catalog = catalogs[catalogFor(destination)];
   if (!catalog) return destination;
-  if (planner.placeCatalogVersion === PLACE_CATALOG_VERSION) return destination;
+  if (planner.placeCatalogVersion === PLACE_CATALOG_VERSION) {
+    const saved = planner.places || [];
+    if (saved.every((row) => row.admissionPricing && (row.activities || []).every((item) => item.pricing))) return destination;
+    const places = saved.map((row) => ({
+      ...row,
+      admissionPricing: row.admissionPricing ?? starterTicketPricing(row.entryCostPerPerson),
+      activities: (row.activities || []).map((item) => ({ ...item, pricing: item.pricing ?? starterTicketPricing(item.costPerPerson) })),
+    }));
+    return { ...destination, planner: { ...planner, places } };
+  }
 
   const places = structuredClone(catalog);
   const oldPlaces = Array.isArray(planner.places) ? planner.places : [];

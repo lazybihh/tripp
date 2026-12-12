@@ -7,10 +7,11 @@ import { getPartyUnits, normalizeTripParty } from "./party.js";
 import { capValue, tierFor, withDefaults } from "./ruleMerge.js";
 import { hotelMealMenu } from "./meals.js";
 import { hotelRoomTypes, selectedRoom } from "./pricing.js";
-import { extraBedsForRooms, extraBedsOf, roomsForParty } from "./beds.js";
+import { roomQuote, roomsForParty } from "./beds.js";
+import { activityQuote } from "./tickets.js";
 import { getTripCostBreakdownCore as sharedCostCore } from "./pricing.js";
 
-export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, { requirePickupAddress = false } = {}, activityCost) {
+export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, { requirePickupAddress = false } = {}) {
   if (!destination || destination.published === false) return { ok: false, message: "Choose a published destination." };
   if (!isPlannable(destination)) return { ok: false, message: "Trip planning is not available for this destination yet." };
 
@@ -90,8 +91,8 @@ export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, 
     return { ok: false, message: "Choose a room type offered by this hotel." };
   }
   if (hotel) {
-    const room = selectedRoom(hotel, trip);
     const partyCost = getPartyUnits(trip, settings);
+    const room = selectedRoom(hotel, trip, partyCost);
     const minimumRooms = room && partyCost ? roomsForParty(hotel, room, partyCost).rooms : 0;
     const requestedRooms = optionalNumber(trip.rooms) ?? minimumRooms;
     if (days > 1 && requestedRooms > 50) return { ok: false, message: "Room count cannot exceed 50." };
@@ -99,11 +100,8 @@ export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, 
       return { ok: false, message: `Choose at least ${minimumRooms} room${minimumRooms === 1 ? "" : "s"} for your group.` };
     }
     if (days > 1 && room && partyCost) {
-      const neededExtraBeds = extraBedsForRooms(hotel, room, partyCost, requestedRooms);
-      const maxExtraBeds = requestedRooms * extraBedsOf(hotel);
       const wantedExtraBeds = optionalNumber(trip.extraBeds);
-      if (wantedExtraBeds !== undefined &&
-        (!Number.isInteger(wantedExtraBeds) || wantedExtraBeds < neededExtraBeds || wantedExtraBeds > maxExtraBeds)) {
+      if (!roomQuote(hotel, room, partyCost, requestedRooms, wantedExtraBeds)) {
         return { ok: false, message: "Choose a valid number of extra beds for these rooms." };
       }
     }
@@ -161,7 +159,12 @@ export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, 
       return { ok: false, message: "Enter a valid pickup contact phone number." };
     }
   }
-  if ((sharedCostCore(destination, { ...trip, ...party, days }, settings, activityCost)?.total ?? Infinity) > capValue(budget)) {
+  const partyCost = getPartyUnits(trip, settings);
+  if (partyCost) {
+    const activityPrice = activityQuote(destination, trip, partyCost);
+    if (activityPrice.message) return { ok: false, message: activityPrice.message };
+  }
+  if ((sharedCostCore(destination, { ...trip, ...party, days }, settings)?.total ?? Infinity) > capValue(budget)) {
     return { ok: false, message: settings.plannerMessages.overBudget };
   }
   return { ok: true };

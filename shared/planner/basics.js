@@ -34,6 +34,8 @@ export function transportOptions(item) {
     classId: cls.id,
     className: cls.name,
     price: cls.price,
+    pricing: cls.pricing ?? item.pricing,
+    returnPricing: cls.returnPricing ?? item.returnPricing,
     priceType: cls.priceType || item.priceType,
     returnPrice: optionalNumber(cls.returnPrice),
   }));

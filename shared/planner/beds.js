@@ -54,65 +54,103 @@ export function freeBedAgeOf(hotel) {
   return wholeNumber(value, 0, MAX_FREE_BED_AGE, DEFAULT_FREE_BED_AGE);
 }
 
-export function extraBedsOf(hotel) {
-  const value = hotel?.extraBedsPerRoom;
+export function extraBedsOf(hotel, room) {
+  const value = room?.extraBedsPerRoom ?? hotel?.extraBedsPerRoom;
   if (value === undefined || value === null || value === "") return 0;
   return wholeNumber(value, 0, MAX_EXTRA_BEDS, 0);
 }
 
-export function extraBedPriceOf(hotel) {
-  const price = Number(hotel?.extraBedPricePerNight);
+export function extraBedPriceOf(hotel, room) {
+  const price = Number(room?.extraBedPricePerNight ?? hotel?.extraBedPricePerNight);
   return Number.isFinite(price) && price >= 0 ? price : 0;
 }
 
-export function hotelBedPolicy(hotel) {
+export function hotelBedPolicy(hotel, room) {
   return {
     freeBedAge: freeBedAgeOf(hotel),
-    extraBedsPerRoom: extraBedsOf(hotel),
-    extraBedPricePerNight: extraBedPriceOf(hotel),
+    extraBedsPerRoom: extraBedsOf(hotel, room),
+    extraBedPricePerNight: extraBedPriceOf(hotel, room),
+    childExtraBedPricePerNight: room?.childExtraBedPricePerNight ?? hotel?.childExtraBedPricePerNight,
   };
 }
 
-// Kids older than the hotel's free bed age need their own place to sleep.
-function kidsNeedingBed(hotel, party) {
-  const ages = Array.isArray(party?.kidAges) ? party.kidAges : [];
-  const limit = freeBedAgeOf(hotel);
-  return ages.filter((age) => {
-    if (age === null || age === undefined || String(age).trim() === "") return true;
-    const number = Number(age);
-    if (!Number.isInteger(number)) return true;
-    return number > limit;
-  }).length;
+export function roomGuestLimit(hotel, room) {
+  const capacity = wholeNumber(room?.capacity, 1, 50, 2);
+  return wholeNumber(room?.maxGuests, 1, 50, capacity + extraBedsOf(hotel, room));
 }
 
-function partyBedNeeds(hotel, party) {
+export function roomQuote(hotel, room, party, rooms, requestedExtras) {
   const adults = Math.max(0, Number(party?.adults) || 0);
-  const kidsWithBed = kidsNeedingBed(hotel, party);
-  return { adults, kidsWithBed, bedsNeeded: adults + kidsWithBed };
-}
-
-// The smallest room count that fits the party: bed places, guest limit and allowed extra beds.
-export function roomsForParty(hotel, room, party) {
-  const needs = partyBedNeeds(hotel, party);
-  const perRoomGuests = wholeNumber(room?.capacity, 1, 50, 2);
-  const perRoomBeds = Math.max(1, bedPlaces(roomBeds(room)));
-  const extras = extraBedsOf(hotel);
-  if (!needs.bedsNeeded) return { rooms: 0, perRoomBeds, perRoomGuests, ...needs };
-  for (let rooms = 1; rooms <= 50; rooms += 1) {
-    const shortage = Math.max(0, needs.bedsNeeded - rooms * perRoomBeds);
-    const extraBeds = Math.min(shortage, rooms * extras);
-    if (needs.bedsNeeded <= rooms * perRoomBeds + extraBeds &&
-      needs.bedsNeeded <= rooms * perRoomGuests + extraBeds) {
-      return { rooms, perRoomBeds, perRoomGuests, ...needs };
+  const ages = Array.isArray(party?.kidAges) ? party.kidAges : [];
+  const guestLimit = roomGuestLimit(hotel, room);
+  if (!Number.isInteger(rooms) || rooms < 1 || rooms > 50 || adults + ages.length > rooms * guestLimit) return null;
+  const baseBeds = Math.min(guestLimit, bedPlaces(roomBeds(room)));
+  if (baseBeds < 1) return null;
+  const perRoomExtras = Math.min(guestLimit - baseBeds, extraBedsOf(hotel, room));
+  const maxExtras = rooms * perRoomExtras;
+  const sharingRooms = Math.min(rooms, adults);
+  const shareLimit = wholeNumber(hotel?.sharingChildrenPerRoom, 0, 4, 1);
+  const shareable = ages.filter((age) => age !== null && age !== undefined &&
+    String(age).trim() && Number.isInteger(Number(age)) && Number(age) <= freeBedAgeOf(hotel)).length;
+  const shared = Math.min(shareable, sharingRooms * Math.min(shareLimit, guestLimit - 1));
+  const kidsWithBed = ages.length - shared;
+  const bedsNeeded = adults + kidsWithBed;
+  // Sharing first uses spare guest capacity, then displaces a sleeping spot in that room.
+  const occupiedExtraCapacity = Math.max(0, shared - sharingRooms * (guestLimit - baseBeds - perRoomExtras));
+  const availableExtras = maxExtras - Math.min(occupiedExtraCapacity, sharingRooms * perRoomExtras);
+  const availableBase = rooms * baseBeds - Math.max(0, occupiedExtraCapacity - sharingRooms * perRoomExtras);
+  const minExtras = Math.max(0, bedsNeeded - availableBase);
+  if (minExtras > availableExtras) return null;
+  const extras = requestedExtras ?? minExtras;
+  if (!Number.isInteger(extras) || extras < minExtras || extras > maxExtras) return null;
+  const policy = hotelBedPolicy(hotel, room);
+  const adultRate = policy.extraBedPricePerNight;
+  const configuredChildRate = Number(policy.childExtraBedPricePerNight ?? NaN);
+  const childRate = Number.isFinite(configuredChildRate) && configuredChildRate >= 0 ? configuredChildRate : adultRate;
+  const included = wholeNumber(room.includedGuests, 1, baseBeds, baseBeds);
+  const lostIncluded = Math.max(0, shared - sharingRooms * (guestLimit - included));
+  const regularExtras = Math.max(0, bedsNeeded - minExtras - (rooms * included - lostIncluded));
+  const adultRegularRate = Number(room.additionalGuestPrice ?? 0);
+  const childRegularRate = Number(room.additionalChildPrice ?? adultRegularRate);
+  let charges;
+  for (let childExtras = Math.min(minExtras, kidsWithBed); childExtras >= Math.max(0, minExtras - adults); childExtras -= 1) {
+    const remainingAdults = adults - (minExtras - childExtras);
+    const remainingKids = kidsWithBed - childExtras;
+    const childRegularExtras = childRegularRate <= adultRegularRate
+      ? Math.min(regularExtras, remainingKids) : Math.max(0, regularExtras - remainingAdults);
+    const regularCost = childRegularExtras * childRegularRate + (regularExtras - childRegularExtras) * adultRegularRate;
+    const extraCost = childExtras * childRate + (extras - childExtras) * adultRate;
+    if (!charges || regularCost + extraCost < charges.regularCost + charges.extraCost) {
+      charges = { childExtras, regularCost, extraCost };
     }
   }
-  return { rooms: 50, perRoomBeds, perRoomGuests, ...needs };
+  return { minExtras, maxExtras, extras, shared, ...charges,
+    nightly: rooms * Number(room.pricePerRoomPerNight || 0) + charges.regularCost + charges.extraCost };
 }
 
-// Extra beds needed for a room count the traveller picked, capped by the hotel policy.
+export function roomsForParty(hotel, room, party) {
+  if (!party?.adults) return { rooms: 0 };
+  for (let rooms = 1; rooms <= 50; rooms += 1) {
+    if (roomQuote(hotel, room, party, rooms)) return { rooms };
+  }
+  return { rooms: 51 };
+}
+
+export function bestRoomSetup(hotel, rooms, party) {
+  if (!party?.adults) return null;
+  let best = null;
+  for (const room of rooms) {
+    const minimum = roomsForParty(hotel, room, party).rooms;
+    for (let count = Math.max(1, minimum); count <= 50; count += 1) {
+      if (best && count * Number(room.pricePerRoomPerNight) > best.nightly) break;
+      const quote = roomQuote(hotel, room, party, count);
+      if (quote && (!best || quote.nightly < best.nightly)) best = { room, count, ...quote };
+      if (quote?.minExtras === 0 && quote.regularCost === 0) break;
+    }
+  }
+  return best;
+}
+
 export function extraBedsForRooms(hotel, room, party, rooms) {
-  const count = Math.max(0, Math.floor(Number(rooms) || 0));
-  if (!count) return 0;
-  const shortage = Math.max(0, partyBedNeeds(hotel, party).bedsNeeded - count * bedPlaces(roomBeds(room)));
-  return Math.min(shortage, count * extraBedsOf(hotel));
+  return roomQuote(hotel, room, party, rooms)?.minExtras ?? 0;
 }

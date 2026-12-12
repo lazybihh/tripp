@@ -1,5 +1,17 @@
 export const GOA_INVENTORY_VERSION = "goa-six-places-three-activities-v9";
 
+// Starter rates mirror the original sample totals until the operator supplies its own terms.
+export function starterTicketPricing(price) {
+  return Number(price) > 0 ? {
+    mode: "age",
+    bands: [
+      { from: 0, to: 4, unit: "fixed", amount: 0 },
+      { from: 5, to: 11, unit: "percent", amount: 50 },
+      { from: 12, to: 17, unit: "percent", amount: 75 },
+    ],
+  } : { mode: "free" };
+}
+
 const goaPlaces = [
   {
     id: "place-baga-beach",
@@ -90,8 +102,9 @@ export function goaStarterPlaces() {
     name: spec.name,
     interest: spec.interest,
     entryCostPerPerson: 0,
+    admissionPricing: { mode: "free" },
     durationHours: 2,
-    activities: spec.activities.map(([id, name]) => ({ id, name, costPerPerson: 1000 })),
+    activities: spec.activities.map(([id, name]) => ({ id, name, costPerPerson: 1000, pricing: starterTicketPricing(1000) })),
   }));
 }
 
@@ -478,7 +491,15 @@ export function backfillHotelBedSamples(destination, samples = goaStaySamples) {
         return { ...room, beds: { ...roomSample.beds } };
       });
     }
-    const next = { ...hotel, rooms };
+    const next = {
+      ...hotel,
+      rooms: rooms.map((room) => {
+        const starter = sample.rooms.find((candidate) => candidate.id === room.id && candidate.capacity === room.capacity);
+        if (!starter || room.maxGuests != null) return room;
+        changed = true;
+        return { ...room, maxGuests: room.capacity + Math.max(1, hotel.extraBedsPerRoom ?? sample.extraBedsPerRoom) };
+      }),
+    };
     if (isBlank(hotel.freeBedAge) && sample.freeBedAge !== undefined) {
       next.freeBedAge = sample.freeBedAge;
       changed = true;
@@ -523,13 +544,29 @@ function addGoaCategorySampleImages(destination) {
   return changed ? { ...destination, planner: { ...planner, interests } } : destination;
 }
 
+function addGoaPricing(destination) {
+  const planner = destination.planner;
+  const places = (planner.places || []).map((place) => ({
+    ...place,
+    admissionPricing: place.admissionPricing ?? starterTicketPricing(place.entryCostPerPerson),
+    activities: (place.activities || []).map((item) => ({
+      ...item, pricing: item.pricing ?? starterTicketPricing(item.costPerPerson),
+    })),
+  }));
+  const transport = (planner.transport || []).map((item) => {
+    if (!goaTransportSamples[item.id] && !goaExtraScheduledTransport.some((sample) => sample.id === item.id)) return item;
+    return { ...item, pricing: item.pricing ?? starterTicketPricing(item.price) };
+  });
+  return backfillHotelBedSamples({ ...destination, planner: { ...planner, places, transport } });
+}
+
 // One-time Goa seed cleanup used for both fresh seed data and destinations already in MongoDB.
 export function normalizeGoaInventory(destination = {}) {
   // An admin saved these places. Never replace them, whatever version constant the code carries.
   if (destination?.planner?.placesEditedByAdmin === true) return destination;
   if (!isGoa(destination)) return destination;
   if (destination.planner?.goaInventoryVersion === GOA_INVENTORY_VERSION) {
-    return addGoaCategorySampleImages(destination);
+    return addGoaPricing(addGoaCategorySampleImages(destination));
   }
   const planner = destination.planner || {};
   const oldPlaces = Array.isArray(planner.places) ? planner.places : [];
@@ -615,7 +652,7 @@ export function normalizeGoaInventory(destination = {}) {
       },
     } : { recommendedPackage: goaPlannerSamples.recommendedPackage }),
   };
-  return { ...destination, planner: normalizedPlanner };
+  return addGoaPricing({ ...destination, planner: normalizedPlanner });
 }
 
 export const GOA_SEED_INTERESTS = ["Beaches", "Nightlife", "Relaxation", "Adventure", "Shopping", "Culture"];

@@ -282,9 +282,53 @@ const pricedTrip = {
 };
 assert.equal(getTripCostBreakdown(pricedDestination, pricedTrip).activities, 2000);
 assert.equal(estimateTripCost(pricedDestination, pricedTrip), getTripCostBreakdown(pricedDestination, pricedTrip).total);
-assert.equal(getTripCostBreakdown(pricedDestination, { ...pricedTrip, activities: ['shore'] }).activities, 0, 'a plain place visit costs no entry fee');
+assert.equal(getTripCostBreakdown(pricedDestination, { ...pricedTrip, activities: ['shore'] }).activities, 18000,
+  'a place visit charges its configured admission');
 assert.equal(checkTrip(pricedDestination, { ...pricedTrip, activities: ['old-surf'] }).ok, true, 'old saved activity ids still resolve');
 assert.equal(checkTrip(pricedDestination, { ...pricedTrip, activities: ['elsewhere:surf'] }).ok, false, 'an activity cannot be selected under another place');
+
+const { roomQuote, bestRoomSetup } = await import('../../shared/planner/beds.js');
+const { ticketQuote, activityQuote } = await import('../../shared/planner/tickets.js');
+const familyHotel = { freeBedAge: 4, extraBedsPerRoom: 1, extraBedPricePerNight: 1200, childExtraBedPricePerNight: 900 };
+const doubleRoom = { capacity: 2, maxGuests: 3, pricePerRoomPerNight: 3000, beds: { double: 1 } };
+assert.equal(roomQuote(familyHotel, doubleRoom, { adults: 2, kidAges: [4] }, 1).nightly, 3000);
+assert.equal(roomQuote(familyHotel, doubleRoom, { adults: 2, kidAges: [8] }, 1).nightly, 3900);
+assert.equal(roomQuote(familyHotel, doubleRoom, { adults: 3, kidAges: [] }, 1).nightly, 4200);
+assert.equal(roomQuote(familyHotel, doubleRoom, { adults: 2, kidAges: [2, 4] }, 1), null);
+assert.equal(roomQuote(familyHotel, { ...doubleRoom, childExtraBedPricePerNight: 500 },
+  { adults: 2, kidAges: [8] }, 1).nightly, 3500);
+assert.equal(roomQuote(familyHotel, { ...doubleRoom, includedGuests: 1, additionalGuestPrice: 300, additionalChildPrice: 200 },
+  { adults: 1, kidAges: [8] }, 1).nightly, 3200);
+assert.equal(bestRoomSetup(familyHotel, [doubleRoom, { ...doubleRoom, beds: { double: 1, single: 1 }, pricePerRoomPerNight: 3700 }],
+  { adults: 2, kidAges: [8] }).nightly, 3700);
+
+const family = { adults: 2, kidAges: [4, 8], travellers: 4, totalUnits: 2.5 };
+const childRates = { mode: 'age', bands: [
+  { from: 0, to: 4, unit: 'fixed', amount: 0 }, { from: 5, to: 10, unit: 'percent', amount: 50 },
+] };
+assert.equal(ticketQuote(childRates, 800, family).total, 2000);
+assert.equal(ticketQuote({ mode: 'group' }, 2500, family).total, 2500);
+assert.equal(ticketQuote({ ...childRates, minAge: 5 }, 800, family).message, 'Available from age 5');
+const familyActivities = { planner: { places: [{
+  id: 'shore', name: 'Shore', entryCostPerPerson: 100, admissionPricing: { mode: 'same' },
+  activities: [
+    { id: 'tour', name: 'Tour', admission: 'separate', pricing: childRates, costPerPerson: 800 },
+    { id: 'boat', name: 'Private boat', admission: 'included', pricing: { mode: 'group' }, costPerPerson: 2500 },
+  ],
+}] } };
+assert.equal(activityQuote(familyActivities, { activities: ['shore:tour'] }, family).total, 2400);
+assert.equal(activityQuote(familyActivities, { activities: ['shore', 'shore:tour', 'shore:boat'] }, family).total, 4500);
+const { backfillStarterPricing } = await import('../config/defaultData.js');
+const storedStarter = { planner: { placesEditedByAdmin: true, places: [{
+  id: 'shore', name: 'Custom title', entryCostPerPerson: 100,
+  activities: [{ id: 'tour', costPerPerson: 900 }, { id: 'boat', costPerPerson: 2500, pricing: { mode: 'group' } }],
+}] } };
+const filledStarter = backfillStarterPricing(storedStarter, familyActivities.planner);
+assert.equal(filledStarter.planner.places[0].name, 'Custom title');
+assert.equal(filledStarter.planner.places[0].admissionPricing.mode, 'age');
+assert.equal(filledStarter.planner.places[0].activities[0].pricing, undefined, 'changed price keeps legacy pricing until reviewed');
+assert.equal(filledStarter.planner.places[0].activities[1].pricing.mode, 'group');
+assert.equal(backfillStarterPricing(filledStarter, familyActivities.planner), filledStarter);
 
 const roomAndReturnDestination = { ...pricedDestination, planner: {
   ...pricedDestination.planner,
@@ -307,7 +351,7 @@ const roomAndReturnTrip = {
   foodSelections: ['room-hotel-veg'], activities: [],
 };
 const newBreakdown = getTripCostBreakdown(roomAndReturnDestination, roomAndReturnTrip);
-assert.equal(newBreakdown.rooms, 2, 'room count uses full guests except kids in zero-cost age bands');
+assert.equal(newBreakdown.rooms, 2, 'room capacity includes all travelers');
 assert.equal(newBreakdown.stay, 2000, 'stay uses rooms × nights × room rate');
 assert.equal(newBreakdown.transportOutbound, 250, 'outbound price is multiplied by counted traveller units');
 assert.equal(newBreakdown.transportReturn, 375, 'return price override is multiplied by counted traveller units');

@@ -4,7 +4,7 @@
 // checks that the two give the same answers, so change both together.
 import { HttpError } from "../middleware/errors.js";
 import Settings from "../models/Settings.js";
-import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import { optionalNumber } from "../../shared/migratePlaces.js";
 import { DEFAULT_PLANNER_RULES } from "../../shared/planner/defaultPlannerRules.js";
 import { dayTimesError } from "../../shared/planner/dayTimes.js";
 import { PROPERTY_TYPES, TRANSPORT_MODES, MEAL_PLANS, DEFAULT_MEALS_COVERED, DEFAULT_MEAL_PRICES, MAX_CUSTOM_TRIP_DAYS, MAX_CUSTOM_TRAVELLERS, DEFAULT_TRANSPORT_BUFFERS } from "../../shared/planner/constants.js";
@@ -128,21 +128,12 @@ export function getBudgetCap(label, rules = DEFAULT_PLANNER_RULES) {
 // One diet per hotel: an invalid or missing selection falls back to Veg.
 
 
-function activityCostPerPerson(destination, selection) {
-  const places = Array.isArray(plannerFor(destination).places) ? plannerFor(destination).places : [];
-  const keys = resolvePlaceActivityKeys(destination, Array.isArray(selection.activities) ? selection.activities : []);
-  const costs = new Map(places.flatMap((place) => (place.activities || []).map((activity) =>
-    [`${place.id}:${activity.id}`, Number(activity.costPerPerson) || 0]
-  )));
-  return keys.reduce((total, key) => total + (costs.get(key) || 0), 0);
-}
-
 // Strict: a missing `days` uses the destination's minimum (or 2); an unreadable one gives no estimate.
 export function getTripCostBreakdown(destination, selection = {}, rules = DEFAULT_PLANNER_RULES) {
   const planner = plannerFor(destination);
   const days = Number(selection.days ?? planner.minDays ?? 2);
   if (!Number.isFinite(days)) return null;
-  return sharedCostCore(destination, { ...selection, days }, rules, activityCostPerPerson);
+  return sharedCostCore(destination, { ...selection, days }, rules);
 }
 
 export function estimateTripCost(destination, selection = {}, rules = DEFAULT_PLANNER_RULES) {
@@ -151,7 +142,7 @@ export function estimateTripCost(destination, selection = {}, rules = DEFAULT_PL
 
 // Strict: a maxDays that is not a number never lets a trip through.
 export function checkTrip(destination, trip, rules = DEFAULT_PLANNER_RULES, options = {}) {
-  return sharedCheckTripCore(destination, trip, rules, options, activityCostPerPerson);
+  return sharedCheckTripCore(destination, trip, rules, options);
 }
 
 // ---------- times ----------
