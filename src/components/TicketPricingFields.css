@@ -1,0 +1,29 @@
+.pricing-fields {
+  min-width: 0;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: .9rem 1rem 1rem;
+  border: 1px solid #d5e3df;
+  border-radius: .85rem;
+  background: #f5faf8;
+  color: #173c34;
+}
+.pricing-fields legend { padding: 0 .45rem; font-weight: 750; color: inherit; }
+.pricing-fields-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .75rem; align-items: end; }
+.pricing-fields label { display: grid; gap: .35rem; min-width: 0; font-size: .82rem; font-weight: 650; }
+.pricing-fields input, .pricing-fields select, .pricing-fields button {
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: .48rem .6rem;
+  border: 1px solid #9ab6ae;
+  border-radius: .55rem;
+  background: #fff;
+  color: #173c34;
+  font: inherit;
+}
+.pricing-fields button { cursor: pointer; font-weight: 700; }
+.pricing-fields :is(input, select, button):focus-visible { outline: 2px solid #166450; outline-offset: 2px; }
+.pricing-fields > :is(small, button), .pricing-band { display: block; margin-top: .65rem; }
+.pricing-band { display: grid; }
+.pricing-preview { display: flex; flex-wrap: wrap; gap: .7rem; align-items: end; justify-content: space-between; margin-top: .8rem; padding-top: .75rem; border-top: 1px solid #d5e3df; }
+.pricing-preview output { font-weight: 750; font-variant-numeric: tabular-nums; align-self: center; }

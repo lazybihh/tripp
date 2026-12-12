@@ -5,11 +5,12 @@ import uploadService from "../services/uploadService";
 import { DEFAULT_MEALS_COVERED, DEFAULT_PLANNER_RULES, MEAL_PLANS, defaultMealPrice, estimateTripCost, generateTripSchedule, getMaxDate, getMinDate, getPackageEstimate, getHotelRoomTypes, mealPlanOf } from "../services/plannerService.js";
 import { validatePlannerData } from "../services/plannerService.js";
 import ScheduleFields from "./ScheduleFields";
+import TicketPricingFields from "./TicketPricingFields";
 import { SearchSelect } from "./SharedUi";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import {
   BED_TYPES, DEFAULT_FREE_BED_AGE, MAX_BEDS_PER_TYPE, MAX_EXTRA_BEDS, MAX_FREE_BED_AGE,
-  bedPlaces, defaultBeds, describeBeds, extraBedPriceOf, extraBedsOf, freeBedAgeOf, roomBeds,
+  bedPlaces, defaultBeds, describeBeds, extraBedPriceOf, extraBedsOf, freeBedAgeOf, roomBeds, roomGuestLimit, roomQuote, roomsForParty,
 } from "../../shared/planner/beds.js";
 import "./PlannerFields.css";
 
@@ -528,6 +529,54 @@ function BedSteppers({ room, onChange }) {
   );
 }
 
+function RoomFamilyPreview({ hotel, room, onChange }) {
+  const [scenario, setScenario] = useState("8");
+  const party = scenario === "adults" ? { adults: 3, kidAges: [] } : { adults: 2, kidAges: [Number(scenario)] };
+  const rooms = roomsForParty(hotel, room, party).rooms;
+  const quote = roomQuote(hotel, room, party, rooms);
+  const places = Math.min(bedPlaces(roomBeds(room)), roomGuestLimit(hotel, room));
+  const rates = [
+    ...(extraBedsOf(hotel, room) > 0 ? [["extraBedPricePerNight", "Standard extra bed"], ["childExtraBedPricePerNight", "Child extra bed"]] : []),
+    ...(room.includedGuests != null ? [["additionalGuestPrice", "Extra adult in existing bed"], ["additionalChildPrice", "Extra child in existing bed"]] : []),
+  ];
+  const numberOrDefault = (key, value) => onChange({ [key]: value === "" ? null : Number(value) });
+  return (<>
+    <details className="sf-room-preview">
+      <summary>Preview a family</summary>
+      <select aria-label="Preview group" value={scenario} onChange={(event) => setScenario(event.target.value)}>
+        <option value="4">2 adults + age 4</option>
+        <option value="8">2 adults + age 8</option>
+        <option value="adults">3 adults</option>
+      </select>
+      <output aria-live="polite">{rooms > 50 || !quote ? "Group cannot fit" :
+        `₹${quote.nightly.toLocaleString("en-IN")} / night · ${rooms} room(s) · ${quote.extras} extra bed(s)`}</output>
+    </details>
+    <details className="sf-room-preview">
+      <summary>Room pricing overrides</summary>
+      <div className="sf-room-rates">
+        <label>Extra beds allowed
+          <select value={room.extraBedsPerRoom ?? ""} onChange={(event) => numberOrDefault("extraBedsPerRoom", event.target.value)}>
+            <option value="">Hotel default</option>
+            {[0, 1, 2].map((count) => <option key={count} value={count}>{count}</option>)}
+          </select>
+        </label>
+        {places > 1 && <label>Guests included in rate
+          <select value={room.includedGuests ?? ""} onChange={(event) => numberOrDefault("includedGuests", event.target.value)}>
+            <option value="">All existing beds</option>
+            {Array.from({ length: places - 1 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+          </select>
+        </label>}
+        {rates.map(([key, label]) => (
+          <label key={key}>{label} (₹)<input type="number" min="0" step="0.01" value={room[key] ?? ""}
+            placeholder={key.includes("ExtraBed") || key === "extraBedPricePerNight" ? "Hotel default" : key === "additionalChildPrice" ? "Same as adult" : "0"}
+            onChange={(event) => numberOrDefault(key, event.target.value)} />
+          </label>
+        ))}
+      </div>
+    </details>
+  </>);
+}
+
 export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) {
   const planner = plannerOf(value);
   const hotels = Array.isArray(planner.hotels) ? planner.hotels : [];
@@ -722,7 +771,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                         <span className="sf-bed-policy-icon" aria-hidden="true"><FaBed /></span>
                         <div>
                           <h5>Family beds</h5>
-                          <p>Children at or under the free bed age share a bed, so they do not count in the guest limit. Older children need an extra bed or another room.</p>
+                          <p>All guests count toward the room limit. Young children may share within the room allowance.</p>
                         </div>
                       </div>
                       <div className="sf-bed-policy-grid">
@@ -748,7 +797,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                           <small>Each bed adds one sleeping place.</small>
                         </label>
                         <label className="sf-field">
-                          <span>Extra bed price / night</span>
+                          <span>Standard extra bed / night (₹)</span>
                           <input
                             type="number" min="0" step="1"
                             value={numberInput(extraBedPriceOf(hotel))}
@@ -756,6 +805,19 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                           />
                           <small>0 means a free extra bed.</small>
                         </label>
+                        <label className="sf-field">
+                          <span>Children who can share per room</span>
+                          <select value={hotel.sharingChildrenPerRoom ?? 1}
+                            onChange={(event) => updateHotel(hotel.id, { sharingChildrenPerRoom: Number(event.target.value) })}>
+                            {[0, 1, 2, 3, 4].map((count) => <option key={count} value={count}>{count}</option>)}
+                          </select>
+                        </label>
+                        {extraBedsOf(hotel) > 0 && <label className="sf-field">
+                          <span>Child extra bed / night (₹)</span>
+                          <input type="number" min="0" step="0.01" value={hotel.childExtraBedPricePerNight ?? ""}
+                            placeholder="Same as standard rate"
+                            onChange={(event) => updateHotel(hotel.id, { childExtraBedPricePerNight: event.target.value === "" ? null : Number(event.target.value) })} />
+                        </label>}
                       </div>
                     </div>
                     </div>
@@ -765,7 +827,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                     <div className="sf-hotel-panel">
                       <div className="sf-panel-head">
                         <h5 className="sf-panel-title">Room types</h5>
-                        <p className="sf-hint">Name, guest limit, beds and price per night. A double bed sleeps 2; a single or sofa bed sleeps 1. The guest limit counts adults and older kids: a child up to the free bed age shares a bed and does not count.</p>
+                        <p className="sf-hint">Set the total guest limit, including children who share. A double bed sleeps two. A single or sofa bed sleeps one.</p>
                       </div>
                       {rooms.length === 0 ? (
                         <div className="sf-empty-state">
@@ -804,15 +866,16 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                                   </td>
                                   <td>
                                     <select
-                                      aria-label="Capacity"
-                                      value={room.capacity || 2}
-                                      onChange={(event) => updateHotel(hotel.id, { rooms: rooms.map((item) => item.id === room.id ? { ...item, capacity: Number(event.target.value) } : item) })}
+                                      aria-label="Maximum guests including children"
+                                      value={roomGuestLimit(hotel, room)}
+                                      onChange={(event) => updateHotel(hotel.id, { rooms: rooms.map((item) => item.id === room.id ? { ...item, maxGuests: Number(event.target.value) } : item) })}
                                     >
-                                      {[2, 3, 4].map((capacity) => <option key={capacity} value={capacity}>{capacity} guests</option>)}
+                                      {Array.from({ length: Math.max(12, roomGuestLimit(hotel, room)) }, (_, index) => index + 1).map((capacity) => <option key={capacity} value={capacity}>{capacity} guests</option>)}
                                     </select>
                                   </td>
                                   <td>
                                     <BedSteppers room={room} onChange={(beds) => patchRoom(hotel.id, room.id, { beds })} />
+                                    <RoomFamilyPreview hotel={hotel} room={room} onChange={(patch) => patchRoom(hotel.id, room.id, patch)} />
                                   </td>
                                   <td>
                                     <input
@@ -1523,6 +1586,23 @@ export function TransportEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES
                                 </label>
                               )}
                             </div>
+
+                            <details className="planner-transport-panel">
+                              <summary>Adult and child fares</summary>
+                              {[
+                                { key: item.id, name: "Route fare", data: item, change: (patch) => updateRow(item.id, patch) },
+                                ...classes.map((cls) => ({ key: cls.id, name: cls.name || "Class fare", data: cls,
+                                  change: (patch) => updateClass(item, cls.id, patch) })),
+                              ].map(({ key, name, data, change }) => (
+                                <div className="tp-two-col" key={key}>
+                                  <TicketPricingFields fare label={name} pricing={data.pricing ?? item.pricing} price={data.price}
+                                    onPricing={(pricing) => change({ pricing })} />
+                                  {needsReturn && <TicketPricingFields fare label={`${name} · return`}
+                                    pricing={data.returnPricing ?? item.returnPricing ?? data.pricing ?? item.pricing}
+                                    price={data.returnPrice ?? data.price} onPricing={(returnPricing) => change({ returnPricing })} />}
+                                </div>
+                              ))}
+                            </details>
 
                             <details className="planner-transport-panel">
                               <summary>Schedule times (going &amp; return)</summary>

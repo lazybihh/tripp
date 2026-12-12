@@ -2402,3 +2402,15 @@
   backdrop-filter: blur(6px);
   box-shadow: var(--admin-shadow);
 }
+.sf-room-preview {
+  max-width: 13rem;
+  margin-top: .55rem;
+  color: #205b4f;
+  font-size: .8rem;
+}
+.sf-room-preview summary { cursor: pointer; font-weight: 700; }
+.sf-room-preview select { width: 100%; margin-top: .4rem; }
+.sf-room-preview output { display: block; margin-top: .35rem; font-weight: 650; }
+.sf-room-rates { display: grid; gap: .55rem; margin-top: .55rem; }
+.sf-room-rates label { display: grid; gap: .2rem; }
+.sf-room-rates :is(input, select) { margin: 0; width: 100%; }

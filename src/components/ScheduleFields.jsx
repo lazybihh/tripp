@@ -1,5 +1,6 @@
 // ScheduleFields: admin editor for Places & Activities and the auto-schedule rules.
 import { useMemo, useState } from "react";
+import TicketPricingFields from "./TicketPricingFields";
 import {
   FiAlertTriangle,
   FiChevronDown,
@@ -72,7 +73,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [activeTabs, setActiveTabs] = useState({});
   const [editingActivity, setEditingActivity] = useState(null); // { placeId, activityId }
-  const [entryFeeModes, setEntryFeeModes] = useState({});
 
   const setSchedule = (patch) => onChange({ schedule: { ...(planner.schedule || {}), ...patch } });
   const setNested = (key, patch) => setSchedule({ [key]: { ...(planner.schedule?.[key] || {}), ...patch } });
@@ -91,6 +91,7 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
       image: "",
       durationHours: settings.defaultDurationHours,
       entryCostPerPerson: 0,
+      admissionPricing: { mode: "free" },
       activities: [],
     };
     onChange({ places: [nextPlace, ...places] });
@@ -128,7 +129,8 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
           name: "",
           interest: item.interest || interests[0]?.name || "",
           description: "",
-          costPerPerson: 1000,
+          costPerPerson: 0,
+          pricing: { mode: "unconfirmed" },
         }],
       }),
     });
@@ -475,6 +477,9 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
                           onChange={(event) => updatePlace(place.id, { description: event.target.value })}
                         />
                       </div>
+                      <TicketPricingFields label="Place admission" price={place.entryCostPerPerson} pricing={place.admissionPricing}
+                        onPrice={(entryCostPerPerson) => updatePlace(place.id, { entryCostPerPerson })}
+                        onPricing={(admissionPricing) => updatePlace(place.id, { admissionPricing })} />
                     </div>
                   )}
 
@@ -538,16 +543,18 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
                                               ))}
                                             </select>
                                           </div>
-                                          <div className="places-field">
-                                            <label htmlFor={`act-cost-${activity.id}`}>Cost per person (₹)</label>
-                                            <input
-                                              id={`act-cost-${activity.id}`}
-                                              type="number"
-                                              min="0"
-                                              value={activity.costPerPerson ?? 1000}
-                                              onChange={(event) => updateActivity(place.id, activity.id, { costPerPerson: num(event.target.value) })}
-                                            />
-                                          </div>
+                                          <TicketPricingFields price={activity.costPerPerson} pricing={activity.pricing}
+                                            onPrice={(costPerPerson) => updateActivity(place.id, activity.id, { costPerPerson })}
+                                            onPricing={(pricing) => updateActivity(place.id, activity.id, { pricing })}>
+                                            <label>Venue admission
+                                              <select value={activity.admission || "none"}
+                                                onChange={(event) => updateActivity(place.id, activity.id, { admission: event.target.value })}>
+                                                <option value="none">Activity price only</option>
+                                                <option value="included">Included in activity price</option>
+                                                <option value="separate">Add the venue entry ticket</option>
+                                              </select>
+                                            </label>
+                                          </TicketPricingFields>
                                           <div className="places-field places-field-full">
                                             <label htmlFor={`act-desc-${activity.id}`}>Description</label>
                                             <input
@@ -631,39 +638,6 @@ export default function ScheduleFields({ planner, rules, destinationName = "", d
                         <span className="places-helper">Between 0.5 and 12 hours.</span>
                         {durationError && <span className="places-field-error">{durationError}</span>}
                       </div>
-
-                      <div className="places-field">
-                        <label htmlFor={`place-visit-mode-${place.id}`}>Visit option</label>
-                        <select
-                          id={`place-visit-mode-${place.id}`}
-                          value={(entryFeeModes[place.id] ?? (Number(place.entryCostPerPerson) > 0 ? "entry-fee" : "visit-only"))}
-                          onChange={(event) => {
-                            const mode = event.target.value;
-                            setEntryFeeModes((prev) => ({ ...prev, [place.id]: mode }));
-                            if (mode === "visit-only") {
-                              updatePlace(place.id, { entryCostPerPerson: 0 });
-                            }
-                          }}
-                        >
-                          <option value="visit-only">Visit only (Free)</option>
-                          <option value="entry-fee">Entry fee (Paid)</option>
-                        </select>
-                        <span className="places-helper">Shows &quot;Visit only&quot; when free, or &quot;Entry fee&quot; with the price on place cards.</span>
-                      </div>
-
-                      {(entryFeeModes[place.id] ?? (Number(place.entryCostPerPerson) > 0 ? "entry-fee" : "visit-only")) === "entry-fee" && (
-                        <div className="places-field">
-                          <label htmlFor={`place-cost-${place.id}`}>Entry cost per person (₹)</label>
-                          <input
-                            id={`place-cost-${place.id}`}
-                            type="number"
-                            min="0"
-                            value={place.entryCostPerPerson ?? 0}
-                            onChange={(event) => updatePlace(place.id, { entryCostPerPerson: num(event.target.value) })}
-                          />
-                          <span className="places-helper">Charged per person when the guest selects Visit only.</span>
-                        </div>
-                      )}
 
                       <div className="places-field">
                         <label htmlFor={`place-best-${place.id}`}>Best time of day</label>
