@@ -1651,3 +1651,12 @@
 .traveller-number { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #eee9dc; font-size: 12px; font-weight: 700; }
 .traveller-error { grid-column: 2 / -1; }
 @media (max-width: 600px) { .traveller-row { grid-template-columns: 24px 1fr 1fr; } .traveller-row input:first-of-type { grid-column: 2 / -1; } }
+.review-pay-at-venue {
+  margin: .75rem 0;
+  padding: .65rem .85rem;
+  border: 1px solid #d5e3df;
+  border-radius: .65rem;
+  background: #f5faf8;
+  color: #173c34;
+  overflow-wrap: anywhere;
+}

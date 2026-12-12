@@ -236,7 +236,15 @@ const PlaceDetail = () => {
                     <strong>
                       {experience.name}
                     </strong>
-                    {Number(experience.costPerPerson) > 0 && <small>From {currencySymbol()}{Number(experience.costPerPerson).toLocaleString("en-IN")} per person</small>}
+                    {experience.pricing?.mode === "venue" ? <small>Pay at the venue</small> :
+                      experience.pricing?.mode === "unconfirmed" ? <small>Price to be confirmed</small> :
+                      experience.pricing?.mode === "free" ? <small>Free</small> :
+                      Number(experience.costPerPerson) > 0 && <small>
+                        {currencySymbol()}{Number(experience.costPerPerson).toLocaleString("en-IN")} {
+                          experience.pricing?.mode === "group" ? "per group" :
+                            experience.pricing?.mode === "age" ? "standard ticket" : "per person"
+                        }
+                      </small>}
 
                   </div>
                 )

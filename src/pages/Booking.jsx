@@ -17,7 +17,8 @@ import { canEditPickup } from "../services/plannerService.js";
 import { describePartyText, formatTripDate } from "../services/format";
 import { FALLBACK_HOTEL_IMAGE } from "../services/createTripModel.js";
 import { currencySymbol } from "../services/siteSettings.js";
-import { describeBeds, extraBedPriceOf, roomBeds } from "../../shared/planner/beds.js";
+import { describeBeds, extraBedPriceOf, roomBeds, roomQuote } from "../../shared/planner/beds.js";
+import { selectedRoom } from "../../shared/planner/pricing.js";
 
 const formatCurrency = (number) => {
   return `${currencySymbol()}${Number(number || 0).toLocaleString("en-IN")}`;
@@ -37,7 +38,11 @@ const bookingExtraBedText = (booking) => {
   const count = Math.max(0, Number(booking.extraBeds) || 0);
   if (!count) return "";
   const nights = Math.max(0, Number(booking.days || 1) - 1);
-  const charge = count * nights * extraBedPriceOf(booking.hotel);
+  const room = selectedRoom(booking.hotel, booking);
+  const quote = room && roomQuote(booking.hotel, room, {
+    adults: booking.adults ?? booking.travellers, kidAges: booking.kidAges,
+  }, Number(booking.rooms), count);
+  const charge = nights * (quote?.extraCost ?? count * extraBedPriceOf(booking.hotel));
   return `${count} extra bed${count === 1 ? "" : "s"}${charge > 0 ? ` · ${formatCurrency(charge)} for the stay` : " · free"}`;
 };
 

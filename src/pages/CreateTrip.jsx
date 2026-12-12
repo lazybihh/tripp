@@ -726,18 +726,15 @@ function PlaceStop({ item, onViewPlace }) {
               {item.activities.map((activity) => (
                 <li key={activity.id || activity.name}>
                   <span>{activity.name}</span>
-                  {activity.costPerPerson > 0 && <small>{formatCurrency(activity.costPerPerson)} / person</small>}
                 </li>
               ))}
             </ul>
-            {item.entryCostPerPerson > 0 && <p className="create-trip-entry">Entry {formatCurrency(item.entryCostPerPerson)} / person</p>}
           </>
         ) : (
           <>
             <ul className="create-trip-acts" aria-label={`Visit at ${item.title}`}>
               <li className="is-visit-only">
-                <span>{item.entryCostPerPerson > 0 ? "Entry fee" : "Visit only"}</span>
-                {item.entryCostPerPerson > 0 ? <small>{formatCurrency(item.entryCostPerPerson)} / person</small> : <small>Free</small>}
+                <span>Visit</span>
               </li>
             </ul>
             {item.description && <p className="create-trip-place-line">{item.description}</p>}
@@ -922,16 +919,10 @@ function PriceRow({ label, note, amount }) {
   );
 }
 
-function PriceRows({ costBreakdown, adults, kids, kidAges, budgetBreakdown }) {
+function PriceRows({ costBreakdown, budgetBreakdown }) {
   if (!costBreakdown) return null;
   return (
     <>
-      <dl className="create-trip-rows">
-        <PriceRow label="Adult share" note={`${adults} adult${adults === 1 ? "" : "s"}`} amount={costBreakdown.adults} />
-        {kids > 0 && (
-          <PriceRow label="Kids' share" note={`${kids} kid${kids === 1 ? "" : "s"} · age ${kidAges.join(", ")}`} amount={costBreakdown.kids} />
-        )}
-      </dl>
       <dl className="create-trip-rows">
         {BREAKDOWN_ROWS.map(([key, label, note]) => (
           <PriceRow key={key} label={label} note={note} amount={budgetBreakdown[key]} />
@@ -982,9 +973,6 @@ function PriceBody({ trip }) {
       />
       <PriceRows
         costBreakdown={trip.costBreakdown}
-        adults={trip.adults}
-        kids={trip.kids}
-        kidAges={trip.kidAges}
         budgetBreakdown={trip.budgetBreakdown}
       />
     </>

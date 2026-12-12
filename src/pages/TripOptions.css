@@ -3406,3 +3406,19 @@ button.to-strip-change:disabled {
 }
 
 .to-rooms-modal .to-custom { padding: 0; border: 0; background: none; box-shadow: none; }
+.to-family-quote {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .35rem 1rem;
+  margin: 0 0 .85rem;
+  padding: .8rem 1rem;
+  border: 1px solid #cfe2dc;
+  border-radius: .75rem;
+  background: #f0f8f5;
+  color: #174e41;
+}
+.to-family-quote strong { font-variant-numeric: tabular-nums; }
+.to-family-quote span { font-size: .85rem; }
+.to-ticket:disabled { cursor: not-allowed; }

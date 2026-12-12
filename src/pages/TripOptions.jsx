@@ -45,8 +45,9 @@ import {
 } from "../services/plannerService.js";
 import { describePartyText, formatTripDate } from "../services/format";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import { activityQuote, ticketQuote } from "../../shared/planner/tickets.js";
 import {
-  bedPlaces, describeBeds, extraBedsForRooms, extraBedsOf, hotelBedPolicy, roomBeds, roomsForParty,
+  bedPlaces, bestRoomSetup, describeBeds, hotelBedPolicy, roomBeds, roomGuestLimit, roomQuote, roomsForParty,
 } from "../../shared/planner/beds.js";
 import {
   createEmptyPickup,
@@ -237,7 +238,7 @@ function useTripOptions() {
   const ticketCost = (option) => {
     const price = optionalNumber(option?.price) ?? 0;
     const party = getPartyUnits(tripData || {}, rules);
-    return price * (party?.totalUnits ?? 0);
+    return party ? ticketQuote(option?.pricing, price, party).total : 0;
   };
   // Display-only estimates ("from" prices) use the cheapest stay and transport. They are never
   // written into the draft as the visitor's choice.
@@ -294,13 +295,14 @@ function useTripOptions() {
   }, [needsPickupDetails, needsDoorPickup, pickup, selectedTicket, selectedReturnTicket]);
   const pickupValid = !needsPickupDetails || Object.keys(pickupErrors).length === 0;
   const activeRooms = getHotelRoomTypes(selectedHotel);
+  const partyForRooms = getPartyUnits(tripData || {}, rules);
+  const recommendedRoom = bestRoomSetup(selectedHotel, activeRooms, partyForRooms);
   // Fall back to the first bookable room, so the price, the bed rule and the saved draft always
   // point at a real room even when an old draft has no room type in it.
   const selectedRoom = activeRooms.find((room) => room.id === selectedRoomTypeId) ||
     activeRooms.find((room) => room.id === tripData?.roomTypeId) ||
-    activeRooms.find((room) => room.available !== false) || activeRooms[0] || null;
+    recommendedRoom?.room || activeRooms[0] || null;
   const needsOvernightRoom = Number(tripData?.days) > 1;
-  const partyForRooms = getPartyUnits(tripData || {}, rules);
   const minimumRooms = !needsOvernightRoom ? 0 : selectedRoom && partyForRooms
     ? Math.max(1, roomsForParty(selectedHotel, selectedRoom, partyForRooms).rooms)
     : 1;
@@ -313,10 +315,11 @@ function useTripOptions() {
     }
     lastPartyRef.current = partySignature;
   }, [partySignature, minimumRooms, tripData]);
-  const activeRoomsCount = needsOvernightRoom ? Math.max(minimumRooms, optionalNumber(roomsCount || tripData?.rooms) || minimumRooms) : 0;
-  const neededExtraBeds = needsOvernightRoom && selectedRoom && partyForRooms
-    ? extraBedsForRooms(selectedHotel, selectedRoom, partyForRooms, activeRoomsCount) : 0;
-  const maxExtraBeds = needsOvernightRoom && selectedRoom ? activeRoomsCount * extraBedsOf(selectedHotel) : 0;
+  const defaultRooms = recommendedRoom?.room.id === selectedRoom?.id ? recommendedRoom?.count : minimumRooms;
+  const activeRoomsCount = needsOvernightRoom ? Math.max(minimumRooms, optionalNumber(roomsCount || tripData?.rooms) || defaultRooms || minimumRooms) : 0;
+  const roomSetup = needsOvernightRoom && selectedRoom && partyForRooms ? roomQuote(selectedHotel, selectedRoom, partyForRooms, activeRoomsCount) : null;
+  const neededExtraBeds = roomSetup?.minExtras ?? 0;
+  const maxExtraBeds = roomSetup?.maxExtras ?? 0;
   const activeExtraBeds = Math.min(maxExtraBeds, Math.max(neededExtraBeds,
     Number.isInteger(extraBedsChoice) ? extraBedsChoice : neededExtraBeds));
   // Always a valid diet id for the selected hotel: old drafts that stored a removed
@@ -372,8 +375,9 @@ function useTripOptions() {
   const hotelEstimateMap = useMemo(() => new Map(hotels.map((hotel) => {
     const estimate = getHotelRoomTypes(hotel).map((room) => {
       const minimum = Math.max(1, roomsForParty(hotel, room, partyForRooms || getPartyUnits(tripData || {}, rules)).rooms);
-      const roomCount = String(hotel.id) === String(currentHotelId) && room.id === selectedRoom?.id
-        ? Math.max(minimum, activeRoomsCount) : minimum;
+      const currentRoom = String(hotel.id) === String(currentHotelId) && room.id === selectedRoom?.id;
+      const roomCount = currentRoom ? Math.max(minimum, activeRoomsCount)
+        : bestRoomSetup(hotel, [room], partyForRooms)?.count ?? minimum;
       const foodSelections = dietSelectionFor(
         hotel,
         String(hotel.id) === String(currentHotelId) ? activeFoodSelections : [],
@@ -381,13 +385,14 @@ function useTripOptions() {
       );
       return getTripCostBreakdown(destination, {
         ...tripData, hotel: hotel.id, roomTypeId: room.id, rooms: roomCount,
+        extraBeds: currentRoom ? activeExtraBeds : undefined,
         foodSelections,
         outbound: { transportOption: currentTicketKey || (cheapestPair?.outbound ? transportOptionKey(cheapestPair.outbound) : "") },
         return: { transportOption: selectedReturnKey || (cheapestPair?.returnLeg ? transportOptionKey(cheapestPair.returnLeg) : "") },
       }, rules)?.total ?? Infinity;
     }).sort((a, b) => a - b)[0] ?? Infinity;
     return [String(hotel.id), estimate];
-  })), [hotels, destination, tripData, activeFoodSelections, currentHotelId, selectedRoom?.id, activeRoomsCount,
+  })), [hotels, destination, tripData, activeFoodSelections, currentHotelId, selectedRoom?.id, activeRoomsCount, activeExtraBeds,
     currentTicketKey, selectedReturnKey, cheapestPair, rules, partyForRooms]);
   const hotelEstimate = (hotel) => hotelEstimateMap.get(String(hotel.id)) ?? Infinity;
   const stayPriceMax = { all: Infinity, 10000: 10000, 25000: 25000, 50000: 50000 };
@@ -437,12 +442,11 @@ function useTripOptions() {
   const selectHotel = (hotelId) => {
     const nextHotel = hotels.find((hotel) => String(hotel.id) === String(hotelId));
     setSelectedHotelId(String(hotelId));
-    const firstRoom = getHotelRoomTypes(nextHotel)[0];
+    const best = bestRoomSetup(nextHotel, getHotelRoomTypes(nextHotel), partyForRooms);
+    const firstRoom = best?.room || getHotelRoomTypes(nextHotel)[0];
     setSelectedRoomTypeId(firstRoom?.id || "");
     setExtraBedsChoice(null);
-    setRoomsCount(firstRoom
-      ? Math.max(1, roomsForParty(nextHotel, firstRoom, partyForRooms || getPartyUnits(tripData || {}, rules)).rooms)
-      : 1);
+    setRoomsCount(best?.count ?? 1);
     // Keep the traveller's veg / non-veg choice when they switch hotels.
     const diet = selectedHotel ? dietForFoodSelections(selectedHotel, foodSelections || []) : "veg";
     setFoodSelections(dietSelectionFor(nextHotel, [`${nextHotel?.id}-${diet}`], rules));
@@ -727,6 +731,7 @@ function useTripOptions() {
     selectedReturnTicket, selectedReturnKey, setSelectedReturnKey, selectedRoom, activeRooms, minimumRooms, partyForRooms,
     activeRoomsCount, setRoomsCount, setSelectedRoomTypeId, activeFoodSelections, setFoodSelections,
     extraBeds: activeExtraBeds, minExtraBeds: neededExtraBeds, maxExtraBeds, setExtraBeds: setExtraBedsChoice,
+    stayQuote: roomSetup && roomQuote(selectedHotel, selectedRoom, partyForRooms, activeRoomsCount, activeExtraBeds),
     budgetTiers, canContinue, starsAvailable, starFilter, setStarFilter, visibleHotels,
     setSelectedHotelId: selectHotel, setSelectedTicketKey, selectOutboundTicket, changeTravelDate, changeTripDate, updateBudget, continueToReview,
     raiseBudget, updateActivities, pickupCities, changePickupCity,
@@ -1091,6 +1096,9 @@ const TripOptions = () => {
                     <StaySelectionDetails
                       hotel={options.selectedHotel}
                       dayTrip={dayTrip}
+                      nights={Math.max(0, Number(tripData.days) - 1)}
+                      quote={options.stayQuote}
+                      party={options.partyForRooms}
                       rooms={options.activeRooms}
                       selectedRoom={options.selectedRoom}
                       roomCount={options.activeRoomsCount}
@@ -1100,7 +1108,13 @@ const TripOptions = () => {
                       maxExtraBeds={options.maxExtraBeds}
                       foodSelections={options.activeFoodSelections}
                       onExtraBedsChange={options.setExtraBeds}
-                      onSelectRoom={(roomId) => { options.setSelectedRoomTypeId(roomId); options.setExtraBeds(null); }}
+                      onSelectRoom={(roomId) => {
+                        const room = options.activeRooms.find((item) => item.id === roomId);
+                        const best = room && bestRoomSetup(options.selectedHotel, [room], options.partyForRooms);
+                        options.setSelectedRoomTypeId(roomId);
+                        options.setRoomsCount(best?.count ?? 1);
+                        options.setExtraBeds(null);
+                      }}
                       onRoomsChange={options.setRoomsCount}
                       onFoodChange={options.setFoodSelections}
                       rules={options.rules}
@@ -1138,6 +1152,7 @@ const TripOptions = () => {
                         <TicketSection
                           key="going"
                           tickets={options.tickets}
+                          party={options.partyForRooms}
                           currentTicketKey={options.currentTicketKey}
                           onSelectTicket={options.selectOutboundTicket}
                           onChangeTravelDate={options.changeTravelDate}
@@ -1153,6 +1168,7 @@ const TripOptions = () => {
                         <TicketSection
                           key="return"
                           tickets={options.returnTickets}
+                          party={options.partyForRooms}
                           currentTicketKey={options.selectedReturnTicket ? transportOptionKey(options.selectedReturnTicket) : ""}
                           onSelectTicket={options.setSelectedReturnKey}
                           onChangeTravelDate={options.changeTravelDate}
@@ -1455,12 +1471,12 @@ function StaySection({
 
 // The room, number of rooms and meals for the selected hotel (shown inside its card).
 function StaySelectionDetails({
-  hotel, dayTrip = false, rooms, selectedRoom, roomCount, minimumRooms, extraBeds = 0, minExtraBeds = 0, maxExtraBeds = 0,
+  hotel, dayTrip = false, nights, quote, party, rooms, selectedRoom, roomCount, minimumRooms, extraBeds = 0, minExtraBeds = 0, maxExtraBeds = 0,
   foodSelections, onSelectRoom, onRoomsChange, onExtraBedsChange, onFoodChange, rules,
 }) {
   if (!hotel) return null;
-  const policy = hotelBedPolicy(hotel);
-  const extraBedCost = extraBeds * policy.extraBedPricePerNight;
+  const policy = hotelBedPolicy(hotel, selectedRoom);
+  const extraBedCost = quote?.extraCost ?? 0;
   const menu = hotelMealMenu(hotel, rules);
   const mealPlan = mealPlanOf(hotel);
   const mealsCovered = mealsCoveredOf(hotel);
@@ -1475,6 +1491,10 @@ function StaySelectionDetails({
     <div className="to-custom">
       <h4>{dayTrip ? "Day trip, no overnight stay" : "Your room and meal choices"}</h4>
 
+      {quote && <div className="to-family-quote">
+        <strong>{formatCurrency(quote.nightly * nights)} for {nights} {nights === 1 ? "night" : "nights"}</strong>
+        <span>{roomCount} {roomCount === 1 ? "room" : "rooms"}{quote.extras > 0 ? ` · ${quote.extras} extra ${quote.extras === 1 ? "bed" : "beds"} included` : ""}{quote.shared > 0 ? ` · ${quote.shared} sharing free` : ""}</span>
+      </div>}
       <div className="to-custom-grid">
         <fieldset className="to-rooms" disabled={dayTrip}>
           <legend>Room type</legend>
@@ -1487,18 +1507,18 @@ function StaySelectionDetails({
                 type="radio"
                 name={`room-${hotel.id}`}
                 checked={selectedRoom?.id === room.id}
-                disabled={room.available === false}
+                disabled={room.available === false || (party && roomsForParty(hotel, room, party).rooms > 50)}
                 onChange={() => onSelectRoom(room.id)}
               />
               <span className="to-room-text">
                 <b>{room.label}</b>
                 <small>
                   <FiUsers aria-hidden="true" />
-                  Up to {room.capacity} guests{policy.extraBedsPerRoom > 0 ? ` + ${policy.extraBedsPerRoom} extra bed${policy.extraBedsPerRoom === 1 ? "" : "s"}` : ""}
+                  Up to {roomGuestLimit(hotel, room)} guests, including children
                   {room.available === false ? " · unavailable" : ""}
                 </small>
                 <small className="to-room-beds"><FaBed aria-hidden="true" /> {places ? describeBeds(beds) : "No beds set"}</small>
-                {policy.freeBedAge > 0 && (
+                {(hotel.sharingChildrenPerRoom ?? 1) > 0 && (
                   <small className="to-room-kids">
                     <FiUsers aria-hidden="true" /> A child up to {policy.freeBedAge} shares free
                   </small>
@@ -1525,11 +1545,11 @@ function StaySelectionDetails({
         <div className="to-bed-notes">
           <p className="to-bed-rule">
             <FaBed aria-hidden="true" />
-            Children up to {policy.freeBedAge} share a bed free
+            {(hotel.sharingChildrenPerRoom ?? 1) > 0 ? `Free bed sharing for children up to age ${policy.freeBedAge}` : "Each guest needs a sleeping spot"}
             <span>
               {policy.extraBedsPerRoom > 0
                 ? `Up to ${policy.extraBedsPerRoom} extra bed${policy.extraBedsPerRoom === 1 ? "" : "s"} per room${
-                  policy.extraBedPricePerNight > 0 ? ` at ${formatCurrency(policy.extraBedPricePerNight)} / night` : " at no extra cost"
+                  policy.childExtraBedPricePerNight != null ? ` · ${formatCurrency(policy.childExtraBedPricePerNight)} child / ${formatCurrency(policy.extraBedPricePerNight)} standard per night` : policy.extraBedPricePerNight > 0 ? ` at ${formatCurrency(policy.extraBedPricePerNight)} / night` : " at no extra cost"
                 }`
                 : "No extra beds in these rooms"}
             </span>
@@ -1611,7 +1631,7 @@ function StaySelectionDetails({
 --------------------------------------------------------- */
 
 function TicketSection({
-  tickets, currentTicketKey, onSelectTicket, onChangeTravelDate, tripDate, tripDays = 1,
+  tickets, party, currentTicketKey, onSelectTicket, onChangeTravelDate, tripDate, tripDays = 1,
   minDate = "", maxDate = "", isReturn = false,
   pickupCityName = "", destinationName = "",
 }) {
@@ -1665,6 +1685,8 @@ function TicketSection({
     const Icon = modeIcon(ticket.mode);
     const reportPoint = isReturn ? ticket.returnReportPoint : ticket.reportPoint;
     const cardDate = isOtherDate ? nextLegDate : tripDate;
+    const rate = isReturn ? ticket.returnPricing ?? ticket.pricing : ticket.pricing;
+    const fare = party ? ticketQuote(rate, optionFare(ticket, isReturn), party) : { total: optionFare(ticket, isReturn) };
 
     return (
       <button
@@ -1672,6 +1694,7 @@ function TicketSection({
         key={`${key}-${isOtherDate ? nextLegDate : "main"}`}
         className={`to-ticket${selected ? " is-selected" : ""}${isOtherDate ? " is-other-date" : ""}`}
         aria-pressed={selected}
+        disabled={Boolean(fare.message)}
         onClick={() => {
           if (isOtherDate) setPendingDateSwitch({ ticket, key, nextLegDate, nextTripDate });
           else onSelectTicket(key);
@@ -1726,12 +1749,12 @@ function TicketSection({
         <span className="to-ticket-side">
           <small>
             {!ticket.pickupId
-              ? "Local, per traveller"
+              ? "Local · group fare"
               : pickupCityName && destinationName
                 ? (isReturn ? `${destinationName} → ${pickupCityName}` : `${pickupCityName} → ${destinationName}`)
-                : "per traveller"}
+                : "Group fare"}
           </small>
-          <strong>{formatCurrency(optionFare(ticket, isReturn))}</strong>
+          <strong>{fare.message || formatCurrency(fare.total)}</strong>
           <span className="to-ticket-cta">
             {isOtherDate ? "Use this date" : selected ? <><FiCheck aria-hidden="true" /> Selected</> : "Select"}
           </span>
@@ -1971,9 +1994,11 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
   const places = destination?.planner?.places || [];
   const activities = resolvePlaceActivityKeys(destination, tripData?.activities || []);
   const categories = ["All", ...(destination?.planner?.interests || []).map((interest) => interest.name)];
-  const partyUnits = getPartyUnits(tripData || {}, rules)?.totalUnits || 0;
-  const activityOverBudget = (place, activity) => Number.isFinite(currentTotal) ? Math.max(0,
-    currentTotal + (Number(activity?.costPerPerson ?? place.entryCostPerPerson) || 0) * partyUnits - budgetCap) : 0;
+  const party = getPartyUnits(tripData || {}, rules);
+  const quoteActivities = (keys) => party ? activityQuote(destination, { activities: keys }, party) : { total: 0 };
+  const existingActivityTotal = quoteActivities(activities).total;
+  const overBudget = (quote) => Number.isFinite(currentTotal)
+    ? Math.max(0, currentTotal + quote.total - existingActivityTotal - budgetCap) : 0;
   const selectedPlaces = (keys) => places.filter((place) => {
     const key = String(place.id || place.name || "");
     return keys.includes(key) || (place.activities || []).some((item) => keys.includes(`${key}:${item.id}`));
@@ -1994,7 +2019,8 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
       if (activities.includes(key)) return false;
       const proposed = [...activities, key];
       if (!canSchedule(proposed)) return false;
-      return activityOverBudget(place, activity) > 0;
+      const quote = quoteActivities(proposed);
+      return !quote.message && overBudget(quote) > 0;
     });
   });
   const toggle = (key, placeId) => {
@@ -2008,7 +2034,7 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
       ? activities.filter((item) => item !== placeId && !item.startsWith(`${placeId}:`))
       : activities;
     const next = [...base, key];
-    if (canSchedule(next)) onChange(next);
+    if (!quoteActivities(next).message && canSchedule(next)) onChange(next);
   };
   const visiblePlaces = places.filter((place) => (!place.activities?.length ? filter === "All" || place.interest === filter : place.activities.some((activity) => filter === "All" || activity.interest === filter)) &&
     `${place.name} ${place.description || ""} ${(place.activities || []).map((activity) => `${activity.name} ${activity.description || ""}`).join(" ")}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -2056,8 +2082,8 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
         {visiblePlaces.map((place) => {
           const placeId = String(place.id || place.name || "");
           const isVisitOnly = activities.includes(placeId);
-          const hasEntryFee = Number(place.entryCostPerPerson) > 0;
-          const visitLabel = hasEntryFee ? "Entry fee" : "Visit only";
+          const visitLabel = place.admissionPricing?.mode === "free" ||
+            (!place.admissionPricing && !Number(place.entryCostPerPerson)) ? "Visit only" : "Entry ticket";
           const activityRows = (place.activities || []).filter((activity) => filter === "All" || activity.interest === filter);
           const rows = [null, ...activityRows];
           const pickedHere = (isVisitOnly ? 1 : 0) + activityRows.filter((activity) => activities.includes(`${placeId}:${activity.id}`)).length;
@@ -2101,10 +2127,13 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
                       ? [...activities, key]
                       : [...activities.filter((item) => item !== placeId && !item.startsWith(`${placeId}:`)), placeId];
                     const scheduleFits = checked || (!visitOnlyBlocked && canSchedule(proposed));
-                    const overBy = activityOverBudget(place, activity);
-                    const budgetLocked = !checked && !visitOnlyBlocked && scheduleFits && overBy > 0;
-                    const locked = !checked && (visitOnlyBlocked || !scheduleFits || budgetLocked);
-                    const cost = Number((activity ? activity.costPerPerson : place.entryCostPerPerson) || 0);
+                    const nextQuote = quoteActivities(proposed);
+                    const itemQuote = quoteActivities([key]);
+                    const pricing = activity?.pricing ?? (!activity ? place.admissionPricing : undefined);
+                    const notice = itemQuote.message || (!checked && nextQuote.message);
+                    const overBy = overBudget(nextQuote);
+                    const budgetLocked = !notice && !checked && !visitOnlyBlocked && scheduleFits && overBy > 0;
+                    const locked = !checked && (notice || visitOnlyBlocked || !scheduleFits || budgetLocked);
                     return (
                       <div className={`to-act${checked ? " is-on" : ""}${locked ? " is-locked" : ""}${!activity ? " is-visit-only" : ""}`} key={key}>
                         <label>
@@ -2113,16 +2142,17 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
                           <span className="to-act-name">
                             {activity ? activity.name : visitLabel}
                           </span>
-                          <span className="to-act-price">{cost > 0 ? <>{formatCurrency(cost)}<small> / person</small></> : "Free"}</span>
+                          <span className="to-act-price">{notice ? "Unavailable" : pricing?.mode === "venue" ? "Pay at venue" :
+                            itemQuote.total > 0 ? <>{formatCurrency(itemQuote.total)}<small> for your group</small></> : "Free"}</span>
                         </label>
                         {locked && (
                           <p className="to-act-lock">
                             <FiLock aria-hidden="true" />
-                            {visitOnlyBlocked
+                            {notice || (visitOnlyBlocked
                               ? `${visitLabel} selected — uncheck ${visitLabel} to choose activities`
                               : budgetLocked
                                 ? `+${formatCurrency(overBy)} over your budget`
-                                : "Does not fit this schedule"}
+                                : "Does not fit this schedule")}
                             {budgetLocked && <button type="button" onClick={onRaiseBudget}>Raise budget to unlock</button>}
                           </p>
                         )}

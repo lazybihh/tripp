@@ -5,7 +5,9 @@
 //     An account that already uses the email is not touched: the guest still pays as a guest.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { optionalNumber } from "../../shared/migratePlaces.js";
-import { bedPlaces, describeBeds, extraBedPriceOf, freeBedAgeOf, roomBeds } from "../../shared/planner/beds.js";
+import { bedPlaces, bestRoomSetup, describeBeds, roomBeds, roomQuote } from "../../shared/planner/beds.js";
+import { selectedRoom } from "../../shared/planner/pricing.js";
+import { activityQuote } from "../../shared/planner/tickets.js";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FiLock, FiShield, FiCheck, FiClock, FiUser, FiLogIn, FiRefreshCw } from "react-icons/fi";
 
@@ -26,6 +28,7 @@ import { usePlannerRules } from "../hooks/useAsync";
 import {
   checkTrip,
   getBudgetCap,
+  getPartyUnits,
   estimateTripCost,
   isPlannable,
 } from "../services/plannerService.js";
@@ -93,8 +96,8 @@ const buildBooking = ({
   transportName: trip.pickup?.ownTransport ? "" : (trip.transportName || trip.outbound?.name || ""),
   transportClass: trip.pickup?.ownTransport ? "" : (trip.transportClass || trip.outbound?.className || ""),
   transportPrice: trip.pickup?.ownTransport ? 0 : (optionalNumber(trip.transportPrice) ?? 0),
-  rooms: optionalNumber(trip.rooms) ?? 1,
-  extraBeds: optionalNumber(trip.extraBeds) ?? 0,
+  rooms: optionalNumber(trip.rooms),
+  extraBeds: optionalNumber(trip.extraBeds),
   roomTypeId: trip.roomTypeId || "",
   mealPlan: trip.mealPlan || trip.hotel?.mealPlan || "Room only",
   foodSelections: Array.isArray(trip.foodSelections) ? trip.foodSelections : [],
@@ -228,14 +231,16 @@ function useBookingCheckout() {
     const found = (destination?.planner?.hotels || []).find((hotel) => String(hotel.id) === String(id));
     return found || (typeof trip.hotel === "object" ? trip.hotel : null);
   }, [destination, trip]);
-  const stayRoom = useMemo(() => {
-    const rooms = Array.isArray(stayHotel?.rooms) ? stayHotel.rooms : [];
-    return rooms.find((room) => room.id === trip?.roomTypeId) || rooms[0] || null;
-  }, [stayHotel, trip?.roomTypeId]);
+  const stayParty = trip && getPartyUnits(trip, rules);
+  const payAtVenue = stayParty && destination ? activityQuote(destination, trip, stayParty).payAtVenue : [];
+  const stayRoom = selectedRoom(stayHotel, trip, stayParty);
   const stayBeds = stayRoom ? roomBeds(stayRoom) : null;
   const stayNights = Math.max(0, Number(trip?.days || 1) - 1);
-  const extraBeds = Math.max(0, Number(trip?.extraBeds) || 0);
-  const extraBedCharge = extraBeds * stayNights * extraBedPriceOf(stayHotel);
+  const stayRooms = optionalNumber(trip?.rooms) ?? (stayRoom && bestRoomSetup(stayHotel, [stayRoom], stayParty)?.count);
+  const stayQuote = stayNights && stayRoom && stayParty
+    ? roomQuote(stayHotel, stayRoom, stayParty, stayRooms, optionalNumber(trip?.extraBeds)) : null;
+  const extraBeds = stayQuote?.extras ?? 0;
+  const extraBedCharge = (stayQuote?.extraCost ?? 0) * stayNights;
   const budgetCap = getBudgetCap(trip?.budget || trip?.budgetPreference, rules);
   const withinBudget = Number.isFinite(totalAmount) && totalAmount <= budgetCap;
   const advancePercent = payment.config?.advancePercent || 30;
@@ -360,7 +365,8 @@ function useBookingCheckout() {
   return {
     navigate, customer, rules, rulesError, trip, tripDraftError, tripLoading,
     totalAmount, withinBudget,
-    stay: stayHotel ? { hotel: stayHotel, room: stayRoom, beds: stayBeds, extraBeds, extraBedCharge } : null,
+    stay: stayHotel && stayNights ? { hotel: stayHotel, room: stayRoom, rooms: stayRooms, beds: stayBeds, extraBeds, extraBedCharge, shared: stayQuote?.shared } : null,
+    payAtVenue,
     contact, travellerRows, specialRequests, setSpecialRequests,
     changeContact, changeTraveller, errors, payment, saving, booking, paidBooking, advanceAmount, advancePercent,
     policyChecks, togglePolicy, allPoliciesAccepted,
@@ -457,7 +463,7 @@ const BookingSummary = () => {
                 <small>
                   {[
                     checkout.stay.room ? checkout.stay.room.label : "",
-                    trip.rooms ? `${trip.rooms} room${Number(trip.rooms) === 1 ? "" : "s"}` : "",
+                    checkout.stay.rooms ? `${checkout.stay.rooms} room${checkout.stay.rooms === 1 ? "" : "s"}` : "",
                     checkout.stay.beds ? describeBeds(checkout.stay.beds) : "",
                     checkout.stay.beds ? `sleeps ${bedPlaces(checkout.stay.beds)}` : "",
                   ].filter(Boolean).join(" · ")}
@@ -468,7 +474,7 @@ const BookingSummary = () => {
                 <strong>{checkout.stay.extraBeds}</strong>
                 <small>
                   {checkout.stay.extraBeds === 0
-                    ? `Free share for kids up to ${freeBedAgeOf(checkout.stay.hotel)}`
+                    ? checkout.stay.shared ? "Bed sharing included" : "No extra beds needed"
                     : checkout.stay.extraBedCharge > 0 ? `${formatPrice(checkout.stay.extraBedCharge)} for the stay` : "Free"}
                 </small>
               </div>
@@ -476,6 +482,9 @@ const BookingSummary = () => {
           )}
 
           {!API_MODE && <p role="alert" className="field-error">Booking needs the server connection. Set VITE_API_URL and start the backend.</p>}
+          {checkout.payAtVenue?.length > 0 && <p className="review-pay-at-venue">
+            <strong>Pay at the venue</strong> · {checkout.payAtVenue.join(", ")}
+          </p>}
           {checkout.rulesError && <p role="alert" className="field-error">{checkout.rulesError}</p>}
           {!booking && Number.isFinite(totalAmount) && !checkout.withinBudget && (
             <p role="alert" className="field-error">{rules.plannerMessages?.overBudget}</p>
