@@ -1,3 +1,4 @@
+import { withMealOptions } from "../../shared/planner/meals.js";
 // Creates the starting (default) data the first time the backend runs against an EMPTY database.
 // server.js calls createDefaultData() right after MongoDB connects.
 //
@@ -16,7 +17,7 @@ import GuidesContent, { defaultGuidesContent } from "../models/GuidesContent.js"
 import ContactContent, { defaultContactContent } from "../models/ContactContent.js";
 import WishlistContent, { defaultWishlistContent } from "../models/WishlistContent.js";
 import TripFormContent, { defaultTripFormContent } from "../models/TripFormContent.js";
-import Destination, { defaultDestinations, defaultPlannerCatalogs } from "../models/Destination.js";
+import Destination, { defaultDestinations, defaultPlannerCatalogs, withStarterRecommendations } from "../models/Destination.js";
 import Policy, { defaultPolicies } from "../models/Policy.js";
 import Settings, { defaultSettings } from "../models/Settings.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
@@ -159,7 +160,7 @@ export async function createDefaultData() {
   const bedRows = await Destination.find({ id: { $in: Object.keys(defaultPlannerCatalogs) } });
   let bedDestinations = 0;
   for (const row of bedRows) {
-    const updated = backfillStarterPricing(backfillHotelBedSamples(row.data), defaultPlannerCatalogs[row.id]);
+    const updated = withStarterRecommendations(backfillStarterPricing(backfillHotelBedSamples(row.data), defaultPlannerCatalogs[row.id]));
     if (updated === row.data) continue;
     row.data = updated;
     row.markModified("data");
@@ -168,6 +169,15 @@ export async function createDefaultData() {
   }
   if (bedDestinations > 0) {
     created.push(`Destination hotel beds (${bedDestinations})`);
+  }
+
+  const mealRules = (await Settings.findOne())?.plannerRules;
+  for (const row of await Destination.find({})) {
+    const hotels = row.data?.planner?.hotels;
+    if (!hotels?.some(hotel => hotel.meals === undefined)) continue;
+    row.data.planner.hotels = hotels.map(hotel => withMealOptions(hotel, mealRules));
+    row.markModified("data");
+    await row.save();
   }
 
   // ---- one-time flag for destinations whose places an admin already saved ----

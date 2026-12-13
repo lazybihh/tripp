@@ -1,3 +1,4 @@
+import { validMealOptions } from "../../shared/planner/mealOptions.js";
 // TRIP PLANNER: rules, pricing, schedule generation, default planner inventory, and trip snapshot helpers.
 // Planner rules, trip pricing, hotel options, and transport options.
 import { currencySymbol } from "./siteSettings.js";
@@ -325,9 +326,9 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
     pickup,
     interests: packageInterests,
     activities,
-    mealPlan: hotel ? mealPlanOf(hotel) : "",
+    mealPlan: hotel?.meals ? "Room only" : hotel ? mealPlanOf(hotel) : "",
     roomTypeId: hotel ? (hotelRoomTypes(hotel)[0]?.id || "") : "",
-    foodSelections: hotel ? hotelMealMenu(hotel, settings).slice(0, 1).map((item) => item.id) : [],
+    foodSelections: hotel && !hotel.meals ? hotelMealMenu(hotel, settings).slice(0, 1).map((item) => item.id) : [],
     hotel: { id: hotel?.id || "" },
     transportOption: transport ? transportOptionKey(transport) : "",
     outbound: transport ? { transportOption: transportOptionKey(transport) } : undefined,
@@ -645,8 +646,12 @@ export function validatePlannerData(planner = {}) {
     !Number.isInteger(Number(planner.maxDays)) || Number(planner.maxDays) < Number(planner.minDays)) {
     return "Set valid planner day limits.";
   }
-  if (planner.recommendedPackage !== undefined && planner.recommendedPackage !== null) {
-    const recommended = planner.recommendedPackage;
+  if (planner.recommendedPackages !== undefined && !Array.isArray(planner.recommendedPackages)) {
+    return "Recommendations must be a list.";
+  }
+  const packages = [...(planner.recommendedPackages || [])];
+  if (planner.recommendedPackage != null) packages.push(planner.recommendedPackage);
+  for (const recommended of packages) {
     // "timeOfDay" is still allowed on old saved packages; it is ignored.
     const fields = ["days", "date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
     if (!recommended || typeof recommended !== "object" || Array.isArray(recommended) ||
@@ -672,6 +677,9 @@ export function validatePlannerData(planner = {}) {
   }
 
   for (const hotel of planner.hotels || []) {
+    if (hotel.meals !== undefined && !validMealOptions(hotel.meals)) {
+      return "Invalid meal options or prices.";
+    }
     const pricePerPersonPerDay = hotel.pricePerPersonPerDay ?? hotel.pricePerNight;
     if (!hotel.name.trim() || !STAY_TYPES.includes(hotel.type) ||
       !Number.isFinite(Number(pricePerPersonPerDay)) || Number(pricePerPersonPerDay) < 0 ||

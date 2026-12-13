@@ -1,3 +1,4 @@
+import { mealOptions, MEALS } from "./mealOptions.js";
 import { DEFAULT_PLANNER_RULES } from "./defaultPlannerRules.js";
 import { MEAL_PLANS, DEFAULT_MEALS_COVERED } from "./constants.js";
 import { optionalNumber } from "../migratePlaces.js";
@@ -63,7 +64,26 @@ export function resolveMealPrices(hotel, rules = DEFAULT_PLANNER_RULES) {
   };
 }
 
+// Convert a legacy bundle once, distributing the remainder without changing its total.
+export function withMealOptions(hotel, rules) {
+  if (hotel.meals !== undefined) return hotel;
+  const prices = resolveMealPrices(hotel, rules);
+  const plan = mealPlanOf(hotel);
+  const offered = plan === "Full board" ? MEALS : plan === "Half board" ? ["Breakfast", "Dinner"] : ["Breakfast"];
+  const meals = {};
+  if (prices) offered.forEach((meal, index) => {
+    const share = total => {
+      const whole = Math.floor(total / offered.length);
+      const remainder = total - whole * offered.length;
+      return Number((whole + Math.min(1, Math.max(0, remainder - index))).toFixed(2));
+    };
+    meals[meal] = { veg: share(prices.veg), nonveg: share(prices.nonVeg) };
+  });
+  return { ...hotel, meals };
+}
+
 export function hotelMealMenu(hotel, rules = DEFAULT_PLANNER_RULES) {
+  if (hotel?.meals) return mealOptions(hotel);
   const prices = resolveMealPrices(hotel, rules);
   if (!prices || !hotel?.id) return [];
   const base = String(hotel.id);
@@ -83,7 +103,7 @@ export function dietForFoodSelections(hotel, foodSelections = []) {
 export function effectiveFoodSelections(menu, selectedIds) {
   const ids = Array.isArray(selectedIds) ? selectedIds : [];
   const valid = ids.filter((id) => menu.some((item) => item.id === id));
-  if (valid.length) return new Set(valid);
+  if (valid.length || menu[0]?.mode === "optional") return new Set(valid);
   const fallback = menu.find((item) => item.diet === "veg") || menu[0];
   return new Set(fallback ? [fallback.id] : []);
 }

@@ -6,6 +6,10 @@ process.env.MONGODB_URI ||= 'mongodb://127.0.0.1:27017/tripper_test';
 process.env.JWT_SECRET ||= 'test-only-secret-not-for-production';
 process.env.CLIENT_ORIGIN ||= 'http://localhost:5173';
 
+const { withMealOptions } = await import("../../shared/planner/meals.js");
+const { foodCostPerPerson } = await import("../../shared/planner/pricing.js");
+const { validMealOptions } = await import("../../shared/planner/mealOptions.js");
+
 const { requireText, isEmail, requireRating, validatePickup } = await import('../utils/validate.js');
 const { checkDestinations, stripLegacyScheduleTimes, markPlacesEditedByAdmin } = await import('../routes/destinationRoutes.js');
 const { normalizeDefaultPlaceCatalog, PLACE_CATALOG_VERSION } = await import('../../shared/defaultPlaceCatalog.js');
@@ -26,6 +30,26 @@ assert.equal(optionalNumber(null), undefined);
 assert.equal(optionalNumber('not-number'), undefined);
 assert.equal(optionalNumber(Infinity), undefined);
 assert.equal(optionalNumber('3'), 3);
+{
+  const hotel = { id: "stay", meals: { Breakfast: { veg: 100, nonveg: 140 }, Lunch: { veg: 0 } } };
+  assert.ok(validMealOptions(hotel.meals));
+  assert.ok(!validMealOptions({ Dinner: { veg: -1 } }));
+  const rebuild = foodSelections => rebuildTripDetailsFromPlanner({ hotels: [hotel] }, { hotel: hotel.id, foodSelections });
+  for (const [ids, charge] of [
+    [[], 0], [["stay-lunch-veg"], 0], [["stay-breakfast-nonveg"], 280],
+    [["stay-breakfast-veg", "stay-breakfast-nonveg", "stay-lunch-veg"], 480],
+  ]) {
+    const { trip } = rebuild(ids);
+    assert.deepEqual(trip.foodSelections, ids);
+    assert.equal(foodCostPerPerson(hotel, trip, undefined, 2), charge);
+  }
+  assert.equal(rebuild(["stay-lunch-nonveg"]).ok, false);
+  assert.equal(rebuild(["stay-dinner-veg"]).ok, false);
+  assert.deepEqual(rebuild(["stay-veg"]).trip.foodSelections, ["stay-breakfast-veg", "stay-lunch-veg"]);
+  const converted = withMealOptions({ id: "old", mealPlan: "Full board", vegPricePerPersonPerDay: 500.5 });
+  assert.equal(Object.values(converted.meals).reduce((sum, item) => sum + item.veg, 0), 500.5);
+}
+
 assert.deepEqual(foodSelectionsWithDefaults([
   { id: 'meal-a', category: 'Meal', mode: 'pick-one', pricePerPersonPerDay: 100 },
   { id: 'meal-b', category: 'Meal', mode: 'pick-one', pricePerPersonPerDay: 200 },

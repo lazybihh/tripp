@@ -1,3 +1,5 @@
+import { withMealOptions } from "../../shared/planner/meals.js";
+import { seedRecommendations, normalizeRecommendationPlaces } from "../../shared/planner/recommendations.js";
 // =====================================================
 // DESTINATION SERVICE  –  the MASTER destination list
 // -----------------------------------------------------
@@ -869,16 +871,17 @@ function normalizePlanner(destination, planner) {
     return withoutGlobalCost;
   });
   const places = (Array.isArray(planner.places) ? planner.places : []).map((place) => ({ ...place }));
-  return migratePlaces({ ...destination, planner: { ...planner, interests, places } }).planner;
+  const normalized = migratePlaces({ ...destination, planner: { ...normalizeRecommendationPlaces(planner), interests, places } }).planner;
+  return { ...normalizeRecommendationPlaces(normalized), hotels: (normalized.hotels || []).map(hotel => withMealOptions(hotel)) };
 }
 
 function normalizeDestination(destination, index) {
   const seed = defaultDestinations.find((item) => item.id === destination.id) || {};
   const merged = { ...seed, ...destination };
-  const planner = normalizePlanner(
-    merged,
+  const inventory = normalizePlanner(merged,
     merged.planner || plannerDefaults[merged.id] || plannerDefaults[slugify(merged.slug || merged.name)]
   );
+  const planner = merged.planner ? inventory : seedRecommendations({ id: merged.id, planner: inventory }, true).planner;
   const category = merged.category || "";
   const categoryRecords = getStoredCategoryRecords();
   const assignedCategories = Array.isArray(merged.categories)

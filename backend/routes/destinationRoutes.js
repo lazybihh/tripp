@@ -1,3 +1,4 @@
+import { validMealOptions } from "../../shared/planner/mealOptions.js";
 // DESTINATIONS              mounted at /api/destinations
 //
 //   GET  /api/destinations           every public page      -> the whole list, in order
@@ -199,8 +200,12 @@ function checkPlanner(planner) {
   if (planner.minDays !== undefined && planner.maxDays !== undefined && planner.minDays > planner.maxDays) {
     throw new HttpError(400, "Planner minimum days cannot be greater than maximum days.");
   }
-  if (planner.recommendedPackage !== undefined && planner.recommendedPackage !== null) {
-    const recommended = planner.recommendedPackage;
+  if (planner.recommendedPackages !== undefined && !Array.isArray(planner.recommendedPackages)) {
+    throw new HttpError(400, "Recommendations must be a list.");
+  }
+  const packages = [...(planner.recommendedPackages || [])];
+  if (planner.recommendedPackage != null) packages.push(planner.recommendedPackage);
+  for (const recommended of packages) {
     // "timeOfDay" is still allowed on old saved packages; it is ignored.
     const fields = ["days", "date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
     if (!recommended || typeof recommended !== "object" || Array.isArray(recommended) ||
@@ -308,6 +313,9 @@ function checkPlanner(planner) {
     }
     if (hotel.inclusions !== undefined && (!Array.isArray(hotel.inclusions) || hotel.inclusions.some((item) => typeof item !== "string"))) {
       throw new HttpError(400, "Hotel inclusions must be a list of text values.");
+    }
+    if (hotel.meals !== undefined && !validMealOptions(hotel.meals)) {
+      throw new HttpError(400, "Invalid meal options or prices.");
     }
     if (hotel.mealPlan !== undefined && !["Room only", "Breakfast", "Half board", "Full board"].includes(hotel.mealPlan)) {
       throw new HttpError(400, "Hotel meal plan is not supported.");
@@ -449,9 +457,10 @@ function checkPlanner(planner) {
   });
 
   const places = plannerRows(planner, "places", usedIds);
-  if (Array.isArray(planner.recommendedPackage?.activities)) {
-    if (new Set(planner.recommendedPackage.activities).size !== planner.recommendedPackage.activities.length ||
-      resolvePlaceActivityKeys({ planner }, planner.recommendedPackage.activities).length !== planner.recommendedPackage.activities.length) {
+  for (const recommended of packages) {
+    if (!Array.isArray(recommended.activities)) continue;
+    if (new Set(recommended.activities).size !== recommended.activities.length ||
+      resolvePlaceActivityKeys({ planner }, recommended.activities).length !== recommended.activities.length) {
       throw new HttpError(400, "Recommended package contains duplicate or unavailable activities.");
     }
   }

@@ -1,3 +1,4 @@
+import { mealLabel, mealOptions, selectedMeals } from "./planner/mealOptions.js";
 import { GOA_INVENTORY_VERSION, normalizeGoaInventory } from "./goaSeedInventory.js";
 import { normalizeDefaultPlaceCatalog } from "./defaultPlaceCatalog.js";
 
@@ -72,27 +73,38 @@ export function rebuildTripDetailsFromPlanner(planner, selection = {}, traveller
   if (hotelId && !hotel) return { ok: false, message: "Choose a hotel offered by this destination." };
   if (hotel) {
     trip.hotel = hotel;
-    const mealPlan = hotel.mealPlan || "Room only";
-    trip.mealPlan = mealPlan;
-    const legacyMenu = Array.isArray(hotel.foodMenu) ? hotel.foodMenu : [];
-    // Meals are now the two stable diet items per hotel; old saved menus stay readable
-    // so drafts and bookings made before the change still pass validation.
-    const dietIds = mealPlan !== "Room only" && hotel.id
-      ? [`${hotel.id}-veg`, `${hotel.id}-nonveg`]
-      : [];
-    const allowed = new Set([...legacyMenu.map((item) => item.id), ...dietIds]);
-    const requested = Array.isArray(selection.foodSelections) ? selection.foodSelections : [];
-    if (requested.some((id) => !allowed.has(id))) {
-      return { ok: false, message: "Choose food options offered by this hotel." };
-    }
-    if (dietIds.length) {
-      // One diet per hotel, Veg unless non-veg was picked.
-      const chosen = requested.find((id) => id === dietIds[1]) || dietIds[0];
-      trip.foodSelections = [chosen];
-    } else if (mealPlan === "Room only") {
-      trip.foodSelections = [];
+    if (hotel.meals) {
+      const menu = mealOptions(hotel);
+      const ids = Array.isArray(selection.foodSelections) ? selection.foodSelections : [];
+      const chosen = selectedMeals(hotel, ids);
+      if (new Set(ids).size !== ids.length || chosen.some(id => !menu.some(item => item.id === id))) {
+        return { ok: false, message: "Choose food options offered by this hotel." };
+      }
+      trip.foodSelections = chosen;
+      trip.mealPlan = mealLabel(hotel, chosen);
     } else {
-      trip.foodSelections = foodSelectionsWithDefaults(legacyMenu, requested);
+      const mealPlan = hotel.mealPlan || "Room only";
+      trip.mealPlan = mealPlan;
+      const legacyMenu = Array.isArray(hotel.foodMenu) ? hotel.foodMenu : [];
+      // Meals are now the two stable diet items per hotel; old saved menus stay readable
+      // so drafts and bookings made before the change still pass validation.
+      const dietIds = mealPlan !== "Room only" && hotel.id
+        ? [`${hotel.id}-veg`, `${hotel.id}-nonveg`]
+        : [];
+      const allowed = new Set([...legacyMenu.map((item) => item.id), ...dietIds]);
+      const requested = Array.isArray(selection.foodSelections) ? selection.foodSelections : [];
+      if (requested.some((id) => !allowed.has(id))) {
+        return { ok: false, message: "Choose food options offered by this hotel." };
+      }
+      if (dietIds.length) {
+        // One diet per hotel, Veg unless non-veg was picked.
+        const chosen = requested.find((id) => id === dietIds[1]) || dietIds[0];
+        trip.foodSelections = [chosen];
+      } else if (mealPlan === "Room only") {
+        trip.foodSelections = [];
+      } else {
+        trip.foodSelections = foodSelectionsWithDefaults(legacyMenu, requested);
+      }
     }
   } else {
     delete trip.hotel;

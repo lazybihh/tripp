@@ -1,3 +1,4 @@
+import { seedRecommendations } from "../../shared/planner/recommendations.js";
 // A destination. ALL its details (card, detail page, gallery...) are kept inside `data`.
 // Only id, slug, published and position are separate fields, so they can be searched and sorted.
 import mongoose from "mongoose";
@@ -3060,7 +3061,31 @@ const migratedDefaults = legacyDefaultDestinations.map((destination) => normaliz
     planner: legacyDefaultPlannerCatalogs[destination.id] || { enabled: false, places: [] },
   })
 ));
-export const defaultDestinations = migratedDefaults;
-export const defaultPlannerCatalogs = Object.fromEntries(migratedDefaults
+// Pair the sample departure dates with returns only on untouched starter timetables.
+export function withStarterRecommendations(destination) {
+  const seeded = seedRecommendations(destination);
+  if (!seeded.planner?.recommendedPackages?.length) return seeded;
+  const original = migratedDefaults.find(d => d.id === destination.id)?.planner;
+  const { transport, recommendedPackages } = seeded.planner;
+  const paired = transport.map(route => {
+    const dates = route.availableDates;
+    const sample = original?.transport?.find(t => t.id === route.id);
+    if (!dates?.length || JSON.stringify(dates) !== JSON.stringify(sample?.availableDates)) return route;
+    const trip = recommendedPackages.find(item => item.transportOption?.startsWith(route.id + "::"));
+    if (!trip?.days || trip.returnTransportOption !== trip.transportOption) return route;
+    if (seeded === destination && !["transport-scooter-local-bus-1", "transport-kerala-flight-chennai"].includes(route.id)) return route;
+    const returns = dates.map(day => {
+      const date = new Date(day);
+      date.setUTCDate(date.getUTCDate() + trip.days - 1);
+      return date.toISOString().slice(0, 10);
+    });
+    return { ...route, availableDates: [...new Set([...dates, ...returns])].sort() };
+  });
+  if (paired.every((route, i) => route === transport[i])) return seeded;
+  return { ...seeded, planner: { ...seeded.planner, transport: paired } };
+}
+
+export const defaultDestinations = migratedDefaults.map(withStarterRecommendations);
+export const defaultPlannerCatalogs = Object.fromEntries(defaultDestinations
   .filter((destination) => destination.planner?.enabled)
   .map((destination) => [destination.id, destination.planner]));
