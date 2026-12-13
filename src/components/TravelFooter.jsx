@@ -1,247 +1,64 @@
-// TravelFooter: Application module for components/TravelFooter.jsx.
-import {
-  FiArrowUpRight,
-  FiInstagram,
-  FiFacebook,
-  FiTwitter,
-  FiCompass,
-  FiMail,
-  FiPhone,
-} from "react-icons/fi";
-import { Link, useNavigate } from "react-router-dom";
-
-import "./TravelFooter.css";
-import sharedDefaults from "../services/sharedDefaults";
+import { FiArrowUp, FiArrowUpRight, FiCompass, FiFacebook, FiInstagram, FiMail, FiPhone, FiTwitter } from "react-icons/fi";
+import { Link } from "react-router-dom";
+import defaults from "../services/sharedDefaults";
 import { useSiteSettings } from "../hooks/useSiteSettings";
+import "./TravelFooter.css";
 
-const TravelFooter = () => {
-  const t = (key) => sharedDefaults[key] ?? "";
-  const { email, phone } = useSiteSettings();
-  const contactEmail = email || t("footer.main.text17");
-  const phoneHref = `tel:${String(phone || "").replace(/[^\d+]/g, "")}`;
-  const navigate = useNavigate();
+const copy = key => defaults["footer.main." + key] || "";
+const text = n => copy("text" + n);
+const link = n => copy("link" + n);
+const socialIcons = [FiInstagram, FiFacebook, FiTwitter];
+
+function FooterLinks({ title, items }) {
+  return (
+    <nav aria-label={title}>
+      <h3>{title}</h3>
+      {items.map(([label, path]) => label && path && <Link key={path} to={path}>{label}</Link>)}
+    </nav>
+  );
+}
+
+export default function TravelFooter() {
+  const { siteName, email, phone } = useSiteSettings();
+  const brand = siteName || text(11);
+  const address = email || text(17);
   return (
     <footer className="travel-footer">
-
-      {/* background decoration */}
-      <div className="footer-circle footer-circle-one"></div>
-      <div className="footer-circle footer-circle-two"></div>
-
-      <div className="footer-container">
-
-        {/* =====================================================
-            TOP CTA
-        ===================================================== */}
-
-        <div className="footer-top">
-
-          <div className="footer-heading">
-
-            <div className="footer-mini-title">
-              <FiCompass />
-              <span>{t("footer.main.text1")}</span>
+      <div className="tf-inner">
+        <div className="tf-lead">
+          <div>
+            <h2>{text(2)} {text(3)}</h2>
+            <p>{text(4)}</p>
+          </div>
+          {text(5) && <Link className="tf-plan" to={link(1)}>{text(5)} <FiArrowUpRight aria-hidden="true" /></Link>}
+        </div>
+        <div className="tf-columns">
+          <section className="tf-contact" aria-label="Contact">
+            <Link className="tf-brand" to="/"><FiCompass aria-hidden="true" />{brand}</Link>
+            {address && <a href={"mailto:" + address}><FiMail aria-hidden="true" />{address}</a>}
+            {phone && <a href={"tel:" + String(phone).replace(/[^\d+]/g, "")}><FiPhone aria-hidden="true" />{phone}</a>}
+            <div className="tf-social">
+              {socialIcons.map((Icon, i) => link(i + 11) && (
+                <a key={i} href={link(i + 11)} target="_blank" rel="noreferrer" aria-label={copy("tip" + (i + 1))}>
+                  <Icon aria-hidden="true" />
+                </a>
+              ))}
             </div>
-
-            <h2>
-              {t("footer.main.text2")}
-              <span>{t("footer.main.text3")}</span>
-            </h2>
-
-          </div>
-
-
-          <div className="footer-cta">
-
-            <p>
-              {t("footer.main.text4")}
-            </p>
-
-            {t("footer.main.text5") && (<Link
-              to={t("footer.main.link1")}
-              className="footer-cta-btn"
-            >
-              <span>{t("footer.main.text5")}</span>
-
-              <i>
-                <FiArrowUpRight />
-              </i>
-            </Link>)}
-
-          </div>
-
+          </section>
+          <FooterLinks title="Explore" items={[2, 3, 4, 5].map(n => [text(n + 5), link(n)])} />
+          <FooterLinks title="Company" items={[6, 7, 9].map(n => [text(n + 6), link(n)])} />
+          <FooterLinks title="Policies" items={["privacy", "terms", "refund"].map(key => [copy(key + "Label"), copy(key + "Link")])} />
         </div>
-
-
-        {/* =====================================================
-            LINKS
-        ===================================================== */}
-
-        <div className="footer-links-area">
-
-
-          {/* EXPLORE */}
-
-          <div className="footer-links">
-
-            <h4>{t("footer.main.text6")}</h4>
-
-            {t("footer.main.text7") && (<Link to={t("footer.main.link2")}>
-              {t("footer.main.text7")}
-            </Link>)}
-
-            {t("footer.main.text8") && (<Link to={t("footer.main.link3")}>
-              {t("footer.main.text8")}
-            </Link>)}
-
-            {t("footer.main.text9") && (<Link to={t("footer.main.link4")}>
-              {t("footer.main.text9")}
-            </Link>)}
-
-            {t("footer.main.text10") && (<Link to={t("footer.main.link5")}>
-              {t("footer.main.text10")}
-            </Link>)}
-
-          </div>
-
-
-          {/* COMPANY */}
-
-          <div className="footer-links">
-
-            <h4>{t("footer.main.text11")}</h4>
-
-            {t("footer.main.text12") && (<Link to={t("footer.main.link6")}>
-              {t("footer.main.text12")}
-            </Link>)}
-
-            {t("footer.main.text13") && (<Link to={t("footer.main.link7")}>
-              {t("footer.main.text13")}
-            </Link>)}
-            {t("footer.main.text14") && (<Link to={t("footer.main.link8")}>
-              {t("footer.main.text14")}
-            </Link>)}
-            {t("footer.main.text15") && (<Link to={t("footer.main.link9")}>
-              {t("footer.main.text15")}
-            </Link>)}
-
-          </div>
-
-
-          {/* LEGAL */}
-
-          <div className="footer-links">
-
-            <h4>{t("footer.main.legalHeading") || "LEGAL"}</h4>
-
-            <Link to={t("footer.main.privacyLink") || "/privacy-policy"}>
-              {t("footer.main.privacyLabel") || "Privacy Policy"}
-            </Link>
-
-            <Link to={t("footer.main.termsLink") || "/terms-and-conditions"}>
-              {t("footer.main.termsLabel") || "Terms & Conditions"}
-            </Link>
-
-            <Link to={t("footer.main.refundLink") || "/refund-policy"}>
-              {t("footer.main.refundLabel") || "Refund Policy"}
-            </Link>
-
-          </div>
-
-
-          {/* CONNECT */}
-
-          <div className="footer-connect">
-
-            <h4>{t("footer.main.text16")}</h4>
-
-            {contactEmail && (<a
-              href={`mailto:${contactEmail}`}
-              className="footer-email"
-            >
-              <FiMail />
-              {contactEmail}
-            </a>)}
-
-            {phone && (<a
-              href={phoneHref}
-              className="footer-email"
-            >
-              <FiPhone />
-              {phone}
-            </a>)}
-
-
-            <div className="footer-social">
-
-              <a
-                href={t("footer.main.link11")}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t("footer.main.tip1")}
-              >
-                <FiInstagram />
-              </a>
-
-              <a
-                href={t("footer.main.link12")}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t("footer.main.tip2")}
-              >
-                <FiFacebook />
-              </a>
-
-              <a
-                href={t("footer.main.link13")}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t("footer.main.tip3")}
-              >
-                <FiTwitter />
-              </a>
-
-            </div>
-
-          </div>
-
-
-          
+        <div className="tf-base">
+          <span>© {new Date().getFullYear()} {brand}</span>
+          {text(18) && <Link to={link(14)}>{text(18)}</Link>}
+          <a href="#root" onClick={event => {
+            event.preventDefault();
+            window.scrollTo(0, 0);
+            document.querySelector("header a, main a, main button")?.focus({ preventScroll: true });
+          }}>Back to top <FiArrowUp aria-hidden="true" /></a>
         </div>
-
-
-        {/* =====================================================
-            BOTTOM
-        ===================================================== */}
-        {t("footer.main.text18") && (<button
-  className="admin-login-footer-btn"
-  onClick={() => navigate(t("footer.main.link14"))}
->
-  {t("footer.main.text18")}
-</button>)}
-        <div className="footer-bottom">
-
-          <span>
-            {t("footer.main.text19")}
-          </span>
-
-          <div className="footer-bottom-center">
-
-            <span className="footer-live-dot"></span>
-
-            {t("footer.main.text20")}
-
-          </div>
-
-          <span>
-            {t("footer.main.text21")}
-          </span>
-
-        </div>
-
       </div>
-
     </footer>
   );
-};
-
-export default TravelFooter;
+}
