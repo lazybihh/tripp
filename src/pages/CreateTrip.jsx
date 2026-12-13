@@ -315,7 +315,7 @@ const CreateTrip = () => {
   }
 
   const goToOptions = () => navigate("/trip-options");
-  const goToDetails = () => navigate("/trip-plan?edit=1");
+  const goToTransport = () => navigate("/trip-options", { state: { tab: "transport" } });
 
   // Notes for a single day are shown inside that day; only trip-wide notes are left for the days card.
   const tripNotes = trip.notes.filter(({ type }) => type !== "day1" && type !== "day");
@@ -339,7 +339,7 @@ const CreateTrip = () => {
         budgetText={trip.budgetText}
         totalBudget={trip.totalBudget}
         interests={trip.interests}
-        onEditDetails={goToDetails}
+        onEditDetails={goToOptions}
       />
 
       <div className="create-trip-wrap create-trip-layout">
@@ -352,8 +352,8 @@ const CreateTrip = () => {
             returnTicket={trip.selectedReturnTicket}
             outbound={trip.outboundLeg}
             returnLeg={trip.returnLeg}
-            onChangeTransport={goToOptions}
-            onChangeStart={goToDetails}
+            onChangeTransport={goToTransport}
+            onChangeStart={goToTransport}
           />
 
           <StayCard
@@ -439,14 +439,17 @@ function TripHeader({ destination, totalDays, dateText, partyText, travelType, b
       <header className="create-trip-hero">
         <img
           className="create-trip-hero-img"
+          onLoad={({ currentTarget: image }) => {
+            image.parentElement.style.setProperty("--banner-ratio", image.naturalWidth + " / " + image.naturalHeight);
+          }}
           src={heroImage}
           alt={`${destination.name} banner`}
           onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_DESTINATION_BANNER_URL; }}
         />
         <div className="create-trip-hero-shade" aria-hidden="true" />
         <div className="create-trip-wrap create-trip-hero-inner">
-          <div className="back-row"><BackButton to="/trip-options" tone="dark" /></div>
           <div className="create-trip-hero-top">
+            <BackButton to="/trip-options" tone="dark" />
             <ol className="create-trip-steps" aria-label="Progress">
               {STEPS.map(([label, state]) => (
                 <li key={label} className={`is-${state}`} aria-current={state === "current" ? "step" : undefined}>
@@ -579,7 +582,6 @@ function GettingThereCard({ pickup, ticket, returnTicket, outbound, returnLeg, o
               </p>
             )}
           </div>
-          {/* TODO(ask): the starting city is edited on the details page, so this one Change goes there. */}
           <ChangeButton onClick={onChangeStart} label="Change starting city" />
         </div>
       )}
@@ -655,8 +657,7 @@ function StayCard({ hotel, totalDays, partyText, roomTypeId, rooms, mealPlan, fo
 
           <div className="create-trip-meals">
             <small className="create-trip-label">Meals</small>
-            <strong>{mealPlan || hotel.mealPlan || "Room only"}</strong>
-            <span>{foodNames.length ? foodNames.join(", ") : "No extra food selections"}</span>
+            <strong>{foodNames.length ? foodNames.join(", ") : mealPlan || "Room only"}</strong>
           </div>
 
           <div className="create-trip-stay-foot">

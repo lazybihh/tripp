@@ -1,8 +1,12 @@
+import "../components/StayMeals.css";
+import { MEALS, DIETS, mealLabel, selectedMeals } from "../../shared/planner/mealOptions";
+import { datePlusDays, ticketMatchesDate, reviewRecommendation } from "../services/recommendationService";
+import { recommendations } from "../../shared/planner/recommendations";
 // TripOptions.jsx - Stay and ticket selection: option/budget logic (useTripOptions) plus the option components.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   FiAlertCircle, FiArrowRight, FiCalendar, FiCheck, FiChevronLeft, FiChevronRight, FiClock, FiCoffee, FiCompass,
   FiHome, FiLock, FiMaximize2, FiX, FiMapPin, FiMinus, FiMoon, FiNavigation, FiPlus, FiSearch, FiSliders, FiStar, FiSun,
@@ -26,12 +30,8 @@ import {
   getHotelRoomTypes,
   getMaxDate,
   getMinDate,
-  getPackageEstimate,
   getPartyUnits,
   hotelMealMenu,
-  mealPlanOf,
-  mealsCoveredOf,
-  dietForFoodSelections,
   getTripCostBreakdown,
   isBudgetTierAvailable,
   isPlannable,
@@ -64,34 +64,10 @@ import { currencySymbol } from "../services/siteSettings.js";
 const formatCurrency = (value) =>
   `${currencySymbol()}${Math.round(Number(value) || 0).toLocaleString("en-IN")}`;
 const optionFare = (ticket, isReturn = false) => optionalNumber(isReturn ? ticket?.returnPrice : ticket?.price) ?? optionalNumber(ticket?.price) ?? 0;
-// The saved diet when it is still valid for this hotel, else Veg (the first generated item).
 const dietSelectionFor = (hotel, selected = [], rules) => {
-  const menu = hotelMealMenu(hotel, rules);
-  if (!menu.length) return [];
-  const ids = Array.isArray(selected) ? selected : [];
-  const valid = menu.filter((item) => ids.includes(item.id)).map((item) => item.id);
-  return valid.length ? valid : [menu[0].id];
-};
-
-const datePlusDays = (value, offset) => {
-  if (!value) return "";
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return value;
-  date.setDate(date.getDate() + (optionalNumber(offset) ?? 0));
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-};
-
-const ticketMatchesDate = (ticket, isoDate) => {
-  if (!isoDate) return true;
-  if (Array.isArray(ticket?.availableDates) && ticket.availableDates.length > 0) {
-    return ticket.availableDates.includes(isoDate);
-  }
-  if (Array.isArray(ticket?.daysOfWeek) && ticket.daysOfWeek.length > 0) {
-    const parsed = new Date(`${isoDate}T00:00:00`);
-    if (Number.isNaN(parsed.getTime())) return true;
-    return ticket.daysOfWeek.includes(parsed.getDay());
-  }
-  return true;
+  if (!hotel) return [];
+  const ids = selectedMeals(hotel, Array.isArray(selected) ? selected : []);
+  return hotelMealMenu(hotel, rules).filter(item => ids.includes(item.id)).map(item => item.id);
 };
 
 const nearestDateForTicket = (ticket, baseIsoDate, minIsoDate, maxIsoDate) => {
@@ -322,8 +298,6 @@ function useTripOptions() {
   const maxExtraBeds = roomSetup?.maxExtras ?? 0;
   const activeExtraBeds = Math.min(maxExtraBeds, Math.max(neededExtraBeds,
     Number.isInteger(extraBedsChoice) ? extraBedsChoice : neededExtraBeds));
-  // Always a valid diet id for the selected hotel: old drafts that stored a removed
-  // food-menu id resolve to Veg instead of failing the trip validation.
   const activeFoodSelections = useMemo(
     () => dietSelectionFor(selectedHotel, foodSelections ?? tripData?.foodSelections ?? [], rules),
     [selectedHotel, foodSelections, tripData?.foodSelections, rules]
@@ -370,7 +344,16 @@ function useTripOptions() {
   const [amenityFilter, setAmenityFilter] = useState("All");
   const [minimumRating, setMinimumRating] = useState(0);
   const [staySort, setStaySort] = useState("recommended");
-  const recommendedHotelId = destination?.planner?.recommendedPackage?.hotelId || "";
+  const packageEstimate = useMemo(() => {
+    const matches = recommendations(destination?.planner)
+      .map(item => reviewRecommendation(destination, item, rules))
+      .filter(review => !review.issue && review.city.id === tripData?.pickup?.cityId);
+    return (matches.find(({ estimate }) => estimate.trip.hotel.id === tripData?.hotel?.id &&
+      estimate.trip.outbound.transportOption === tripData?.outbound?.transportOption &&
+      estimate.trip.days === Number(tripData?.days)) || matches[0])?.estimate;
+  }, [destination, tripData, rules]);
+  const packageTrip = packageEstimate?.trip;
+  const recommendedHotelId = packageTrip?.hotel.id || "";
   const amenityOptions = [...new Set(hotels.flatMap((hotel) => hotel.inclusions || []))].sort();
   const hotelEstimateMap = useMemo(() => new Map(hotels.map((hotel) => {
     const estimate = getHotelRoomTypes(hotel).map((room) => {
@@ -408,7 +391,7 @@ function useTripOptions() {
         roomTypeId: selectedRoom?.id || "",
         rooms: needsOvernightRoom ? activeRoomsCount : 0,
         extraBeds: needsOvernightRoom ? activeExtraBeds : 0,
-        mealPlan: selectedHotel.mealPlan || "Room only",
+        mealPlan: mealLabel(selectedHotel, activeFoodSelections),
         foodSelections: activeFoodSelections,
         ...(ownTransport ? {
           transport: "Any",
@@ -430,7 +413,7 @@ function useTripOptions() {
   const visibleHotels = hotels
     .filter((hotel) => (!starFilter || hotelStars(hotel) === starFilter) &&
       (stayTypeFilter === "All" || hotel.type === stayTypeFilter) &&
-      (mealFilter === "All" || (hotel.mealPlan || "Room only") === mealFilter) &&
+      (mealFilter === "All" || mealLabel(hotel).split(", ").includes(mealFilter)) &&
       (!amenityFilter || amenityFilter === "All" || (hotel.inclusions || []).includes(amenityFilter)) &&
       (Number(hotel.rating) || 0) >= minimumRating &&
       hotelEstimate(hotel) <= stayPriceMax[stayPriceFilter])
@@ -447,9 +430,7 @@ function useTripOptions() {
     setSelectedRoomTypeId(firstRoom?.id || "");
     setExtraBedsChoice(null);
     setRoomsCount(best?.count ?? 1);
-    // Keep the traveller's veg / non-veg choice when they switch hotels.
-    const diet = selectedHotel ? dietForFoodSelections(selectedHotel, foodSelections || []) : "veg";
-    setFoodSelections(dietSelectionFor(nextHotel, [`${nextHotel?.id}-${diet}`], rules));
+    setFoodSelections([]);
   };
   const selectOutboundTicket = (key) => {
     setSelectedTicketKey(key);
@@ -462,16 +443,7 @@ function useTripOptions() {
     )[0];
     setSelectedReturnKey(defaultReturn ? transportOptionKey(defaultReturn) : "");
   };
-  // The recommended package the admin saved for this destination.
-  const packageEstimate = useMemo(
-    () => (destination ? getPackageEstimate(destination, rules) : null),
-    [destination, rules]
-  );
-  const packageTrip = packageEstimate?.ok ? packageEstimate.trip : null;
-  const savedPackageDate = destination?.planner?.recommendedPackage?.date || "";
-  const packageDate = /^\d{4}-\d{2}-\d{2}$/.test(savedPackageDate)
-    ? savedPackageDate
-    : packageTrip?.date || "";
+  const packageDate = packageTrip?.date || "";
   const packageApplied = Boolean(packageTrip && tripData &&
     String(tripData.hotel?.id || "") === String(packageTrip.hotel?.id || "") &&
     packageTrip.date && tripData.date === packageTrip.date);
@@ -657,7 +629,7 @@ function useTripOptions() {
           hotel: { id: selectedHotel.id },
           roomTypeId: needsOvernightRoom ? selectedRoom?.id || "" : "",
           rooms: needsOvernightRoom ? activeRoomsCount : 0,
-          mealPlan: selectedHotel.mealPlan || "Room only",
+          mealPlan: mealLabel(selectedHotel, activeFoodSelections),
           foodSelections: activeFoodSelections,
           ...(ownTransport ? {
             outbound: undefined,
@@ -796,7 +768,8 @@ function TripSteps() {
 
 const TripOptions = () => {
   const options = useTripOptions();
-  const [activeTab, setActiveTab] = useState("stays");
+  const { state } = useLocation();
+  const [activeTab, setActiveTab] = useState(state?.tab === "transport" ? "transport" : "stays");
   const [transportDirection, setTransportDirection] = useState("going");
   const [pickupModalOpen, setPickupModalOpen] = useState(false);
   const [roomsOpen, setRoomsOpen] = useState(false);
@@ -871,7 +844,7 @@ const TripOptions = () => {
         <div className="to-hero-shade" aria-hidden="true" />
         <div className="to-hero-inner">
           <div className="to-hero-top">
-            <BackButton to="/trip-plan?edit=1" tone="dark" label="Edit trip details" />
+            <BackButton to="/trip-plan?edit=1" tone="dark" label="Back to form" />
             <TripSteps />
           </div>
 
@@ -942,7 +915,7 @@ const TripOptions = () => {
             </label>
           </div>
 
-          <div className="to-strip-card is-package">
+          {options.packageTrip && <div className="to-strip-card is-package">
             <span className="to-strip-thumb">
               {packagePhoto ? <img src={packagePhoto} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <FiCompass aria-hidden="true" />}
             </span>
@@ -963,7 +936,7 @@ const TripOptions = () => {
             >
               {options.packageApplied ? "Added" : "Add package"}
             </button>
-          </div>
+          </div>}
         </section>
 
         {pendingPackageDate && (
@@ -1021,7 +994,7 @@ const TripOptions = () => {
                     <small>Your budget</small>
                     <strong>{options.selectedBudget}</strong>
                   </div>
-                  <p>A higher budget unlocks pricier stays, transport and activities.</p>
+                  <span className="to-budget-hint">Increase your budget to see more stays, transport and activities.</span>
                 </div>
                 <select className="to-dd-select to-budget-select" aria-label="Budget range" value={options.selectedBudget} disabled={options.saving}
                   onChange={(event) => { const tier = options.budgetTiers.find((item) => item.label === event.target.value); if (tier) options.updateBudget(tier); }}>
@@ -1079,7 +1052,7 @@ const TripOptions = () => {
                   onStayTypeFilter={options.setStayTypeFilter}
                   mealFilter={options.mealFilter}
                   onMealFilter={options.setMealFilter}
-                  mealOptions={[...new Set(options.hotels.map((hotel) => hotel.mealPlan || "Room only"))]}
+                  mealOptions={[...new Set(options.hotels.flatMap(hotel => mealLabel(hotel).split(", ")))]}
                   amenityFilter={options.amenityFilter}
                   onAmenityFilter={options.setAmenityFilter}
                   amenityOptions={options.amenityOptions}
@@ -1209,7 +1182,7 @@ const TripOptions = () => {
         <div className="to-mobilebar">
           <div>
             <small>Trip total</small>
-            <strong>{Number.isFinite(options.total) ? formatCurrency(options.total) : "Choose a stay and transport to see your total"}</strong>
+            {Number.isFinite(options.total) ? <strong>{formatCurrency(options.total)}</strong> : <span className="to-total-hint">Choose a stay and transport to see your total.</span>}
             {Number.isFinite(options.total) && options.total > budgetCap && <span className="to-over-budget-note">Over your budget</span>}
           </div>
           <button type="button" disabled={!options.canContinue || options.saving} title={!options.canContinue ? continueDisabledReason : undefined} onClick={startReview}>
@@ -1340,7 +1313,7 @@ function HotelOptionCard({ hotel, selected, onSelect, onEditRooms, recommended =
           )}
 
           <ul className="to-chips">
-            <li><FiCoffee aria-hidden="true" />{hotel.mealPlan || "Room only"}</li>
+            <li><FiCoffee aria-hidden="true" />{mealLabel(hotel) !== "Room only" ? "Optional: " + mealLabel(hotel) : "Room only"}</li>
             {inclusions.slice(0, 4).map((item) => <li key={item}><FiCheck aria-hidden="true" />{item}</li>)}
             {inclusions.length > 4 && <li className="is-more">+{inclusions.length - 4} more</li>}
           </ul>
@@ -1430,7 +1403,7 @@ function StaySection({
         <details className="to-more-filters">
           <summary><FiSliders aria-hidden="true" /> More filters</summary>
           <div className="to-more-grid">
-            <label>Meal plan<select value={mealFilter} onChange={(event) => onMealFilter(event.target.value)}><option>All</option>{mealOptions.map((meal) => <option key={meal}>{meal}</option>)}</select></label>
+            <label>Offers<select value={mealFilter} onChange={(event) => onMealFilter(event.target.value)}><option>All</option>{mealOptions.map((meal) => <option key={meal}>{meal}</option>)}</select></label>
             <label>Amenity<select value={amenityFilter} onChange={(event) => onAmenityFilter(event.target.value)}><option>All</option>{amenityOptions.map((item) => <option key={item}>{item}</option>)}</select></label>
             <label>Guest rating<select value={minimumRating} onChange={(event) => onMinimumRating(Number(event.target.value))}><option value="0">Any rating</option>{[3, 4, 4.5].map((rating) => <option key={rating} value={rating}>{rating}+ stars</option>)}</select></label>
             <label>Price<select value={stayPriceFilter} onChange={(event) => onStayPriceFilter(event.target.value)}><option value="all">Any price</option><option value="10000">Up to ₹10,000 total</option><option value="25000">Up to ₹25,000 total</option><option value="50000">Up to ₹50,000 total</option></select></label>
@@ -1478,13 +1451,6 @@ function StaySelectionDetails({
   const policy = hotelBedPolicy(hotel, selectedRoom);
   const extraBedCost = quote?.extraCost ?? 0;
   const menu = hotelMealMenu(hotel, rules);
-  const mealPlan = mealPlanOf(hotel);
-  const mealsCovered = mealsCoveredOf(hotel);
-  const veg = menu.find((item) => item.diet === "veg");
-  const nonVeg = menu.find((item) => item.diet === "nonveg");
-  const nonVegDifference = nonVeg && veg
-    ? Math.round(Number(nonVeg.pricePerPersonPerDay) || 0) - Math.round(Number(veg.pricePerPersonPerDay) || 0)
-    : 0;
   const setRooms = (value) => onRoomsChange(Math.max(minimumRooms, Math.min(50, Number(value) || minimumRooms)));
 
   return (
@@ -1586,42 +1552,8 @@ function StaySelectionDetails({
         </div>
       )}
 
-      <p className="to-mealplan">
-        <FiCoffee aria-hidden="true" /> Meal plan: <strong>{mealPlan}</strong>
-        {mealsCovered && mealsCovered.toLowerCase() !== mealPlan.toLowerCase() && <span> · {mealsCovered}</span>}
-        <span>{hotel.inclusions?.length ? ` · Includes ${hotel.inclusions.join(", ")}` : ""}</span>
-      </p>
-
-      {menu.length > 0 && (
-        <div className="to-diet">
-          <span className="to-legend">Meal preference <em>· prices are per person per day</em></span>
-          <div className="to-diet-toggle" role="radiogroup" aria-label="Meal preference">
-            {menu.map((item) => {
-              const chosen = foodSelections.includes(item.id);
-              return (
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={chosen}
-                  key={item.id}
-                  className={`to-diet-option${chosen ? " is-on" : ""}`}
-                  onClick={() => onFoodChange([item.id])}
-                >
-                  <span>{item.name}</span>
-                  <small>{formatCurrency(item.pricePerPersonPerDay)} / person / day</small>
-                </button>
-              );
-            })}
-          </div>
-          {nonVegDifference !== 0 && (
-            <small className="to-diet-note">
-              {nonVegDifference > 0
-                ? `Non-veg +${formatCurrency(nonVegDifference)}`
-                : `Non-veg −${formatCurrency(Math.abs(nonVegDifference))}`} / person / day
-            </small>
-          )}
-        </div>
-      )}
+      {hotel.inclusions?.length > 0 && <p className="to-mealplan">{hotel.inclusions.join(" · ")}</p>}
+      <MealChoices menu={menu} selected={foodSelections} onChange={onFoodChange} />
     </div>
   );
 }
@@ -1707,9 +1639,6 @@ function TicketSection({
               <strong>{ticket.name}</strong>
               <small>{ticket.className || "Standard"} · {ticket.mode}</small>
             </span>
-            {isOtherDate
-              ? <span className="to-ribbon is-other-date"><FiCalendar aria-hidden="true" /> {formatTripDate(nextLegDate)}</span>
-              : null}
           </span>
 
           {(reportPoint || ticket.pickupType === "door") && (
@@ -1724,7 +1653,7 @@ function TicketSection({
             </span>
           )}
 
-          {(depart || arrive) ? (
+          {(depart || arrive) && (
             <span className="to-ticket-route">
               <span className="to-stop"><b>{depart || "—"}</b><small>Depart</small></span>
               <span className="to-track" aria-hidden="true">
@@ -1734,16 +1663,13 @@ function TicketSection({
               </span>
               <span className="to-stop is-end"><b>{arrive || "—"}</b><small>{dayOffset > 0 ? `Arrive +${dayOffset}d` : "Arrive"}</small></span>
             </span>
-          ) : (
-            <span className="to-ticket-date">{cardDate ? formatTripDate(cardDate) : "Date not set"}</span>
           )}
 
-          {(depart || arrive) && (
-            <small className="to-ticket-date">
-              {cardDate ? formatTripDate(cardDate) : "Date not set"}
-              {dayOffset > 0 ? ` · Arrives ${formatTripDate(datePlusDays(cardDate, dayOffset))}` : ""}
-            </small>
-          )}
+          <span className={isOtherDate ? "to-alternate-date" : "to-ticket-date"}>
+            {isOtherDate && <FiCalendar aria-hidden="true" />}
+            {cardDate ? formatTripDate(cardDate) : "Date not set"}
+            {cardDate && dayOffset > 0 && <span>Arrives {formatTripDate(datePlusDays(cardDate, dayOffset))}</span>}
+          </span>
         </span>
 
         <span className="to-ticket-side">
@@ -2170,4 +2096,29 @@ function ActivityOptionsSection({ destination, tripData, rules, budgetCap, curre
       </div>
     </section>
   );
+}
+
+const mealPrice = value => currencySymbol() + value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+function MealChoices({ menu, selected, onChange }) {
+  if (!menu.length) return null;
+  const rate = menu.reduce((sum, item) => sum + (selected.includes(item.id) ? item.pricePerPersonPerDay : 0), 0);
+  return <section className="trip-meals">
+    <header><strong>Optional meals</strong>
+      {selected.length > 0 && <button type="button" onClick={() => onChange([])}>Clear all</button>}
+    </header>
+    <p>Prices are per person per day. Select both to add both prices. Leave all unchecked for room only.</p>
+    {MEALS.map(meal => {
+      const options = menu.filter(item => item.category === meal);
+      return options.length > 0 && <fieldset key={meal}>
+        <legend>{meal}</legend>
+        {options.map(item => <label key={item.id} className="stay-check">
+          <input type="checkbox" checked={selected.includes(item.id)}
+            onChange={e => onChange(e.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id))} />
+          {DIETS[item.diet]} <b>{item.pricePerPersonPerDay ? mealPrice(item.pricePerPersonPerDay) : "Free"}</b>
+        </label>)}
+      </fieldset>;
+    })}
+    <strong aria-live="polite">{selected.length ? mealPrice(rate) + " per person per day" : "Room only · No meals added"}</strong>
+  </section>;
 }

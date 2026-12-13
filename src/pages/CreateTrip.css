@@ -36,7 +36,7 @@
   color: var(--ct-ink);
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   overflow-x: clip; /* clip (not hidden) so the price column can stay sticky */
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .create-trip-page *,
@@ -110,7 +110,7 @@
 .create-trip-loading p {
   margin: 0 0 14px;
   color: #5b7488;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .create-trip-loading button {
@@ -142,7 +142,7 @@
   line-height: 1.2;
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .create-trip-btn svg {
@@ -184,7 +184,7 @@
   background: #fff;
   color: var(--ct-blue);
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
@@ -301,7 +301,7 @@
   border-radius: 999px;
   background: var(--ct-tint);
   color: var(--ct-blue-deep);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -317,7 +317,7 @@
   display: block;
   margin-bottom: 2px;
   color: var(--ct-muted);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -331,7 +331,9 @@
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: clamp(340px, 46vh, 410px);
+  aspect-ratio: var(--banner-ratio, 16 / 7);
+  min-height: max-content;
+  max-height: max(440px, min(70vh, 600px));
   overflow: hidden;
   background: linear-gradient(135deg, #0d2942 0%, #1769aa 60%, #0d2942 100%);
   color: #fff;
@@ -359,8 +361,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding-top: 92px;
-  padding-bottom: 96px;
+  justify-content: center;
+  padding-block: 32px 80px;
 }
 
 .create-trip-hero-top {
@@ -385,7 +387,7 @@
   align-items: center;
   gap: 10px;
   color: rgba(255, 255, 255, 0.62);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -449,7 +451,7 @@
   backdrop-filter: blur(10px);
   color: #fff;
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.2s ease;
@@ -469,7 +471,7 @@
   align-items: center;
   gap: 10px;
   color: var(--ct-sky-light);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.19em;
 }
@@ -508,7 +510,7 @@
   background: rgba(255, 255, 255, 0.13);
   backdrop-filter: blur(10px);
   color: #fff;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -573,7 +575,7 @@
 
 .create-trip-tile dt {
   color: var(--ct-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -582,7 +584,7 @@
 .create-trip-tile dd {
   margin-top: 2px;
   color: var(--ct-navy);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -622,7 +624,7 @@
 
 .create-trip-interests > span {
   color: var(--ct-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -712,7 +714,7 @@
 .create-trip-pickup strong {
   display: block;
   color: var(--ct-navy);
-  font-size: 15px;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
 
@@ -741,7 +743,7 @@
   display: block;
   margin: 2px 0 10px;
   color: var(--ct-navy);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -756,7 +758,7 @@
 .create-trip-leg-when span:first-child {
   color: var(--ct-muted);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .create-trip-leg-when span:last-child {
@@ -839,7 +841,7 @@
 .create-trip-meals strong {
   display: block;
   color: var(--ct-navy);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .create-trip-meals span:not(.create-trip-label) {
@@ -864,7 +866,7 @@
 .create-trip-from small {
   display: block;
   color: var(--ct-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -920,7 +922,7 @@
 }
 
 .create-trip-day-tabs strong {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.3;
 }
@@ -967,7 +969,7 @@
   background: #fff;
   border: 1px solid var(--ct-line);
   color: var(--ct-blue-deep);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -983,7 +985,7 @@
   gap: 14px;
   margin: 26px 0 18px;
   color: var(--ct-muted);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1032,7 +1034,7 @@
   display: block;
   padding-top: 8px;
   color: var(--ct-navy);
-  font-size: 12.5px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   line-height: 18px;
@@ -1071,7 +1073,7 @@
 .create-trip-timeline-body strong {
   display: block;
   color: var(--ct-navy);
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 18px;
   overflow-wrap: anywhere;
 }
@@ -1176,7 +1178,7 @@
   background: #fff;
   color: var(--ct-blue);
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -1296,7 +1298,7 @@
 
 .create-trip-prefs-list dt {
   color: var(--ct-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -1332,7 +1334,7 @@
 .create-trip-total small {
   display: block;
   color: var(--ct-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -1392,7 +1394,7 @@
   display: block;
   margin-top: 6px;
   color: var(--ct-muted);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -1436,7 +1438,7 @@
 .create-trip-row dt small {
   display: block;
   color: var(--ct-muted);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .create-trip-price .create-trip-row dt span {
@@ -1450,7 +1452,7 @@
 .create-trip-row dd {
   flex: none;
   color: var(--ct-navy);
-  font-size: 14.5px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   white-space: nowrap;
@@ -1521,7 +1523,7 @@
 .create-trip-viewer-head small {
   display: block;
   color: #1769aa;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1588,7 +1590,7 @@
   border-radius: 999px;
   background: rgba(7, 28, 47, 0.72);
   color: #fff;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 650;
 }
 
@@ -1737,38 +1739,68 @@
   }
 
   .create-trip-hero {
-    min-height: 0;
+    flex-direction: column;
+    aspect-ratio: auto;
+    max-height: none;
+    background: white;
+    color: var(--ct-ink);
+    border-bottom: 1px solid var(--ct-line);
   }
 
+  .create-trip-hero-img {
+    position: relative;
+    z-index: auto;
+    display: block;
+    height: auto;
+    max-height: 60vh;
+  }
+
+  .create-trip-hero-shade, .create-trip-kicker { display: none; }
+
   .create-trip-hero-inner {
-    padding-top: 96px;
-    padding-bottom: 104px;
+    width: 100%;
+    padding: 12px 16px 18px;
   }
 
   .create-trip-hero-top {
-    margin-bottom: 28px;
+    gap: 14px;
+    margin: 0;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--ct-line);
   }
 
-  .create-trip-steps li {
-    font-size: 13px;
+  .create-trip-hero-top :is(.back-btn--dark, .create-trip-glass) {
+    background: #eef5fb;
+    color: #0d2942;
+    border-color: #cfe0ee;
+    min-height: 40px;
   }
 
-  .create-trip-steps li + li {
-    margin-left: 8px;
-    padding-left: 30px;
+  .create-trip-steps {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    row-gap: 8px;
   }
 
-  .create-trip-steps li + li::before {
-    width: 18px;
+  .create-trip-steps li:is(.is-current, .is-done) { color: #0d2942; gap: 6px; }
+  .create-trip-steps li + li { margin-left: 8px; padding-left: 22px; }
+  .create-trip-steps li + li::before { width: 14px; border-color: #b9cfe0; }
+  .create-trip-steps .is-current .create-trip-step-dot {
+    border-color: #0d2942;
+    background: #0d2942;
+    box-shadow: 0 0 0 4px #0d29421f;
   }
 
-  .create-trip-facts li {
-    padding: 8px 14px;
-    font-size: 13px;
-  }
+  .create-trip-hero h1 { color: #0d2942; font-size: 26px; text-shadow: none; margin: 16px 0 12px; }
+  .create-trip-hero h1 em { color: #116ca8; }
+  .create-trip-facts { gap: 8px; }
+  .create-trip-facts li { padding: 6px 10px; color: #153957; background: #eef5fb; border-color: #dce9f4; }
+  .create-trip-hero .create-trip-facts svg { color: #116ca8; }
 
   .create-trip-summary {
-    margin-top: -64px;
+    margin-top: 18px;
     padding: 16px;
     border-radius: 20px;
   }
@@ -1964,21 +1996,34 @@
 ========================================================= */
 
 #root .create-trip-page :where(p, li, figcaption, label, legend, summary) {
-  font-size: 14px !important;
+  font-size: 16px !important;
 }
 
 #root .create-trip-page :where(small) {
-  font-size: 12px !important;
+  font-size: 14px !important;
 }
 
 #root .create-trip-page :is(.create-trip-chips li, .create-trip-tags li, .create-trip-facts li, .create-trip-steps li, .create-trip-entry) {
-  font-size: 13px !important;
+  font-size: 15px !important;
 }
 
 #root .create-trip-page .create-trip-hero .create-trip-facts li {
-  font-size: 13px !important;
+  font-size: 15px !important;
 }
 
 #root .create-trip-page .create-trip-bottom-total strong {
   font-size: 22px !important;
+}
+/* Keep the review actions readable beside longer totals and place names. */
+.create-trip-page .create-trip-btn { font-size: 16px; white-space: normal; line-height: 1.35; }
+.create-trip-page .create-trip-steps { flex-wrap: wrap; row-gap: 10px; }
+.create-trip-page .create-trip-tile { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  .create-trip-page { padding-bottom: calc(162px + env(safe-area-inset-bottom, 0px)); }
+  .create-trip-bottom-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .create-trip-bottom-bar .create-trip-btn { flex: none; width: 100%; max-width: none; }
+  .create-trip-bottom-total { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+  .create-trip-bottom-total .create-trip-link { margin: 0 0 0 auto; font-size: 15px; }
+  .create-trip-steps li + li { padding-left: 14px; margin-left: 6px; }
+  .create-trip-steps li + li::before { width: 9px; }
 }
