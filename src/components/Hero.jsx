@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 // Hero: Application module for components/Hero.jsx.
 import { FiArrowRight, FiMapPin, FiStar } from "react-icons/fi";
 import "./Hero.css";
@@ -5,36 +6,45 @@ import { useNavigate } from "react-router-dom";
 import { useContent } from "../hooks/useAsync";
 import pageContentService from "../services/homeService";
 
-function resolveHeroVideo(src) {
+function resolveHeroMedia(src) {
   const path = String(src || "");
   if (path === "/media/trip.mp4" || path === "/trip.mp4") return "/trip1-small.mp4";
   return path.replace(/^\/media\//, "/");
 }
 
+function sizeBanner({ currentTarget: media }) {
+  const width = media.videoWidth || media.naturalWidth;
+  const height = media.videoHeight || media.naturalHeight;
+  media.classList.toggle("is-landscape", width > height);
+}
+
 const Hero = () => {
   const { t, on } = useContent(pageContentService);
   const navigate = useNavigate();
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 768px)").matches);
+  const [failed, setFailed] = useState("");
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 768px)");
+    const update = () => setMobile(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
-  
+  const main = resolveHeroMedia(t("home.hero.img1"));
+  const alternate = mobile && resolveHeroMedia(t("home.hero.mobileBanner"));
+  const src = alternate && alternate !== failed ? alternate : main;
+  const image = /\.(avif|webp|png|jpe?g|gif|svg)([?#]|$)/i.test(src) || src.startsWith("data:image/");
+  const fallback = () => setFailed(src);
 
   return (
     on("home.hero.sec1") ? (<section className="trip-hero">
 
-      {/* BACKGROUND VIDEO */}
-      <video
-        className="trip-bg-video"
-        src={resolveHeroVideo(t("home.hero.img1"))}
-        autoPlay
-        muted
-        loop
-        playsInline
-        onLoadedMetadata={(event) => {
-          const video = event.currentTarget;
-          if (video.videoWidth && video.videoHeight) {
-            video.closest(".trip-hero")?.style.setProperty("--banner-ratio", `${video.videoWidth} / ${video.videoHeight}`);
-          }
-        }}
-      />
+      {image ? (
+        <img key={src} className="trip-bg-video" onLoad={sizeBanner} src={src} alt="" fetchPriority="high" onError={fallback} />
+      ) : (
+        <video key={src} className="trip-bg-video" onLoadedMetadata={sizeBanner} src={src} autoPlay muted loop playsInline
+          aria-hidden="true" onError={fallback} />
+      )}
 
       {/* BLUE + WHITE OVERLAY */}
       <div className="trip-blue-overlay"></div>
@@ -88,11 +98,11 @@ const Hero = () => {
       </div>
 
       {/* FLOATING DESTINATION VIDEO */}
-      <div className="trip-preview">
+      {!mobile && <div className="trip-preview">
 
         <div className="trip-preview-video">
           <video
-            src={resolveHeroVideo(t("home.hero.img2"))}
+            src={resolveHeroMedia(t("home.hero.img2"))}
             poster="/goa.jpg"
             autoPlay
             muted
@@ -116,10 +126,7 @@ const Hero = () => {
           <FiArrowRight />
         </div>
 
-      </div>
-
-     
-
+      </div>}
     </section>) : null
   );
 };

@@ -533,644 +533,94 @@
   background: #9be5ff;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-/* =========================================================
-   FINAL MOBILE HERO
-   Replace ALL old mobile media queries with this
-========================================================= */
-
+/* Keep landscape artwork intact and cap tall mobile banners. */
 @media (max-width: 768px) {
-
-  /* =======================================================
-     HERO
-  ======================================================= */
-
   .trip-hero {
-    width: 100%;
+    box-sizing: border-box;
     min-height: 0;
     height: auto;
-    padding: 0 0 16px;
-    overflow: hidden;
-  }
-
-  /* =======================================================
-     BACKGROUND VIDEO
-  ======================================================= */
-
-  .trip-bg-video {
     width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center center;
+    padding: calc(var(--nav-offset, 72px) + 10px) 12px 0;
+    background: #fff;
   }
 
-  .trip-blue-overlay {
-    background:
-      linear-gradient(
-        180deg,
-        rgba(3, 20, 38, 0.42) 0%,
-        rgba(4, 31, 55, 0.28) 45%,
-        rgba(3, 20, 38, 0.70) 100%
-      );
-  }
-
-  /* =======================================================
-     WHITE GLOW
-  ======================================================= */
-
-  .trip-white-glow {
-    width: 350px;
-    height: 350px;
-    top: -150px;
-    right: -130px;
-    opacity: 0.55;
-  }
-
-  /* =======================================================
-     TOP BAR
-  ======================================================= */
-
-  .trip-topbar {
-    position: absolute;
-    top: 15px;
-    left: 16px;
-    right: 16px;
-
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  /* BRAND */
-
-  .trip-brand-pill {
-    padding: 7px 11px;
-
-    gap: 7px;
-
-    font-size: 9px;
-    letter-spacing: 1px;
-
-    border-radius: 50px;
-  }
-
-  .trip-brand-dot {
-    width: 5px;
-    height: 5px;
-  }
-
-  /* RIGHT SIDE */
-
-  .trip-top-right {
-    gap: 9px;
-
-    font-size: 7px;
-    letter-spacing: 1px;
-  }
-
-  .trip-page-number {
-    padding-left: 9px;
-  }
-
-
-  /* =======================================================
-     MAIN CONTENT
-  ======================================================= */
-
-  .trip-content {
-    position: relative;
-    z-index: 5;
-
-    width: calc(100% - 32px);
-
-    margin-left: 16px;
-
-    /*
-      Top spacing increased so content
-      never touches/cuts under top bar
-    */
-    padding-top: 112px;
-
-    padding-bottom: 8px;
-  }
-
-
-  /* =======================================================
-     SMALL LABEL
-  ======================================================= */
-
-  .trip-small-label {
-    display: flex;
-    align-items: center;
-
-    gap: 6px;
-
-    margin-bottom: 10px;
-
-    font-size: 8px;
-    letter-spacing: 1.4px;
-  }
-
-  .trip-small-label svg {
-    font-size: 11px;
-  }
-
-
-  /* =======================================================
-     HEADING
-  ======================================================= */
-
-  .trip-content h1 {
-    margin: 0;
-
-    width: 100%;
-    max-width: 100%;
-
-    font-size: clamp(40px, 11.5vw, 58px);
-
-    line-height: 0.95;
-
-    letter-spacing: -2.2px;
-
-    text-shadow:
-      0 3px 18px rgba(0, 0, 0, 0.30);
-  }
-
-  .trip-content h1 span {
-    font-weight: 500;
-  }
-
-
-  /* =======================================================
-     DESCRIPTION
-  ======================================================= */
-
-  .trip-content p {
-    margin: 13px 0 17px;
-
-    width: 100%;
-    max-width: 350px;
-
-    font-size: 12px;
-
-    line-height: 1.5;
-
-    color: rgba(255, 255, 255, 0.88);
-  }
-
-
-  /* =======================================================
-     PLANNER BAR
-  ======================================================= */
-
-  .trip-planner-bar {
-    width: 100%;
-
-    min-height: 58px;
-
-    padding: 5px 6px;
-
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    border-radius: 14px;
-
-    box-shadow:
-      0 12px 30px rgba(0, 0, 0, 0.22);
-  }
-
-
-  /* =======================================================
-     DESTINATION
-  ======================================================= */
-
-  .trip-destination {
-    min-width: 0;
-
-    display: flex;
-    align-items: center;
-
-    gap: 8px;
-  }
-
-
-  /* LOCATION ICON */
-
-  .trip-location-icon {
-    width: 36px;
-    height: 36px;
-
-    flex-shrink: 0;
-
-    border-radius: 10px;
-
-    font-size: 15px;
-  }
-
-
-  /* DESTINATION TEXT */
-
-  .trip-destination > div:last-child {
-    min-width: 0;
-
-    gap: 2px;
-  }
-
-  .trip-destination small {
-    font-size: 7px;
-
-    letter-spacing: 1px;
-  }
-
-  .trip-destination span {
+  .trip-hero .trip-bg-video {
+    position: static;
     display: block;
-
-    max-width: 125px;
-
-    overflow: hidden;
-
-    white-space: nowrap;
-
-    text-overflow: ellipsis;
-
-    font-size: 10px;
-  }
-
-
-  /* =======================================================
-     EXPLORE BUTTON
-  ======================================================= */
-
-  .trip-plan-button {
-    flex-shrink: 0;
-
-    height: 44px;
-
-    padding: 0 13px;
-
-    gap: 6px;
-
-    border-radius: 11px;
-
-    font-size: 9px;
-
-    letter-spacing: 0.2px;
-  }
-
-  .trip-plan-button svg {
-    font-size: 13px;
-  }
-
-
-  /* =======================================================
-     HIDE PREVIEW VIDEO ON MOBILE
-  ======================================================= */
-
-  .trip-preview {
-    display: none !important;
-  }
-
-
-  /* =======================================================
-     BOTTOM LINE
-  ======================================================= */
-
-  .trip-bottom-line {
-    position: relative;
-
-    left: auto;
-    right: auto;
-    bottom: auto;
-
-    width: calc(100% - 32px);
-
-    margin: 13px 16px 0;
-
-    display: flex;
-    align-items: center;
-
-    gap: 9px;
-
-    font-size: 6px;
-
-    letter-spacing: 1px;
-  }
-
-  .trip-line {
-    flex: 1;
-  }
-
-  .trip-line span {
-    width: 30%;
-  }
-}
-
-
-/* =========================================================
-   SMALL MOBILE — 480px
-========================================================= */
-
-@media (max-width: 480px) {
-
-  /* HERO */
-
-  .trip-hero {
-    padding-bottom: 13px;
-  }
-
-
-  /* TOP BAR */
-
-  .trip-topbar {
-    top: 13px;
-    left: 12px;
-    right: 12px;
-  }
-
-  .trip-brand-pill {
-    padding: 7px 10px;
-
-    font-size: 8px;
-
-    letter-spacing: 0.9px;
-  }
-
-  .trip-top-right {
-    gap: 7px;
-
-    font-size: 6.5px;
-  }
-
-  .trip-page-number {
-    padding-left: 7px;
-  }
-
-
-  /* CONTENT */
-
-  .trip-content {
-    width: calc(100% - 24px);
-
-    margin-left: 12px;
-
-  
-    padding-top:95px;
-
-    padding-bottom: 7px;
-  }
-
-
-  /* LABEL */
-
-  .trip-small-label {
-    margin-bottom: 9px;
-
-    font-size: 7px;
-
-    letter-spacing: 1.2px;
-  }
-
-  .trip-small-label svg {
-    font-size: 10px;
-  }
-
-
-  /* HEADING */
-
-  .trip-content h1 {
-    font-size: clamp(37px, 12vw, 52px);
-
-    line-height: 0.95;
-
-    letter-spacing: -1.8px;
-  }
-
-
-  /* DESCRIPTION */
-
-  .trip-content p {
-    margin: 11px 0 14px;
-
-    max-width: 330px;
-
-    font-size: 11px;
-
-    line-height: 1.45;
-  }
-
-
-  /* PLANNER */
-
-  .trip-planner-bar {
-    min-height: 54px;
-
-    padding: 5px;
-    border-radius: 13px;
-  }
-
-
-  /* ICON */
-
-  .trip-location-icon {
-    width: 33px;
-    height: 33px;
-
-    border-radius: 9px;
-
-    font-size: 14px;
-  }
-
-
-  /* DESTINATION */
-
-  .trip-destination {
-    gap: 7px;
-  }
-
-  .trip-destination small {
-    font-size: 6px;
-  }
-
-  .trip-destination span {
-    max-width: 105px;
-
-    font-size: 9px;
-  }
-
-
-  /* BUTTON */
-
-  .trip-plan-button {
-    height: 40px;
-
-    padding: 0 10px;
-
-    gap: 5px;
-
-    border-radius: 10px;
-
-    font-size: 8px;
-  }
-
-  .trip-plan-button svg {
-    font-size: 12px;
-  }
-
-
-  /* BOTTOM LINE */
-
-  .trip-bottom-line {
-    width: calc(100% - 24px);
-
-    margin: 10px 12px 0;
-
-    gap: 7px;
-
-    font-size: 5.5px;
-  }
-}
-
-
-/* =========================================================
-   VERY SMALL MOBILE — 360px
-========================================================= */
-
-@media (max-width: 360px) {
-
-  .trip-content {
-    padding-top: 98px;
-  }
-
-
-  .trip-content h1 {
-    font-size: 35px;
-
-    letter-spacing: -1.5px;
-  }
-
-
-  .trip-content p {
-    margin: 9px 0 12px;
-
-    font-size: 10px;
-
-    line-height: 1.4;
-  }
-
-
-  .trip-planner-bar {
-    min-height: 51px;
-
-    padding: 4px;
-  }
-
-
-  .trip-location-icon {
-    width: 31px;
-    height: 31px;
-
-    font-size: 13px;
-  }
-
-
-  .trip-destination {
-    gap: 6px;
-  }
-
-  .trip-destination small {
-    font-size: 5.5px;
-  }
-
-  .trip-destination span {
-    max-width: 85px;
-
-    font-size: 8px;
-  }
-
-
-  .trip-plan-button {
-    height: 38px;
-
-    padding: 0 8px;
-
-    font-size: 7px;
-  }
-
-
-  .trip-bottom-line {
-    margin-top: 8px;
-
-    font-size: 5px;
-  }
-}
-
-/* On phones the home banner becomes a complete image followed by its copy. */
-@media (max-width: 768px) {
-  .trip-hero {
-    display: flex;
-    flex-direction: column;
     width: 100%;
     height: auto;
+    max-height: 55vh;
+    max-height: 55svh;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 20px;
+    background: #e9f5fc;
+  }
+
+  .trip-hero :is(.trip-blue-overlay, .trip-white-glow, .trip-small-label, .trip-preview, .trip-destination) {
+    display: none;
+  }
+
+  .trip-hero .trip-content {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 22px 8px 26px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .trip-hero .trip-content h1 {
+    color: #0d2e48;
+    font: 500 clamp(32px, 9vw, 40px)/1.08 Georgia, "Times New Roman", serif;
+    letter-spacing: -.035em;
+    text-shadow: none;
+    text-wrap: balance;
+  }
+
+  .trip-hero .trip-content h1 span {
+    color: inherit;
+    font: inherit;
+    text-shadow: none;
+  }
+
+  .trip-hero .trip-content p {
+    color: #45637a;
+    font-size: 16px;
+    line-height: 1.45;
+    max-width: 36ch;
+    margin: 10px auto 18px;
+    text-shadow: none;
+    text-wrap: pretty;
+  }
+
+  .trip-hero .trip-planner-bar {
+    width: 100%;
     min-height: 0;
     padding: 0;
-    overflow: hidden;
-  }
-
-  .trip-bg-video {
-    position: relative;
-    inset: auto;
-    z-index: 0;
-    display: block;
-    flex: none;
-    width: 100%;
-    height: auto;
-    aspect-ratio: var(--banner-ratio, 16 / 7);
-    object-fit: contain;
-    object-position: center;
-    background: #071a2d;
-  }
-
-  .trip-small-label,
-  .trip-content > h1,
-  .trip-content > p {
-    display: none;
-  }
-
-  .trip-blue-overlay,
-  .trip-white-glow {
-    display: none;
-  }
-
-  .trip-content {
-    position: relative;
-    inset: auto;
-    z-index: 1;
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    padding: 24px 20px 20px;
-    background: #071a2d;
-  }
-
-  .trip-content h1 {
     background: none;
     box-shadow: none;
-    transform: none;
+    backdrop-filter: none;
   }
 
-  .trip-preview {
-    display: none;
+  .trip-hero .trip-plan-button {
+    width: 100%;
+    min-height: 50px;
+    height: auto;
+    padding: 12px 20px;
+    border-radius: 15px;
+    background: #076da6;
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: normal;
+    box-shadow: 0 5px 14px #076da626;
   }
+
+  .trip-hero .trip-plan-button svg { width: 20px; height: 20px; }
+  .trip-hero .trip-plan-button:active { background: #085885; }
+  .trip-hero .trip-plan-button:focus-visible { outline: 3px solid #093657; outline-offset: 3px; }
 }
-
+@media (max-width: 768px) { .trip-hero .trip-bg-video.is-landscape { max-height: none; } }

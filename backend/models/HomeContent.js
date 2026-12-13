@@ -28,6 +28,7 @@ export default HomeContent;
 export const defaultHomeContent = {
   "home.hero.sec1": true,
   "home.hero.img1": "/trip2.mp4",
+  "home.hero.mobileBanner": "",
   "home.hero.text1": "YOUR PERSONAL TRAVEL PLANNER",
   "home.hero.text2": "Go somewhere",
   "home.hero.text3": "extraordinary.",
@@ -314,6 +315,13 @@ export const homeContentMeta = {
     "page": "home",
     "group": "Hero banner",
     "order": 1
+  },
+  "home.hero.mobileBanner": {
+    "type": "img",
+    "label": "Mobile banner (optional image or video, leave blank to use the main banner)",
+    "page": "home",
+    "group": "Hero banner",
+    "order": 1.5
   },
   "home.hero.text1": {
     "type": "text",

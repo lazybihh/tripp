@@ -39,6 +39,12 @@ async function findPage() {
   if (!page) {
     throw new HttpError(503, "The Home page content is missing from the database. Restart the backend to create the default content.");
   }
+  // Existing sites predate the optional mobile artwork.
+  for (const field of ["content", "saved", "original"]) {
+    if (!Object.hasOwn(page[field], "home.hero.mobileBanner")) {
+      page[field] = { ...page[field], "home.hero.mobileBanner": "" };
+    }
+  }
   return page;
 }
 

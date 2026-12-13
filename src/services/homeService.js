@@ -3,6 +3,7 @@ import { createPageService } from "./storage";
 const defaults = {
   "home.hero.sec1": true,
   "home.hero.img1": "/trip2.mp4",
+  "home.hero.mobileBanner": "",
   "home.hero.text1": "YOUR PERSONAL TRAVEL PLANNER",
   "home.hero.text2": "Go somewhere",
   "home.hero.text3": "extraordinary.",
