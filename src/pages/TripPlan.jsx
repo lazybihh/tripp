@@ -1,7 +1,9 @@
+import { recommendations } from "../../shared/planner/recommendations";
+import { reviewRecommendation } from "../services/recommendationService";
 // TripPlan.jsx - The trip-planning form and itinerary selection page.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FiArrowRight, FiCalendar, FiCheck, FiClock, FiCoffee, FiCompass, FiHeart, FiHome, FiMapPin, FiNavigation, FiSmile, FiUser, FiUsers, FiX, FiTag } from "react-icons/fi";
+import { FiSearch, FiArrowRight, FiCalendar, FiCheck, FiClock, FiCoffee, FiCompass, FiHeart, FiHome, FiMapPin, FiNavigation, FiSmile, FiUser, FiUsers, FiX, FiTag } from "react-icons/fi";
 import { FaBus, FaCar, FaPlane, FaShip, FaTrain } from "react-icons/fa";
 import { SearchSelect } from "../components/SharedUi";
 import BackButton from "../components/BackButton";
@@ -22,12 +24,8 @@ import {
   getTripCostBreakdown,
   getCheapestTripSelection,
   getHotelRoomTypes,
-  getPackageEstimate,
   hotelImages,
-  hotelMealMenu,
   hotelStars,
-  mealPlanOf,
-  mealsCoveredOf,
   transportOptionKey,
   transportOptions,
 } from "../services/plannerService.js";
@@ -253,9 +251,7 @@ function buildPackageDetails(destination, estimate, rules) {
     hotel,
     hotelPhotos: photos,
     room,
-    mealPlan: mealPlanOf(hotel),
-    mealsCovered: mealsCoveredOf(hotel),
-    diet: hotelMealMenu(hotel, rules).find((item) => item.diet === "veg") || hotelMealMenu(hotel, rules)[0] || null,
+    mealPlan: trip.mealPlan,
     inclusions: Array.isArray(hotel?.inclusions) ? hotel.inclusions : [],
     outbound,
     returnLeg,
@@ -268,13 +264,17 @@ function buildPackageDetails(destination, estimate, rules) {
 }
 
 // Popup 1: asks whether the customer wants to inspect the destination's recommended package.
-function RecommendedPromptModal({ destination, pkg, onNo, onYes }) {
+function RecommendedPromptModal({ destination, choices, onChoose, onNo, onYes }) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const results = choices?.map((trip, index) => ({ trip, index }))
+    .filter(({ trip }) => trip.originCity.toLowerCase().includes(query));
   const dialogRef = useRef(null);
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = "hidden";
-    dialogRef.current?.querySelector(".tp-pkg-yes")?.focus();
+    dialogRef.current?.querySelector(".tp-pkg-yes, .tp-city-search input")?.focus();
     const onKeyDown = (event) => {
       if (event.key === "Escape") { event.preventDefault(); onNo(); }
     };
@@ -287,10 +287,6 @@ function RecommendedPromptModal({ destination, pkg, onNo, onYes }) {
   }, [onNo]);
 
   const cover = getDestinationBannerImage(destination);
-  const routeHeadline = pkg.originCity
-    ? `Recommended package from ${pkg.originDisplay} to ${destination.name}`
-    : `Recommended package for ${destination.name}`;
-
   return (
     <div className="tp-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onNo(); }}>
       <section className="tp-ask-modal" role="dialog" aria-modal="true" aria-labelledby="tp-ask-title" ref={dialogRef}>
@@ -299,29 +295,40 @@ function RecommendedPromptModal({ destination, pkg, onNo, onYes }) {
         </button>
 
         <div className="tp-ask-media">
-          <img src={cover} alt={destination.name} onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
+          <img src={cover} alt={destination.name} onError={(event) => { if (event.currentTarget.src !== FALLBACK_HOTEL_IMAGE) event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
           <span className="tp-ask-badge"><FiCompass aria-hidden="true" /> Recommended</span>
-          <span className="tp-ask-route">
-            {pkg.originCity ? `${pkg.originCity} ↔ ${destination.name}` : destination.name} · {pkg.days} day{pkg.days === 1 ? "" : "s"}{pkg.goingDateLabel ? ` · ${pkg.goingDateLabel}` : ""}
-          </span>
         </div>
-
         <div className="tp-ask-body">
-          <span className="tp-ask-kicker">CURATED ROUND-TRIP PACKAGE</span>
-          <h2 id="tp-ask-title">{routeHeadline}</h2>
-          <p>
-            {pkg.originCity
-              ? `Includes going & return travel (${pkg.originCity} → ${destination.name} & ${destination.name} → ${pkg.originCity}), ${pkg.hotel ? `${pkg.hotel.name} stay` : "your stay"}, and ${pkg.placeCards.length} curated place${pkg.placeCards.length === 1 ? "" : "s"}.`
-              : `Includes ${pkg.hotel ? `${pkg.hotel.name} stay` : "your stay"}, going & return transport, and ${pkg.placeCards.length} curated place${pkg.placeCards.length === 1 ? "" : "s"}.`}
-          </p>
-          <p className="tp-ask-question">Would you like to see the stay, transport, and places included in this package?</p>
-
-          <div className="tp-ask-actions">
-            <button type="button" className="tp-pkg-no" onClick={onNo}>No</button>
-            <button type="button" className="tp-pkg-yes" onClick={onYes}>
-              Yes, view package <FiArrowRight aria-hidden="true" />
-            </button>
-          </div>
+          {choices ? <>
+            <h2 id="tp-ask-title">Where are you starting from?</h2>
+            <p>Choose a trip to {destination.name}. Prices are for one adult.</p>
+            <label className="tp-city-search">
+              <FiSearch aria-hidden="true" />
+              <input type="search" aria-label="Search starting cities" placeholder="Search starting cities"
+                value={search} onChange={event => setSearch(event.target.value)} />
+            </label>
+            <div className="tp-departures">
+              {!results.length && <p role="status">No matching cities. Try another starting point.</p>}
+              {results.map(({ trip, index: i }) => (
+                <button key={i} type="button" onClick={() => onChoose(i)}>
+                  <FiMapPin />
+                  <span><strong>{trip.originCity}</strong>
+                    <small>{trip.days} days · {trip.outbound?.mode} · {trip.hotel?.name}</small>
+                    {trip.alternateDate && <small>Next available departure · {trip.goingDateLabel}</small>}
+                  </span>
+                  <b>{formatCurrency(trip.total)}</b><FiArrowRight />
+                </button>
+              ))}
+            </div>
+            <button type="button" className="tp-pkg-no" onClick={onNo}>Plan my own trip</button>
+          </> : <>
+            <h2 id="tp-ask-title">Want to see some recommendations for {destination.name}?</h2>
+            <p>Preview round-trip transport, your stay and things to do. You can customize your trip afterward.</p>
+            <div className="tp-ask-actions">
+              <button type="button" className="tp-pkg-no" onClick={onNo}>No, thanks</button>
+              <button type="button" className="tp-pkg-yes" onClick={onYes}>Yes, show me <FiArrowRight /></button>
+            </div>
+          </>}
         </div>
       </section>
     </div>
@@ -330,7 +337,7 @@ function RecommendedPromptModal({ destination, pkg, onNo, onYes }) {
 
 // Popup 2: detailed preview of Stay, Going & Return Transport, and Places/Beaches with images
 // and a bottom sticky strip showing only the total budget and "Add the recommendation".
-function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
+function RecommendedDetailsModal({ destination, pkg, onClose, onAdd, onBack }) {
   const dialogRef = useRef(null);
   const [tab, setTab] = useState("all");
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -356,7 +363,7 @@ function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
     ["all", "All included"],
     ["stay", "Stay"],
     ["transport", "Transport"],
-    ["places", hasBeaches ? "Places & Beaches" : "Places"],
+    ["places", hasBeaches ? "Places & beaches" : "Places & activities"],
   ];
 
   const hotelCover = pkg.hotelPhotos[photoIndex] || pkg.hotelPhotos[0] || destination.image || FALLBACK_HOTEL_IMAGE;
@@ -417,6 +424,7 @@ function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
       <section className="tp-details-modal" role="dialog" aria-modal="true" aria-labelledby="tp-details-title" ref={dialogRef}>
         <header className="tp-details-head">
           <div>
+            <button type="button" className="tp-back-origins" onClick={onBack}>← Starting points</button>
             <span className="tp-details-kicker">
               RECOMMENDED PACKAGE · {pkg.days} DAY{pkg.days === 1 ? "" : "S"}{pkg.goingDateLabel ? ` · STARTS ${pkg.goingDateLabel.toUpperCase()}` : ""} · ROUND TRIP
             </span>
@@ -452,7 +460,7 @@ function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
 
               <article className="tp-pkg-hotel">
                 <div className="tp-pkg-hotel-media">
-                  <img src={hotelCover} alt={pkg.hotel.name} onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
+                  <img src={hotelCover} alt={pkg.hotel.name} onError={(event) => { if (event.currentTarget.src !== FALLBACK_HOTEL_IMAGE) event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
                   <span className="tp-pkg-hotel-type">{pkg.hotel.type || "Hotel"}</span>
                   {pkg.hotelPhotos.length > 1 && (
                     <div className="tp-pkg-thumbs" aria-label={`${pkg.hotel.name} photos`}>
@@ -495,8 +503,6 @@ function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
                     <li>
                       <FiCoffee aria-hidden="true" />
                       {pkg.mealPlan}
-                      {pkg.mealsCovered && pkg.mealsCovered.toLowerCase() !== pkg.mealPlan.toLowerCase() ? ` (${pkg.mealsCovered})` : ""}
-                      {pkg.diet ? ` · ${pkg.diet.name}` : ""}
                     </li>
                     {pkg.inclusions.map((item) => (
                       <li key={item}><FiCheck aria-hidden="true" /> {item}</li>
@@ -572,6 +578,36 @@ function RecommendedDetailsModal({ destination, pkg, onClose, onAdd }) {
 }
 
 // Compact sticky card beside the form so the user can see main details & reopen the package anytime.
+function StartingCities({ destination, choices, onChoose, onMore }) {
+  const limit = 5;
+  return (
+    <aside className="tp-mini-card tp-city-list" aria-label="Recommended starting cities">
+      <header>
+        <FiCompass aria-hidden="true" />
+        <div>
+          <h3>Trips to {destination.name}</h3>
+          <p>Choose a starting city to preview a trip</p>
+        </div>
+      </header>
+      {choices.slice(0, limit).map((trip, index) => (
+        <button type="button" key={index} onClick={() => onChoose(index)} aria-haspopup="dialog">
+          <span className="tp-city-icon" aria-hidden="true">{modeIconElement(trip.outbound?.mode)}</span>
+          <span>
+            <strong>{trip.originCity}</strong>
+            <small>{trip.days} {trip.days === 1 ? "day" : "days"} · {trip.outbound?.mode} · {trip.hotel?.name}</small>
+          </span>
+          <FiArrowRight aria-hidden="true" />
+        </button>
+      ))}
+      {choices.length > limit && (
+        <button type="button" className="tp-more-cities" onClick={onMore} aria-haspopup="dialog">
+          More recommendations ({choices.length - limit}) <FiArrowRight aria-hidden="true" />
+        </button>
+      )}
+    </aside>
+  );
+}
+
 function RecommendedMiniCard({ destination, pkg, onOpen }) {
   const cover = getDestinationBannerImage(destination);
   const title = pkg.originCity
@@ -583,7 +619,7 @@ function RecommendedMiniCard({ destination, pkg, onOpen }) {
   return (
     <aside className="tp-mini-card" aria-label="Recommended package summary">
       <div className="tp-mini-media">
-        <img src={cover} alt={destination.name} onError={(event) => { event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
+        <img src={cover} alt={destination.name} onError={(event) => { if (event.currentTarget.src !== FALLBACK_HOTEL_IMAGE) event.currentTarget.src = FALLBACK_HOTEL_IMAGE; }} />
         <span className="tp-mini-tag"><FiCompass aria-hidden="true" /> Recommended</span>
         <span className="tp-mini-days">{pkg.days} day{pkg.days === 1 ? "" : "s"}</span>
       </div>
@@ -635,7 +671,7 @@ function RecommendedMiniCard({ destination, pkg, onOpen }) {
             <strong>{formatCurrency(pkg.total)}</strong>
           </div>
           <button type="button" className="tp-mini-btn" onClick={onOpen}>
-            View package <FiArrowRight aria-hidden="true" />
+            Preview <FiArrowRight aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -704,15 +740,21 @@ const TripPlan = () => {
   );
   const planner = isPlannable(destination) ? destination.planner : null;
   // The popup is shown only when the package still points at offered hotels, transport and activities.
-  const packageEstimate = useMemo(
-    () => (planner && destination ? getPackageEstimate(destination, rules) : null),
-    [destination, planner, rules]
-  );
-  const packageDetails = useMemo(
-    () => buildPackageDetails(destination, packageEstimate, rules),
-    [destination, packageEstimate, rules]
-  );
-  const effectiveModal = !packageDetails || !isLoaded
+  const choices = useMemo(() => planner ? recommendations(planner).map(item => {
+    const { issue, estimate, alternateDate } = reviewRecommendation(destination, item, rules);
+    if (issue) return null;
+    return { ...buildPackageDetails(destination, estimate, rules), alternateDate };
+  }).filter(Boolean) : [], [destination, planner, rules]);
+  const packageDetails = modalState.destId === destinationId ? choices[modalState.index] : null;
+  const matchingTrip = !ownTransport && pickupCityId
+    ? choices.find(choice => choice.originCityId === pickupCityId &&
+        (!packageSelection || choice.hotel?.id === packageSelection.hotelId)) ||
+      choices.find(choice => choice.originCityId === pickupCityId)
+    : null;
+  const showSidebar = Boolean(isLoaded && planner && choices.length);
+  const previewTrip = index => setModalState({ destId: destinationId, step: "details", index });
+  const showOrigins = () => setModalState({ destId: destinationId, step: "origins" });
+  const effectiveModal = !choices.length || !isLoaded
     ? "closed"
     : modalState.destId === destinationId
       ? modalState.step
@@ -1032,7 +1074,7 @@ const TripPlan = () => {
       mealPlan: packageTrip.mealPlan || "",
     } : null);
     setPartyNotice("");
-    setModalState({ destId: nextDestId, step: "closed" });
+    setModalState({ ...modalState, destId: nextDestId, step: "closed" });
   };
 
   useEffect(() => {
@@ -1131,14 +1173,12 @@ const TripPlan = () => {
       </section>
 
       <section className="trip-planner-section">
-        <div className={`trip-planner-layout${packageDetails && effectiveModal !== "ask" ? " has-mini-card" : ""}`}>
-          {packageDetails && effectiveModal !== "ask" && (
-            <RecommendedMiniCard
-              destination={destination}
-              pkg={packageDetails}
-              onOpen={() => setModalState({ destId: destinationId, step: "details" })}
-            />
-          )}
+        <div className={`trip-planner-layout${showSidebar ? " has-mini-card" : ""}`}>
+          {showSidebar && (matchingTrip ? (
+            <RecommendedMiniCard destination={destination} pkg={matchingTrip} onOpen={() => previewTrip(choices.indexOf(matchingTrip))} />
+          ) : (
+            <StartingCities destination={destination} choices={choices} onChoose={previewTrip} onMore={showOrigins} />
+          ))}
           <form className="trip-planner-card" onSubmit={handleSubmit}>
             <div className="planner-heading">
               <div>
@@ -1182,6 +1222,7 @@ const TripPlan = () => {
                       <SearchSelect
                         value={pickupCityId}
                         onChange={(value) => {
+                          if (value !== pickupCityId) setPackageSelection(null);
                           setPickupCityId(value);
                           setOwnTransport(false);
                           setPickupDetails((prev) => ({ ...prev, pointId: "" }));
@@ -1427,12 +1468,14 @@ const TripPlan = () => {
         </div>
       </section>
 
-      {effectiveModal === "ask" && packageDetails && destination && (
+      {["ask", "origins"].includes(effectiveModal) && destination && (
         <RecommendedPromptModal
           destination={destination}
-          pkg={packageDetails}
+          key={effectiveModal}
+          choices={effectiveModal === "origins" ? choices : null}
+          onChoose={previewTrip}
           onNo={() => setModalState({ destId: destinationId, step: "closed" })}
-          onYes={() => setModalState({ destId: destinationId, step: "details" })}
+          onYes={showOrigins}
         />
       )}
 
@@ -1440,7 +1483,8 @@ const TripPlan = () => {
         <RecommendedDetailsModal
           destination={destination}
           pkg={packageDetails}
-          onClose={() => setModalState({ destId: destinationId, step: "closed" })}
+          onClose={() => setModalState({ ...modalState, step: "closed" })}
+          onBack={showOrigins}
           onAdd={() => applyPackageToForm(packageDetails.trip)}
         />
       )}

@@ -13,6 +13,7 @@ const sections = [
   ["stays", "Stays"],
   ["transport", "Transport"],
   ["places", "Places"],
+  ["recommendation", "Recommendation"],
 ];
 
 const STATUS_FILTERS = [

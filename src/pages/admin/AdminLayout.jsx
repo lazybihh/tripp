@@ -48,6 +48,7 @@ const destinationSections = [
   { key: "stays", name: "Stays" },
   { key: "transport", name: "Transport" },
   { key: "places", name: "Places & Activities" },
+  { key: "recommendation", name: "Recommendation" },
 ];
 
 export default function AdminLayout() {

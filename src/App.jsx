@@ -75,6 +75,7 @@ import AdminForm from "./pages/admin/AdminForm";
 import AdminWebsitePages from "./pages/admin/AdminWebsitePages";
 import AdminDestinationForm from "./pages/admin/AdminDestinationForm";
 import AdminDestinationContent from "./pages/admin/AdminDestinationContent";
+import AdminRecommendation from "./pages/admin/AdminRecommendation";
 import AdminDestinationStays from "./pages/admin/AdminDestinationStays";
 import AdminDestinationTransport from "./pages/admin/AdminDestinationTransport";
 import AdminTransportCoverage from "./pages/admin/AdminTransportCoverage";
@@ -259,6 +260,7 @@ const hideFooter =
             />
             <Route path="destinations/new" element={<AdminDestinationForm />} />
             <Route path="destinations/:id/content" element={<AdminDestinationContent />} />
+            <Route path="destinations/:id/recommendation" element={<AdminRecommendation />} />
             <Route path="destinations/:id/stays" element={<AdminDestinationStays />} />
             <Route path="destinations/:id/transport" element={<AdminDestinationTransport />} />
             <Route path="transport-coverage" element={<AdminTransportCoverage />} />

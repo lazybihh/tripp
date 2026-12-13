@@ -1,14 +1,13 @@
 // The Destination > Content form (also used by Add Destination).
 // It holds the profile, the detail-page fields (hero, about, itinerary, gallery, section visibility),
-// the Recommended Package and the "Allow trip planning" switch with its day limits.
+// the "Allow trip planning" switch with its day limits.
 // Stays, transport, interests, places and the schedule are edited on their own pages.
 // The legacy price is computed from the recommended package.
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import destinationService from "../services/destinationService";
 import uploadService from "../services/uploadService";
 import { DEFAULT_DESTINATION_BANNER_URL, getDestinationBannerImage, useDestinations } from "../services/destinationService";
-import { usePlannerRules } from "../hooks/useAsync";
-import { DEFAULT_PLANNER, RecommendedPackageEditor, getPackageWarnings } from "./PlannerFields";
+import { DEFAULT_PLANNER } from "./PlannerFields";
 
 /* ---------------------------------------------------------
    SAVE BAR (shared by the destination pages): status, warnings, Close and Save
@@ -256,24 +255,12 @@ export function GalleryEditor({ value = [], onChange, imagesReadOnly = false }) 
    onSubmit - receives { fields, planner }: the top-level fields and ONLY the planner keys this page owns
 --------------------------------------------------------- */
 export default function DestinationFormFields({ initial, page, submitLabel, onSubmit, onCancel }) {
-  const { categories: savedCategories, getById } = useDestinations();
-  const { rules } = usePlannerRules();
+  const { categories: savedCategories } = useDestinations();
   const [form, setForm] = useState(initial ? toForm(initial) : emptyForm);
   const [startForm] = useState(form);
   const editing = Boolean(initial);
 
-  // the latest SAVED planner: hotels, transport, places... come from the other pages
-  const livePlanner = editing ? getById(initial.id)?.planner : undefined;
   const categories = savedCategories;
-  const planner = useMemo(() => ({
-    ...DEFAULT_PLANNER,
-    ...(livePlanner || {}),
-    enabled: form.enabled,
-    minDays: dayLimit(form.minDays),
-    maxDays: dayLimit(form.maxDays),
-    ...(form.recommendedPackage ? { recommendedPackage: form.recommendedPackage } : {}),
-  }), [livePlanner, form.enabled, form.minDays, form.maxDays, form.recommendedPackage]);
-  const packageWarnings = getPackageWarnings(livePlanner, rules);
   const packageDays = form.recommendedPackage?.days;
 
   const edit = (patch) => {
@@ -314,11 +301,6 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
     e.target.value = "";
   };
 
-  // the package editor reports user edits, and its own tidy-ups ({ auto: true }) which are not edits
-  const changePackage = (next, meta) => {
-    if (!meta?.auto) page.markDirty();
-    setForm((current) => ({ ...current, recommendedPackage: next.recommendedPackage }));
-  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -370,25 +352,12 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
       additionalInfo: parseRows(form.additionalInfo, (label, value) => label || value ? { label, value } : null),
       sections: form.sections,
     };
-    const recommended = form.recommendedPackage;
     onSubmit({
       fields,
       planner: {
         enabled: form.enabled,
         minDays: dayLimit(form.minDays),
         maxDays: dayLimit(form.maxDays),
-        ...(recommended ? {
-          recommendedPackage: {
-            days: recommended.days,
-            ...(recommended.date ? { date: recommended.date } : {}),
-            hotelId: recommended.hotelId,
-            ...(recommended.pickupCityId ? { pickupCityId: recommended.pickupCityId } : {}),
-            transportOption: recommended.transportOption,
-            ...(recommended.returnTransportOption ? { returnTransportOption: recommended.returnTransportOption } : {}),
-            interests: recommended.interests,
-            ...(Array.isArray(recommended.activities) ? { activities: recommended.activities } : {}),
-          },
-        } : {}),
       },
     });
   };
@@ -542,26 +511,6 @@ export default function DestinationFormFields({ initial, page, submitLabel, onSu
         </div>
       </section>
 
-      <section className="destination-editor-section">
-        <div className="destination-section-head">
-          <h2>Recommended package</h2>
-          <p>The trip the planner suggests first. Its price becomes the destination’s starting price.</p>
-        </div>
-        {editing ? (
-          <>
-            {packageWarnings.length > 0 && (
-              <div className="destination-package-warning" role="alert">
-                <strong>The recommended package needs attention</strong>
-                <ul>{packageWarnings.map((text) => <li key={text}>{text}</li>)}</ul>
-                <p>Choose replacements in the recommended package below, then save.</p>
-              </div>
-            )}
-            <RecommendedPackageEditor value={planner} rules={rules} onChange={changePackage} />
-          </>
-        ) : (
-          <p className="destination-section-help">Save the destination first, then add its stays, transport and places. You can build the recommended package afterwards.</p>
-        )}
-      </section>
 
       <section className="destination-editor-section">
         <div className="destination-section-head">

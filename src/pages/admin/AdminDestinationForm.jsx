@@ -23,6 +23,7 @@ export const destinationTabs = [
   { key: "stays", label: "Stays" },
   { key: "transport", label: "Transport" },
   { key: "places", label: "Places & Activities" },
+  { key: "recommendation", label: "Recommendation" },
 ];
 
 /* ---------------------------------------------------------
@@ -88,19 +89,20 @@ export async function saveDestinationPart(id, { fields = {}, planner: plannerPar
 
   const base = latest.planner && typeof latest.planner === "object" ? latest.planner : DEFAULT_PLANNER;
   let planner = cleanPlannerNumbers({ ...base, ...plannerPart });
-  const recommendedPackage = planner.recommendedPackage;
-  if (Array.isArray(recommendedPackage?.activities)) {
-    const activities = resolvePlaceActivityKeys({ planner }, recommendedPackage.activities);
-    const places = Array.isArray(planner.places) ? planner.places : [];
-    const interests = [...new Set(places
-      .filter((place) => activities.includes(String(place.id || place.name || "")) ||
-        (place.activities || []).some((activity) => activities.includes(`${place.id}:${activity.id}`)))
-      .map((place) => place.interest)
-      .filter(Boolean))];
-    planner = {
-      ...planner,
-      recommendedPackage: { ...recommendedPackage, activities, interests },
-    };
+  const normalizePackage = (item) => {
+    if (!Array.isArray(item.activities)) return item;
+    const activities = resolvePlaceActivityKeys({ planner }, item.activities);
+    const interests = [...new Set((planner.places || []).filter(place =>
+      activities.includes(String(place.id || place.name || "")) ||
+      place.activities?.some(activity => activities.includes(place.id + ":" + activity.id))
+    ).map(place => place.interest).filter(Boolean))];
+    return { ...item, activities, interests };
+  };
+  if (planner.recommendedPackages) {
+    planner.recommendedPackages = planner.recommendedPackages.map(normalizePackage);
+    planner.recommendedPackage = planner.recommendedPackages[0] || null;
+  } else if (planner.recommendedPackage) {
+    planner.recommendedPackage = normalizePackage(planner.recommendedPackage);
   }
   const plannerError = validatePlannerData(planner);
   if (plannerError) throw new Error(plannerHint(plannerError));
