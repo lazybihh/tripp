@@ -1,8 +1,12 @@
+import "./StayMeals.css";
+import { MEALS, DIETS, mealLabel } from "../../shared/planner/mealOptions.js";
+import { withMealOptions } from "../../shared/planner/meals.js";
+import { recommendations } from "../../shared/planner/recommendations.js";
 import { useEffect, useMemo, useState } from "react";
 import { FaBed, FaBus, FaCar, FaPlane, FaTrain } from "react-icons/fa";
 import { FiNavigation } from "react-icons/fi";
 import uploadService from "../services/uploadService";
-import { DEFAULT_MEALS_COVERED, DEFAULT_PLANNER_RULES, MEAL_PLANS, defaultMealPrice, estimateTripCost, generateTripSchedule, getMaxDate, getMinDate, getPackageEstimate, getHotelRoomTypes, mealPlanOf } from "../services/plannerService.js";
+import { DEFAULT_PLANNER_RULES, estimateTripCost, generateTripSchedule, getMaxDate, getMinDate, getPackageEstimate, getHotelRoomTypes } from "../services/plannerService.js";
 import { validatePlannerData } from "../services/plannerService.js";
 import ScheduleFields from "./ScheduleFields";
 import TicketPricingFields from "./TicketPricingFields";
@@ -10,14 +14,14 @@ import { SearchSelect } from "./SharedUi";
 import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
 import {
   BED_TYPES, DEFAULT_FREE_BED_AGE, MAX_BEDS_PER_TYPE, MAX_EXTRA_BEDS, MAX_FREE_BED_AGE,
-  bedPlaces, defaultBeds, describeBeds, extraBedPriceOf, extraBedsOf, freeBedAgeOf, roomBeds, roomGuestLimit, roomQuote, roomsForParty,
+  bedPlaces, bestRoomSetup, defaultBeds, extraBedPriceOf, extraBedsOf, freeBedAgeOf, roomBeds, roomGuestLimit,
 } from "../../shared/planner/beds.js";
 import "./PlannerFields.css";
 
 import { PROPERTY_TYPES as STAY_TYPES, STAR_LEVELS, SUGGESTED_INTERESTS, MAX_INTEREST_NAME, TRANSPORT_CLASS_PRESETS, TRANSPORT_MODES, hotelImages, hotelStars, transportOptionKey, transportOptions } from "../services/plannerService.js";
 
 // The trip planner editor is split into blocks so each admin page can show only its own part:
-//   RecommendedPackageEditor -> Destination > Content
+//   RecommendedPackageEditor -> Destination > Recommendation
 //   StaysEditor              -> Destination > Stays
 //   TransportEditor          -> Destination > Transport
 //   InterestsEditor          -> Destination > Places & Activities (before ScheduleFields)
@@ -122,11 +126,17 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
   const selectedPackageActivities = packagePlaces.filter((place) => selectedPackageActivityKeys.includes(placeKey(place)) ||
     (place.activities || []).some((activity) => selectedPackageActivityKeys.includes(`${placeKey(place)}:${activity.id}`)));
   const selectedPackageInterests = [...new Set(selectedPackageActivities.map((place) => place.interest).filter(Boolean))];
-  const visiblePackageActivities = packagePlaces.filter((place) => (place.activities || []).length
-    ? place.activities.some((activity) => (packageActivityFilter === "All" || activity.interest === packageActivityFilter) &&
-      `${place.name || ""} ${place.description || ""} ${activity.name || ""} ${activity.description || ""}`.toLowerCase().includes(packageActivitySearch.trim().toLowerCase()))
-    : (packageActivityFilter === "All" || place.interest === packageActivityFilter) &&
-      `${place.name || ""} ${place.description || ""}`.toLowerCase().includes(packageActivitySearch.trim().toLowerCase()));
+  const query = packageActivitySearch.trim().toLowerCase();
+  const visiblePackageActivities = packagePlaces.flatMap(place => {
+    const category = packageActivityFilter;
+    const matchesPlace = (category === "All" || place.interest === category) &&
+      place.name.toLowerCase().includes(query);
+    const activities = (place.activities || []).filter(activity =>
+      (category === "All" || place.interest === category || activity.interest === category) &&
+      [place.name, activity.name, activity.description].join(" ").toLowerCase().includes(query)
+    );
+    return matchesPlace || activities.length ? [{ ...place, activities }] : [];
+  });
   const packageActivityKeys = packagePlaces.flatMap((place) => [
     placeKey(place),
     ...(place.activities || []).map((activity) => `${placeKey(place)}:${activity.id}`),
@@ -140,7 +150,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     );
     return proposed.every((activityKey) => fit.includes(activityKey));
   })), [packageActivityKeys.join("|"), selectedPackageActivityKeys, planner, packageDays, rules]);
-  const transportChoices = transport.flatMap(transportOptions);
+  const transportChoices = transport.filter(t => t.active !== false).flatMap(transportOptions);
   const outboundChoices = transportChoices.filter((option) => !option.direction || ["both", "checkin"].includes(option.direction));
   const returnChoices = transportChoices.filter((option) => !option.direction || ["both", "checkout"].includes(option.direction));
   const update = (patch, meta) => onChange({ ...planner, ...patch }, meta);
@@ -214,9 +224,9 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     const middleHotel = sortedHotels[Math.floor(sortedHotels.length / 2)];
     // Keep the saved pickup city. If it has no transport, pick a city that does, so the
     // suggested legs never come from an unrelated city.
-    const pickupWithRoutes = packagePickupCityId && outboundChoices.some((option) => option.pickupId === packagePickupCityId)
-      ? packagePickupCityId
-      : pickupCities.find((city) => outboundChoices.some((option) => option.pickupId === city.id))?.id || "";
+    const hasRoundTrip = id => id && outboundChoices.some(t => t.pickupId === id) && returnChoices.some(t => t.pickupId === id);
+    const pickupWithRoutes = hasRoundTrip(packagePickupCityId) ? packagePickupCityId
+      : pickupCities.find(city => hasRoundTrip(city.id))?.id || "";
     const cityOutbound = pickupWithRoutes
       ? outboundChoices.filter((option) => option.pickupId === pickupWithRoutes)
       : outboundChoices;
@@ -265,12 +275,13 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
     <div className="planner-fields-group planner-recommended-package">
       <div className="planner-fields-group-title">
         <div>
-          <h4>Recommended package (for 1 person)</h4>
-          <p className="planner-fields-hint">The estimate includes rooms, selected meals, both transport legs and the selected activities. Saving updates this destination's starting price.</p>
+          <h4>Trip details for one adult</h4>
+          <p className="planner-fields-hint">Choose a starting city to filter both travel legs. Leave the date blank for the next available round trip.</p>
         </div>
         <button type="button" onClick={suggestPackage}>Suggest package</button>
       </div>
       <div className="planner-package-grid">
+        <h4 className="rec-heading">Dates and departure</h4>
         <label>
           Package duration
           <select
@@ -283,10 +294,9 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
           </select>
         </label>
         <label>
-          Going date
+          Going date (optional)
           <input
             type="date"
-            required
             value={recommendedPackage.date || ""}
             min={getMinDate(rules)}
             max={getMaxDate(rules)}
@@ -307,13 +317,14 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
               });
             }}
           >
-            <option value="">Any pickup city</option>
-            {pickupCities.map((city) => (
+            <option value="">Choose a starting city</option>
+            {pickupCities.filter(city => outboundChoices.some(t => t.pickupId === city.id) && returnChoices.some(t => t.pickupId === city.id)).map((city) => (
               <option key={city.id} value={city.id}>{city.name}{city.state && city.state.toLowerCase() !== city.name.toLowerCase() ? `, ${city.state}` : ""}</option>
             ))}
           </select>
         </label>
-        <label>
+        <h4 className="rec-heading">Stay and transport</h4>
+        <label className="rec-wide">
           Hotel
           <select
             value={recommendedPackage.hotelId || ""}
@@ -329,7 +340,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
             ))}
           </select>
         </label>
-        <label>
+        <label className="rec-wide">
           Transport{selectedRouteOrigin ? ` (From ${selectedRouteOrigin})` : ""}
           <select
             value={recommendedPackage.transportOption || ""}
@@ -349,7 +360,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
             })}
           </select>
         </label>
-        <label>
+        <label className="rec-wide">
           Return transport
           <select value={recommendedPackage.returnTransportOption || ""} onChange={(event) => updatePackage({ returnTransportOption: event.target.value })}>
             <option value="">Same as going (when available)</option>
@@ -360,21 +371,27 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
           </select>
         </label>
         <fieldset className="planner-package-activities">
-          <legend>Activities</legend>
+          <legend>Places and activities</legend>
           {packagePlaces.length > 0 ? (
-            <details className="planner-package-picker">
-              <summary>
-                {selectedPackageActivityKeys.length
-                  ? `${selectedPackageActivityKeys.length} activities selected`
-                  : "Choose activities for this package"}
-                <span aria-hidden="true">⌄</span>
-              </summary>
-              <div className="planner-package-picker-panel">
+            <div className="rec-picker">
+              <div className="rec-selection">
+                <strong aria-live="polite">{selectedPackageActivityKeys.length} selected</strong>
+                {selectedPackageActivityKeys.map(key => {
+                  const place = packagePlaces.find(p => key === placeKey(p) || key.startsWith(placeKey(p) + ":"));
+                  const activity = place?.activities?.find(a => key === placeKey(place) + ":" + a.id);
+                  const name = activity?.name || place?.name;
+                  return <button key={key} type="button" aria-label={"Remove " + name}
+                    onClick={() => updatePackage({ activities: selectedPackageActivityKeys.filter(k => k !== key) })}>
+                    {name} <span aria-hidden="true">×</span>
+                  </button>;
+                })}
+              </div>
+              <div className="rec-catalog">
                 <input
                   type="search"
                   value={packageActivitySearch}
                   onChange={(event) => setPackageActivitySearch(event.target.value)}
-                  placeholder="Search activities..."
+                  placeholder="Search places or activities"
                   aria-label="Search package activities"
                 />
                 <div className="planner-package-filters" aria-label="Filter package activities by interest">
@@ -395,11 +412,13 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
                     const key = placeKey(place);
                     const visitOnlySelected = selectedPackageActivityKeys.includes(key);
                     const visitOnlyAddable = visitOnlySelected || addablePackageActivityKeys.has(key);
-                    const filteredActivities = (place.activities || []).filter((activity) => (packageActivityFilter === "All" || activity.interest === packageActivityFilter) &&
-                      `${place.name || ""} ${activity.name || ""} ${activity.description || ""}`.toLowerCase().includes(packageActivitySearch.trim().toLowerCase()));
+                    const filteredActivities = place.activities;
                     const hasEntryFee = Number(place.entryCostPerPerson) > 0;
                     const visitLabel = hasEntryFee ? "Entry fee" : "Visit only";
-                    return <div key={key} className="planner-package-place"><strong>{place.name}</strong>
+                    const count = selectedPackageActivityKeys.filter(k => k === key || k.startsWith(key + ":")).length;
+                    return <details key={key + query + packageActivityFilter} className="rec-place" open={!!query || packageActivityFilter !== "All"}>
+                      <summary>{place.name}<span>{count ? count + " selected" : place.interest}</span></summary>
+                      <div className="rec-choices">
                       <label className={`planner-package-activity${visitOnlySelected ? " is-selected" : ""}${!visitOnlySelected && !visitOnlyAddable ? " is-disabled" : ""}`}>
                         <input
                           type="checkbox"
@@ -430,21 +449,14 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
                           <span><strong>{activity.name}</strong><small>{place.interest} · ₹{Number(activity.costPerPerson) || 0}/person</small></span>
                         </label>;
                       })}
-                    </div>;
+                      </div>
+                    </details>;
                   }) : <p className="planner-fields-hint">No activities match this search.</p>}
                 </div>
               </div>
-            </details>
+            </div>
           ) : (
             <p className="planner-fields-hint">Add activities to the planner inventory to choose them for this package.</p>
-          )}
-          {selectedPackageActivities.length > 0 && (
-            <p className="planner-fields-hint planner-package-selected">
-              Selected: {packagePlaces.flatMap((place) => selectedPackageActivityKeys.includes(placeKey(place))
-                ? [`${place.name} (${Number(place.entryCostPerPerson) > 0 ? "Entry fee" : "Visit only"})`]
-                : (place.activities || []).filter((activity) => selectedPackageActivityKeys.includes(`${placeKey(place)}:${activity.id}`))
-                  .map((activity) => activity.name)).join(", ")}
-            </p>
           )}
           {selectedPackageActivityKeys.length > 0 && addablePackageActivityKeys.size === 0 && (
             <p className="planner-fields-hint planner-package-selected" role="status">
@@ -456,7 +468,7 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
       <div className="planner-package-estimate">
         <strong>Estimated price per person</strong>
         <b>{packageEstimate.ok ? packagePrice(packageEstimate.total) : "Not available"}</b>
-        <p className="planner-fields-hint">This package price becomes the destination’s starting price after you update the destination.</p>
+        <p className="planner-fields-hint">Only the first recommendation sets the destination’s starting price.</p>
         {packageEstimate.breakdown && (
           <dl>
             {["stay", "transport", "food", "activities"].map((item) => (
@@ -478,8 +490,57 @@ export function RecommendedPackageEditor({ value, onChange, rules = DEFAULT_PLAN
 }
 
 /* ---------------- HOTELS BY STAR ---------------- */
-const HOTEL_TABS = [["details", "Details"], ["rooms", "Rooms"], ["meals", "Meals"], ["photos", "Photos"]];
-const DIET_FIELDS = [["veg", "Veg", "vegPricePerPersonPerDay"], ["nonveg", "Non-veg", "nonVegPricePerPersonPerDay"]];
+const HOTEL_TABS = [["details", "Property"], ["rooms", "Rooms"], ["beds", "Family beds"], ["meals", "Meals"], ["photos", "Photos"]];
+
+function MealEditor({ hotel, rules, update }) {
+  const { meals } = withMealOptions(hotel, rules);
+  function setRate(meal, diet, price) {
+    const next = { ...meals, [meal]: { ...meals[meal] } };
+    if (price === null) delete next[meal][diet];
+    else next[meal][diet] = price;
+    if (!Object.keys(next[meal]).length) delete next[meal];
+    update({ meals: next });
+  }
+  return <div className="stay-meals">
+    <h4>Meals available at this property</h4>
+    <p>Enable each option you serve. Enter the price per person per day, or ₹0 for free.</p>
+    {MEALS.map(meal => <fieldset key={meal}>
+      <legend>{meal}</legend>
+      {Object.entries(DIETS).map(([diet, label]) => {
+        const price = meals[meal]?.[diet];
+        return <div key={diet} className="stay-rate">
+          <label className="stay-check">
+            <input type="checkbox" aria-label={meal + " " + label} checked={price != null}
+              onChange={e => setRate(meal, diet, e.target.checked ? 0 : null)} />
+            {label}
+          </label>
+          {price != null && <label className="stay-amount">₹
+            <input type="number" min="0" step="0.01" required aria-label={meal + " " + label + " price"}
+              value={price} onFocus={e => e.target.select()}
+              onChange={e => setRate(meal, diet, e.target.value === "" ? "" : Number(e.target.value))} />
+          </label>}
+        </div>;
+      })}
+    </fieldset>)}
+  </div>;
+}
+
+function Inclusions({ values, onChange }) {
+  const [draft, setDraft] = useState("");
+  const add = () => {
+    if (!draft.trim()) return;
+    onChange([...new Set([...values, draft.trim()])]);
+    setDraft("");
+  };
+  return <div className="stay-inclusions">
+    <h4>Included amenities</h4>
+    <div>{values.map(item => <button type="button" key={item} aria-label={"Remove " + item}
+      onClick={() => onChange(values.filter(value => value !== item))}>{item} ×</button>)}</div>
+    <div><input value={draft} aria-label="New amenity" placeholder="Add an amenity, e.g. Wi-Fi"
+      onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+      <button type="button" onClick={add}>+ Add</button></div>
+  </div>;
+}
 
 const newRoom = (label = "Standard room", capacity = 2, price = 0) => ({
   id: newId("room"), label, capacity, pricePerRoomPerNight: price, available: true, beds: defaultBeds(capacity),
@@ -488,13 +549,12 @@ const newRoom = (label = "Standard room", capacity = 2, price = 0) => ({
 const newHotel = (stars) => ({
   id: newId("hotel"), name: "", type: "Hotel", stars, pricePerPersonPerDay: 0,
   rooms: [newRoom()],
-  inclusions: [], mealPlan: "Room only", mealsCovered: "",
+  inclusions: [], meals: {}, mealPlan: "Room only", mealsCovered: "",
   vegPricePerPersonPerDay: "", nonVegPricePerPersonPerDay: "",
   freeBedAge: DEFAULT_FREE_BED_AGE, extraBedsPerRoom: 1, extraBedPricePerNight: 0,
   rating: stars, image: "", images: [],
 });
 
-// Bed steppers for one room row: double, single and sofa beds, with the sleeping places they give.
 function BedSteppers({ room, onChange }) {
   const beds = roomBeds(room);
   const places = bedPlaces(beds);
@@ -523,64 +583,91 @@ function BedSteppers({ room, onChange }) {
         ))}
       </div>
       <p className={`sf-bed-places${places ? "" : " is-warning"}`}>
-        {places ? <>Sleeps <b>{places}</b> · {describeBeds(beds)}</> : "Add at least one bed."}
+        {places ? <>Sleeps <b>{places}</b> in existing beds</> : "Add at least one bed."}
       </p>
     </div>
   );
 }
 
-function RoomFamilyPreview({ hotel, room, onChange }) {
+function RoomFamilyPreview({ hotel, rooms }) {
   const [scenario, setScenario] = useState("8");
+  const [roomId, setRoomId] = useState("");
+  const availableRooms = rooms.filter((room) => room.available !== false);
+  const room = availableRooms.find((item) => item.id === roomId) || availableRooms[0];
+  if (!room) return null;
   const party = scenario === "adults" ? { adults: 3, kidAges: [] } : { adults: 2, kidAges: [Number(scenario)] };
-  const rooms = roomsForParty(hotel, room, party).rooms;
-  const quote = roomQuote(hotel, room, party, rooms);
+  const quote = bestRoomSetup(hotel, [room], party);
+  return (
+    <details className="sf-room-panel sf-family-preview">
+      <summary>Preview a family price</summary>
+      <div className="sf-room-fields">
+        {availableRooms.length > 1 && <label className="sf-field">
+          <span>Room type</span>
+          <select value={room.id} onChange={(event) => setRoomId(event.target.value)}>
+            {availableRooms.map((item) => <option key={item.id} value={item.id}>{item.label || "Unnamed room"}</option>)}
+          </select>
+        </label>}
+        <label className="sf-field">
+          <span>Guest group</span>
+          <select value={scenario} onChange={(event) => setScenario(event.target.value)}>
+            <option value="4">2 adults + 4-year-old</option>
+            <option value="8">2 adults + 8-year-old</option>
+            <option value="adults">3 adults</option>
+          </select>
+        </label>
+      </div>
+      <output aria-live="polite">{quote ? [
+        `₹${quote.nightly.toLocaleString("en-IN")} per night`,
+        `${quote.count} ${quote.count === 1 ? "room" : "rooms"}`,
+        quote.extras > 0 && `${quote.extras} extra ${quote.extras === 1 ? "bed" : "beds"}`,
+        quote.shared > 0 && `${quote.shared} sharing free`,
+      ].filter(Boolean).join(" · ") : "Group cannot fit"}</output>
+    </details>
+  );
+}
+
+function RoomPricingOverrides({ hotel, room, onChange }) {
   const places = Math.min(bedPlaces(roomBeds(room)), roomGuestLimit(hotel, room));
   const rates = [
     ...(extraBedsOf(hotel, room) > 0 ? [["extraBedPricePerNight", "Standard extra bed"], ["childExtraBedPricePerNight", "Child extra bed"]] : []),
     ...(room.includedGuests != null ? [["additionalGuestPrice", "Extra adult in existing bed"], ["additionalChildPrice", "Extra child in existing bed"]] : []),
   ];
+  const hasOverride = ["extraBedsPerRoom", "extraBedPricePerNight", "childExtraBedPricePerNight",
+    "includedGuests", "additionalGuestPrice", "additionalChildPrice"].some((key) => room[key] != null);
   const numberOrDefault = (key, value) => onChange({ [key]: value === "" ? null : Number(value) });
-  return (<>
-    <details className="sf-room-preview">
-      <summary>Preview a family</summary>
-      <select aria-label="Preview group" value={scenario} onChange={(event) => setScenario(event.target.value)}>
-        <option value="4">2 adults + age 4</option>
-        <option value="8">2 adults + age 8</option>
-        <option value="adults">3 adults</option>
-      </select>
-      <output aria-live="polite">{rooms > 50 || !quote ? "Group cannot fit" :
-        `₹${quote.nightly.toLocaleString("en-IN")} / night · ${rooms} room(s) · ${quote.extras} extra bed(s)`}</output>
-    </details>
-    <details className="sf-room-preview">
-      <summary>Room pricing overrides</summary>
-      <div className="sf-room-rates">
-        <label>Extra beds allowed
+  return (
+    <details className="sf-room-panel">
+      <summary>Advanced pricing{hasOverride && <span className="sf-room-override">Override active</span>}</summary>
+      <div className="sf-room-fields">
+        <label className="sf-field"><span>Extra beds allowed</span>
           <select value={room.extraBedsPerRoom ?? ""} onChange={(event) => numberOrDefault("extraBedsPerRoom", event.target.value)}>
             <option value="">Hotel default</option>
             {[0, 1, 2].map((count) => <option key={count} value={count}>{count}</option>)}
           </select>
         </label>
-        {places > 1 && <label>Guests included in rate
+        {places > 1 && <label className="sf-field"><span>Guests included in rate</span>
           <select value={room.includedGuests ?? ""} onChange={(event) => numberOrDefault("includedGuests", event.target.value)}>
             <option value="">All existing beds</option>
             {Array.from({ length: places - 1 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
           </select>
         </label>}
         {rates.map(([key, label]) => (
-          <label key={key}>{label} (₹)<input type="number" min="0" step="0.01" value={room[key] ?? ""}
+          <label key={key} className="sf-field"><span>{label} (₹)</span><input type="number" min="0" step="0.01" value={room[key] ?? ""}
             placeholder={key.includes("ExtraBed") || key === "extraBedPricePerNight" ? "Hotel default" : key === "additionalChildPrice" ? "Same as adult" : "0"}
             onChange={(event) => numberOrDefault(key, event.target.value)} />
           </label>
         ))}
       </div>
     </details>
-  </>);
+  );
 }
 
 export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) {
   const planner = plannerOf(value);
   const hotels = Array.isArray(planner.hotels) ? planner.hotels : [];
-  const recommendedHotelId = planner.recommendedPackage?.hotelId || "";
+  const recommendedHotels = new Set(recommendations(planner).map(item => String(item.hotelId)));
+  const [hotelId, chooseHotel] = useState("");
+  const current = hotels.find(hotel => hotel.id === hotelId) || hotels[0];
   const [tabFor, setTabFor] = useState({});
   const update = (patch) => onChange({ ...planner, ...patch });
   const updateRow = (field, id, patch) =>
@@ -600,7 +687,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
 
   // Removing a hotel used by the recommended package hides the package, so warn first.
   const removeHotel = (hotel) => {
-    const usedByPackage = recommendedHotelId && String(recommendedHotelId) === String(hotel.id);
+    const usedByPackage = recommendedHotels.has(String(hotel.id));
     const message = usedByPackage
       ? `"${hotel.name || "This hotel"}" is used by the recommended package. The package will be hidden until you pick another hotel. Remove it anyway?`
       : `Remove "${hotel.name || "this hotel"}"?`;
@@ -641,46 +728,26 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
 
   return (
     <div className="planner-fields-group stays-editor">
-      <div className="planner-fields-group-title">
-        <h4>Hotels by star rating</h4>
+      <div className="stay-switch">
+        <label>Property · {hotels.length} total
+          <select value={current?.id || ""} onChange={e => chooseHotel(e.target.value)}>
+            {!current && <option value="">No properties yet</option>}
+            {hotels.map(h => <option key={h.id} value={h.id}>{h.name || "New property"} · {hotelStars(h)}★</option>)}
+          </select>
+        </label>
+        <button type="button" className="sf-btn sf-btn-primary" onClick={() => {
+          const hotel = newHotel(3);
+          addRow("hotels", hotel);
+          chooseHotel(hotel.id);
+        }}>+ Add property</button>
       </div>
-      <p className="planner-fields-hint">
-        Add hotels under 1 to 5 stars. Customers pick a star level in the trip form, then see these hotels
-        (with all their photos) on the next page.
-      </p>
-      {STAR_LEVELS.map((stars) => {
-        const list = hotels.filter((hotel) => hotelStars(hotel) === stars);
-        return (
-          <details className="planner-star-block sf-star-group" key={stars} open>
-            <summary className="sf-star-summary">
-              <span className="sf-star-summary-text">
-                <span aria-hidden="true">{"★".repeat(stars)}</span>
-                <b>{stars} Star</b>
-                <small>{list.length} hotel{list.length === 1 ? "" : "s"}</small>
-              </span>
-              <button
-                type="button"
-                className="sf-btn sf-btn-primary"
-                onClick={(event) => { event.preventDefault(); event.stopPropagation(); addRow("hotels", newHotel(stars)); }}
-              >
-                + Add {stars}-star hotel
-              </button>
-            </summary>
-            {list.length === 0 && (
-              <div className="sf-empty-state">
-                <p>No {stars}-star hotels yet.</p>
-                <button type="button" className="sf-btn sf-btn-primary" onClick={() => addRow("hotels", newHotel(stars))}>
-                  Add the first {stars}-star hotel
-                </button>
-              </div>
-            )}
-            {list.map((hotel) => {
+      {current && [current].map((hotel) => {
               const photos = hotelImages(hotel);
               const stars = hotelStars(hotel);
               const rooms = Array.isArray(hotel.rooms) ? hotel.rooms : [];
-              const plan = mealPlanOf(hotel);
+              const plan = mealLabel(withMealOptions(hotel, rules));
               const rating = Number(hotel.rating) > 0 ? Number(hotel.rating).toFixed(1) : "";
-              const isRecommended = Boolean(recommendedHotelId) && String(recommendedHotelId) === String(hotel.id);
+              const isRecommended = recommendedHotels.has(String(hotel.id));
               const activeTab = tabOf(hotel.id);
               return (
                 <div className="planner-hotel-card sf-hotel-card" key={hotel.id}>
@@ -692,7 +759,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                     </span>
                     <div className="sf-hotel-identity">
                       <input
-                        className="sf-hotel-name"
+                        className="sf-hotel-name" autoFocus={!hotel.name}
                         aria-label="Hotel name"
                         placeholder="Hotel name"
                         value={hotel.name || ""}
@@ -717,7 +784,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                       aria-label={`Remove ${hotel.name || "this hotel"}`}
                       onClick={() => removeHotel(hotel)}
                     >
-                      Remove hotel
+                      Remove property
                     </button>
                   </div>
                   <div className="sf-tabs" role="tablist" aria-label={`${hotel.name || "Hotel"} sections`}>
@@ -757,15 +824,11 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                           />
                         </label>
                       </div>
-                      <label className="sf-field sf-field-wide">
-                        <span>Hotel inclusions (one per line)</span>
-                        <textarea
-                          rows="3"
-                          value={(hotel.inclusions || []).join("\n")}
-                          placeholder={"Wi-Fi\nPool\nAC"}
-                          onChange={(event) => updateHotel(hotel.id, { inclusions: event.target.value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean) })}
-                        />
-                      </label>
+                      <Inclusions values={hotel.inclusions || []} onChange={inclusions => updateHotel(hotel.id, { inclusions })} />
+                    </div>
+                  )}
+                  {activeTab === "beds" && (
+                    <div className="sf-hotel-panel">
                     <div className="sf-bed-policy">
                       <div className="sf-bed-policy-head">
                         <span className="sf-bed-policy-icon" aria-hidden="true"><FaBed /></span>
@@ -776,7 +839,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                       </div>
                       <div className="sf-bed-policy-grid">
                         <label className="sf-field">
-                          <span>Free bed age (up to)</span>
+                          <span>Maximum age for sharing a bed</span>
                           <input
                             type="number" min="0" max={MAX_FREE_BED_AGE} step="1"
                             value={numberInput(freeBedAgeOf(hotel))}
@@ -796,7 +859,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                           </select>
                           <small>Each bed adds one sleeping place.</small>
                         </label>
-                        <label className="sf-field">
+                        {extraBedsOf(hotel) > 0 && <label className="sf-field">
                           <span>Standard extra bed / night (₹)</span>
                           <input
                             type="number" min="0" step="1"
@@ -804,7 +867,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                             onChange={(event) => updateHotel(hotel.id, { extraBedPricePerNight: event.target.value === "" ? 0 : Number(event.target.value) })}
                           />
                           <small>0 means a free extra bed.</small>
-                        </label>
+                        </label>}
                         <label className="sf-field">
                           <span>Children who can share per room</span>
                           <select value={hotel.sharingChildrenPerRoom ?? 1}
@@ -827,7 +890,7 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                     <div className="sf-hotel-panel">
                       <div className="sf-panel-head">
                         <h5 className="sf-panel-title">Room types</h5>
-                        <p className="sf-hint">Set the total guest limit, including children who share. A double bed sleeps two. A single or sofa bed sleeps one.</p>
+                        <p className="sf-hint">Max guests includes children who share a bed.</p>
                       </div>
                       {rooms.length === 0 ? (
                         <div className="sf-empty-state">
@@ -848,127 +911,63 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                           </div>
                         </div>
                       ) : (
-                        <div className="sf-table-wrap">
-                          <table className="sf-table">
-                            <thead>
-                              <tr><th>Room type</th><th>Capacity</th><th>Beds</th><th>Price / night</th><th>Available</th><th><span className="sf-sr-only">Actions</span></th></tr>
-                            </thead>
-                            <tbody>
-                              {rooms.map((room) => (
-                                <tr key={room.id}>
-                                  <td>
-                                    <input
-                                      aria-label="Room type"
-                                      value={room.label || ""}
-                                      onChange={(event) => updateHotel(hotel.id, { rooms: rooms.map((item) => item.id === room.id ? { ...item, label: event.target.value } : item) })}
-                                    />
-                                    {!String(room.label || "").trim() && <small className="sf-field-error">Label is required.</small>}
-                                  </td>
-                                  <td>
-                                    <select
-                                      aria-label="Maximum guests including children"
-                                      value={roomGuestLimit(hotel, room)}
-                                      onChange={(event) => updateHotel(hotel.id, { rooms: rooms.map((item) => item.id === room.id ? { ...item, maxGuests: Number(event.target.value) } : item) })}
-                                    >
-                                      {Array.from({ length: Math.max(12, roomGuestLimit(hotel, room)) }, (_, index) => index + 1).map((capacity) => <option key={capacity} value={capacity}>{capacity} guests</option>)}
-                                    </select>
-                                  </td>
-                                  <td>
-                                    <BedSteppers room={room} onChange={(beds) => patchRoom(hotel.id, room.id, { beds })} />
-                                    <RoomFamilyPreview hotel={hotel} room={room} onChange={(patch) => patchRoom(hotel.id, room.id, patch)} />
-                                  </td>
-                                  <td>
-                                    <input
-                                      aria-label="Price per night"
-                                      type="number" min="0" step="1"
-                                      value={numberInput(room.pricePerRoomPerNight)}
-                                      onChange={(event) => updateHotel(hotel.id, { rooms: rooms.map((item) => item.id === room.id ? { ...item, pricePerRoomPerNight: event.target.value === "" ? "" : Number(event.target.value) } : item) })}
-                                    />
-                                  </td>
-                                  <td className="sf-center">
-                                    <input
-                                      type="checkbox"
-                                      aria-label={`${room.label || "Room"} available`}
-                                      checked={room.available !== false}
-                                      onChange={(event) => updateHotel(hotel.id, { rooms: rooms.map((item) => item.id === room.id ? { ...item, available: event.target.checked } : item) })}
-                                    />
-                                  </td>
-                                  <td>
-                                    <button
-                                      type="button"
-                                      className="sf-btn sf-btn-quiet"
-                                      disabled={rooms.length <= 1}
-                                      title={rooms.length <= 1 ? "Every hotel must have at least one room type" : "Remove room type"}
-                                      onClick={() => updateHotel(hotel.id, { rooms: rooms.filter((item) => item.id !== room.id) })}
-                                    >
-                                      Remove
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                              <tr className="sf-table-add">
-                                <td colSpan={6}>
-                                  <button
-                                    type="button"
-                                    className="sf-btn"
-                                    onClick={() => updateHotel(hotel.id, { rooms: [...rooms, newRoom("New room")] })}
-                                  >
-                                    + Add room type
-                                  </button>
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
+                        <div className="sf-room-list">
+                          {rooms.map((room) => (
+                            <section className="sf-room-card" key={room.id} aria-label={room.label || "New room"}>
+                              <div className="sf-room-fields sf-room-main">
+                                <label className="sf-field">
+                                  <span>Room name</span>
+                                  <input value={room.label || ""} onChange={(event) => patchRoom(hotel.id, room.id, { label: event.target.value })} />
+                                  {!String(room.label || "").trim() && <small className="sf-field-error">Room name is required.</small>}
+                                </label>
+                                <label className="sf-field">
+                                  <span>Max guests</span>
+                                  <select value={roomGuestLimit(hotel, room)} onChange={(event) => patchRoom(hotel.id, room.id, { maxGuests: Number(event.target.value) })}>
+                                    {Array.from({ length: Math.max(12, roomGuestLimit(hotel, room)) }, (_, index) => index + 1).map((count) => (
+                                      <option key={count} value={count}>{count}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label className="sf-field">
+                                  <span>Nightly rate (₹)</span>
+                                  <input type="number" min="0" step="1" value={numberInput(room.pricePerRoomPerNight)}
+                                    onChange={(event) => patchRoom(hotel.id, room.id, { pricePerRoomPerNight: event.target.value === "" ? "" : Number(event.target.value) })} />
+                                </label>
+                                <label className="sf-field">
+                                  <span>Availability</span>
+                                  <select value={room.available === false ? "unavailable" : "available"}
+                                    onChange={(event) => patchRoom(hotel.id, room.id, { available: event.target.value === "available" })}>
+                                    <option value="available">Bookable</option>
+                                    <option value="unavailable">Unavailable</option>
+                                  </select>
+                                </label>
+                              </div>
+
+                              <div className="sf-room-beds">
+                                <h6>Bed layout</h6>
+                                <BedSteppers room={room} onChange={(beds) => patchRoom(hotel.id, room.id, { beds })} />
+                              </div>
+
+                              <footer className="sf-room-footer">
+                                <RoomPricingOverrides hotel={hotel} room={room} onChange={(patch) => patchRoom(hotel.id, room.id, patch)} />
+                                {rooms.length > 1 && <button type="button" className="sf-btn sf-btn-quiet"
+                                  aria-label={`Remove ${room.label || "room type"}`}
+                                  onClick={() => updateHotel(hotel.id, { rooms: rooms.filter((item) => item.id !== room.id) })}>
+                                  Remove room
+                                </button>}
+                              </footer>
+                            </section>
+                          ))}
+                          <button type="button" className="sf-btn" onClick={() => updateHotel(hotel.id, { rooms: [...rooms, newRoom("New room")] })}>
+                            + Add room type
+                          </button>
+                          <RoomFamilyPreview hotel={hotel} rooms={rooms} />
                         </div>
                       )}
                     </div>
                   )}
 
-                  {activeTab === "meals" && (
-                    <div className="sf-hotel-panel">
-                      <div className="sf-form-grid">
-                        <label className="sf-field">
-                          <span>Meal plan</span>
-                          <select value={plan} onChange={(event) => updateHotel(hotel.id, { mealPlan: event.target.value })}>
-                            {MEAL_PLANS.map((item) => <option key={item}>{item}</option>)}
-                          </select>
-                        </label>
-                        <label className="sf-field">
-                          <span>Meals covered</span>
-                          <input
-                            value={hotel.mealsCovered ?? ""}
-                            placeholder={DEFAULT_MEALS_COVERED[plan] || "No meals included"}
-                            onChange={(event) => updateHotel(hotel.id, { mealsCovered: event.target.value })}
-                          />
-                          <small className="sf-hint">Shown to customers next to the plan.</small>
-                        </label>
-                      </div>
-                      {plan === "Room only" ? (
-                        <p className="sf-note">Room only has no meal price. Pick Breakfast, Half board or Full board to set veg and non-veg prices.</p>
-                      ) : (
-                        <div className="sf-diet-cards">
-                          {DIET_FIELDS.map(([diet, label, field]) => {
-                            const fallback = defaultMealPrice(plan, diet, rules) ?? 0;
-                            return (
-                              <label className="sf-diet-card" key={diet}>
-                                <span className="sf-diet-name">{label}</span>
-                                <span className="sf-diet-input">
-                                  <em aria-hidden="true">₹</em>
-                                  <input
-                                    type="number" min="0" step="1"
-                                    aria-label={`${label} price per person per day`}
-                                    value={numberInput(hotel[field])}
-                                    placeholder={String(fallback)}
-                                    onChange={(event) => updateHotel(hotel.id, { [field]: event.target.value === "" ? "" : Number(event.target.value) })} />
-                                </span>
-                                <small>Per person / day. Leave blank to use the default ₹{fallback}; 0 means free or included.</small>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {activeTab === "meals" && <MealEditor hotel={hotel} rules={rules} update={patch => updateHotel(hotel.id, patch)} />}
 
                   {activeTab === "photos" && (
                     <div className="sf-hotel-panel">
@@ -998,9 +997,6 @@ export function StaysEditor({ value, onChange, rules = DEFAULT_PLANNER_RULES }) 
                   )}
                 </div>
               );
-            })}
-          </details>
-        );
       })}
     </div>
   );

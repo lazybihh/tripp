@@ -1,0 +1,60 @@
+.stay-meals, .trip-meals {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: #173955;
+  font-size: 15px;
+  text-align: left;
+}
+.trip-meals { padding: 20px 0; border-top: 1px solid #d9e4ee; }
+.trip-meals header { display: flex; justify-content: space-between; align-items: center; }
+.trip-meals header button { background: transparent; border: 0; color: #08689b; font: inherit; cursor: pointer; }
+:is(.stay-meals, .trip-meals) p { font-size: 14px; line-height: 1.55; color: #48627b; margin: 0; }
+:is(.stay-meals, .trip-meals) fieldset {
+  margin: 0;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d9e4ee;
+  border-radius: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+:is(.stay-meals, .trip-meals) legend { font-size: 15px; font-weight: 700; padding: 0 6px; }
+.stay-rate, .trip-meals .stay-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f6f9fc;
+  border: 1px solid #dae5ee;
+  border-radius: 10px;
+  padding: 10px 14px;
+  gap: 10px;
+  min-height: 54px;
+  flex-wrap: wrap;
+}
+.stay-rate:has(:checked), .trip-meals .stay-check:has(:checked) { background: #ebf9f4; color: #085c50; border-color: #43a48e; }
+:is(.stay-meals, .trip-meals) .stay-check { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 650; cursor: pointer; flex: 1; min-height: 42px; }
+.trip-meals .stay-check b { margin-left: auto; }
+:is(.stay-meals, .trip-meals) .stay-check input[type=checkbox] {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 1.5px solid #99b2c7;
+  background: white;
+  border-radius: 7px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+:is(.stay-meals, .trip-meals) .stay-check input[type=checkbox]:checked { background: #067362; border-color: #067362; }
+.stay-check input:checked::after { content: ""; width: 5px; height: 10px; border: solid white; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.stay-check:focus-within { outline: 3px solid #3686ce; outline-offset: 3px; }
+.stay-amount { display: flex; align-items: center; font-weight: 700; gap: 7px; }
+.stay-amount input { width: 104px; }
+@media (max-width: 680px) {
+  :is(.stay-meals, .trip-meals) fieldset { grid-template-columns: minmax(0, 1fr); }
+  .stay-rate, .trip-meals .stay-check { padding: 8px; }
+}

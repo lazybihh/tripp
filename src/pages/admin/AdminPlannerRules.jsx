@@ -251,29 +251,6 @@ export default function AdminPlannerRules() {
             </div>
           </section>
 
-          <section className="planner-rules-card">
-            <h3>Meal prices</h3>
-            <p>
-              Default veg and non-veg price per person per day for each meal plan. A hotel can set its own price;
-              leave the hotel field blank to use these, or enter 0 to make it free. Room only has no meal price.
-            </p>
-            <div className="planner-meal-grid">
-              {Object.keys(rules.mealPrices || {}).map((plan) => {
-                const prices = rules.mealPrices[plan] || {};
-                const updatePrice = (field, value) => updateRule("mealPrices", {
-                  ...rules.mealPrices,
-                  [plan]: { ...prices, [field]: value === "" ? "" : Number(value) },
-                });
-                return (
-                  <div className="planner-meal-row" key={plan}>
-                    <strong>{plan}</strong>
-                    <label>Veg (₹)<input type="number" min="0" step="1" value={prices.veg ?? ""} onChange={(event) => updatePrice("veg", event.target.value)} required /></label>
-                    <label>Non-veg (₹)<input type="number" min="0" step="1" value={prices.nonVeg ?? ""} onChange={(event) => updatePrice("nonVeg", event.target.value)} required /></label>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
         </section>
 
         {/* TIME CONFIGURATION */}
