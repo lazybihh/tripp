@@ -111,7 +111,7 @@ export function getTripCostBreakdownCore(destination, selection = {}, rules = DE
   const stay = nights === 0 ? 0 : nights * stayQuote.nightly;
   const outboundQuote = ticketQuote(outbound?.pricing, outboundPrice, party);
   const returnQuote = ticketQuote(returnLeg?.returnPricing ?? returnLeg?.pricing, returnPrice, party);
-  const activityCost = activityQuote(destination, selection, party);
+  const activityCost = activityQuote(destination, selection, party, rules);
   if (outboundQuote.message || returnQuote.message || activityCost.message) return null;
   const outboundTotal = outboundQuote.total;
   const returnTotal = returnQuote.total;
@@ -120,8 +120,14 @@ export function getTripCostBreakdownCore(destination, selection = {}, rules = DE
   const food = foodRate * party.totalUnits;
   const activities = activityCost.total;
   const subtotal = stay + transportTotal + doorPickup + food + activities;
-  const adultSubtotal = (party.adultUnits / party.totalUnits) * subtotal;
-  const kidSubtotal = (party.kidUnits / party.totalUnits) * subtotal;
+  const gstPercent = settings.gstPercent ?? 0;
+  // Calculate in minor units and basis points. The final total is rounded to a whole ₹10 so every
+  // price the customer sees ends in 0; the GST line takes the difference.
+  const rawGst = Math.round(Math.round(subtotal * 100) * Math.round(gstPercent * 100) / 1_000_000);
+  const total = gstPercent > 0 ? Math.round((subtotal + rawGst) / 10) * 10 : subtotal + rawGst;
+  const gstAmount = total - subtotal;
+  const adultSubtotal = (party.adultUnits / party.totalUnits) * total;
+  const kidSubtotal = (party.kidUnits / party.totalUnits) * total;
   return {
     stay,
     transport: transportTotal,
@@ -135,6 +141,7 @@ export function getTripCostBreakdownCore(destination, selection = {}, rules = DE
     kids: kidSubtotal,
     adultUnits: party.adultUnits,
     kidUnits: party.kidUnits,
-    total: subtotal,
+    ...(gstPercent > 0 ? { subtotal, gstPercent, gstAmount } : {}),
+    total,
   };
 }

@@ -1,26 +1,8 @@
-import { optionalNumber, resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import { resolvePlaceActivityKeys } from "../../shared/migratePlaces.js";
+import { datePlusDays, ticketMatchesDate, sampleDepartureDate } from "../../shared/planner/sampleDates.js";
 import { getMinDate, getMaxDate, getPackageEstimate, transportOptions, transportOptionKey } from "./plannerService.js";
 
-export const datePlusDays = (value, offset) => {
-  if (!value) return "";
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return value;
-  date.setDate(date.getDate() + (optionalNumber(offset) ?? 0));
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-};
-
-export const ticketMatchesDate = (ticket, isoDate) => {
-  if (!isoDate) return true;
-  if (Array.isArray(ticket?.availableDates) && ticket.availableDates.length > 0) {
-    return ticket.availableDates.includes(isoDate);
-  }
-  if (Array.isArray(ticket?.daysOfWeek) && ticket.daysOfWeek.length > 0) {
-    const parsed = new Date(`${isoDate}T00:00:00`);
-    if (Number.isNaN(parsed.getTime())) return true;
-    return ticket.daysOfWeek.includes(parsed.getDay());
-  }
-  return true;
-};
+export { datePlusDays, ticketMatchesDate };
 
 export function reviewRecommendation(destination, item, rules) {
   const { planner } = destination;
@@ -43,9 +25,11 @@ export function reviewRecommendation(destination, item, rules) {
   const max = getMaxDate(rules);
   const valid = date => ticketMatchesDate(outbound, date) &&
     ticketMatchesDate(inbound, datePlusDays(date, (item.days || planner.minDays) - 1));
-  let date = item.date || min;
+  const days = item.days || planner.minDays;
+  let date = item.date || sampleDepartureDate(outbound, inbound, days);
   if (date < min || date > max || !valid(date)) {
-    date = min;
+    date = sampleDepartureDate(outbound, inbound, days);
+    if (date < min) date = min;
     while (date <= max && !valid(date)) date = datePlusDays(date, 1);
   }
   if (date > max) {

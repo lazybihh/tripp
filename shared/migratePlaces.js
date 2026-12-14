@@ -1,5 +1,5 @@
-import { mealLabel, mealOptions, selectedMeals } from "./planner/mealOptions.js";
-import { GOA_INVENTORY_VERSION, normalizeGoaInventory } from "./goaSeedInventory.js";
+import { hasMealConflict, mealLabel, mealOptions, selectedMeals } from "./planner/mealOptions.js";
+import { GOA_INVENTORY_VERSION, normalizeGoaInventory, fillGoaPlaceTimes } from "./goaSeedInventory.js";
 import { normalizeDefaultPlaceCatalog } from "./defaultPlaceCatalog.js";
 
 export function optionalNumber(value) {
@@ -77,7 +77,7 @@ export function rebuildTripDetailsFromPlanner(planner, selection = {}, traveller
       const menu = mealOptions(hotel);
       const ids = Array.isArray(selection.foodSelections) ? selection.foodSelections : [];
       const chosen = selectedMeals(hotel, ids);
-      if (new Set(ids).size !== ids.length || chosen.some(id => !menu.some(item => item.id === id))) {
+      if (new Set(ids).size !== ids.length || hasMealConflict(menu, chosen) || chosen.some(id => !menu.some(item => item.id === id))) {
         return { ok: false, message: "Choose food options offered by this hotel." };
       }
       trip.foodSelections = chosen;
@@ -209,6 +209,10 @@ function migratePlacesInner(destination = {}) {
     ? destination.planner : {};
   if (planner.goaInventoryVersion === GOA_INVENTORY_VERSION) return destination;
   const current = Array.isArray(planner.places) ? planner.places : [];
+  // A display gallery can coexist with saved places. Reimporting it would
+  // replace matching places with gallery rows that have no activities.
+  if (Array.isArray(planner.places) && planner.placesEditedByAdmin === true
+    && current.every((place) => Array.isArray(place?.activities))) return destination;
   const legacyGallery = Array.isArray(destination.gallery) ? destination.gallery : [];
   const oldPlaces = current.length ? current : Array.isArray(destination.places) ? destination.places : [];
   const alreadyMigrated = !legacyGallery.length && oldPlaces.every((place) =>
@@ -292,7 +296,10 @@ function migratePlacesInner(destination = {}) {
     return place;
   };
 
-  for (const galleryItem of legacyGallery) addPlace(null, galleryItem);
+  for (const galleryItem of legacyGallery) {
+    const saved = current.find((row) => Array.isArray(row?.activities) && samePlace(row.name, galleryItem?.name));
+    addPlace(saved || null, galleryItem);
+  }
   const moves = ACTIVITY_MOVES[slug(destination.id || destination.slug)] || {};
   for (const old of oldPlaces) {
     const galleryItem = galleryByName.get(slug(old?.name));
@@ -376,7 +383,7 @@ export function ensurePlaceInterests(destination = {}) {
 }
 
 export function migratePlaces(destination = {}) {
-  return ensurePlaceInterests(migratePlacesInner(destination));
+  return ensurePlaceInterests(fillGoaPlaceTimes(migratePlacesInner(destination)));
 }
 
 // Resolve both the old flat place ids and the current place / place:activity keys.

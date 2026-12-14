@@ -1,3 +1,5 @@
+import { normalizePhone } from "../phone.js";
+import { hasMealConflict } from "./mealOptions.js";
 import { DEFAULT_PLANNER_RULES } from "./defaultPlannerRules.js";
 import { PROPERTY_TYPES, TRANSPORT_MODES, MAX_CUSTOM_TRIP_DAYS } from "./constants.js";
 import { optionalNumber, resolvePlaceActivityKeys } from "../migratePlaces.js";
@@ -107,7 +109,7 @@ export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, 
     }
     const menu = hotelMealMenu(hotel, settings);
     const foodSelections = Array.isArray(trip.foodSelections) ? trip.foodSelections : [];
-    if (new Set(foodSelections).size !== foodSelections.length ||
+    if (hasMealConflict(menu, foodSelections) || new Set(foodSelections).size !== foodSelections.length ||
       foodSelections.some((id) => !menu.some((item) => item.id === id))) {
       return { ok: false, message: "Choose food options offered by this hotel." };
     }
@@ -155,13 +157,13 @@ export function checkTripCore(destination, trip, rules = DEFAULT_PLANNER_RULES, 
     if (!/^\d{6}$/.test(pincode)) {
       return { ok: false, message: "Pickup PIN code must be 6 digits." };
     }
-    if (!/^[+\d][\d\s()-]{6,20}$/.test(phone)) {
+    if (!normalizePhone(phone)) {
       return { ok: false, message: "Enter a valid pickup contact phone number." };
     }
   }
   const partyCost = getPartyUnits(trip, settings);
   if (partyCost) {
-    const activityPrice = activityQuote(destination, trip, partyCost);
+    const activityPrice = activityQuote(destination, trip, partyCost, settings);
     if (activityPrice.message) return { ok: false, message: activityPrice.message };
   }
   if ((sharedCostCore(destination, { ...trip, ...party, days }, settings)?.total ?? Infinity) > capValue(budget)) {

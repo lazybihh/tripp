@@ -95,6 +95,7 @@ export function hotelMealMenu(hotel, rules = DEFAULT_PLANNER_RULES) {
 
 export function dietForFoodSelections(hotel, foodSelections = []) {
   const menu = hotelMealMenu(hotel);
+  if (menu.some(item => item.diet === "both" && foodSelections.includes(item.id))) return "both";
   return menu.find((item) => item.diet === "nonveg" && foodSelections.includes(item.id))
     ? "nonveg"
     : "veg";

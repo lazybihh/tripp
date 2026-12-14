@@ -42,12 +42,17 @@ export function seedRecommendations(destination, offline = false) {
     if (packages.some(item => item.pickupCityId === pickupCityId)) return;
     const route = routes.find(t => t.pickupId === pickupCityId && (!t.direction || t.direction === "both"));
     const hotel = planner.hotels?.[index] || planner.hotels?.[0];
+    // The sample package includes the vegetarian meal for each meal the hotel offers.
+    const foodSelections = Object.keys(hotel?.meals || {})
+      .filter(meal => Number(hotel.meals?.[meal]?.veg) >= 0)
+      .map(meal => `${hotel.id}-${meal.toLowerCase()}-veg`);
     const available = (planner.places || []).filter(place => place.activities?.length);
     const places = available.slice(index, index + 3);
     if (!route || !hotel || !places.length) return;
     const transportOption = transportOptionKey(route);
     packages.push({
-      pickupCityId, hotelId: hotel.id, transportOption, returnTransportOption: transportOption,
+      pickupCityId,       hotelId: hotel.id, transportOption, returnTransportOption: transportOption,
+      ...(foodSelections.length ? { foodSelections } : {}),
       days: Math.min(planner.maxDays || 15, Math.max(planner.minDays || 1, [3, 4, 5][index])),
       activities: places.map(p => p.id + ":" + p.activities[0].id),
       interests: [...new Set(places.map(p => p.interest).filter(Boolean))],

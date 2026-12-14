@@ -1,4 +1,4 @@
-import { validMealOptions } from "../../shared/planner/mealOptions.js";
+import { hasMealConflict, mealOptions, validMealOptions } from "../../shared/planner/mealOptions.js";
 // DESTINATIONS              mounted at /api/destinations
 //
 //   GET  /api/destinations           every public page      -> the whole list, in order
@@ -207,7 +207,7 @@ function checkPlanner(planner) {
   if (planner.recommendedPackage != null) packages.push(planner.recommendedPackage);
   for (const recommended of packages) {
     // "timeOfDay" is still allowed on old saved packages; it is ignored.
-    const fields = ["days", "date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "interests", "activities", "timeOfDay"];
+    const fields = ["days", "date", "hotelId", "pickupCityId", "transportOption", "returnTransportOption", "interests", "activities", "foodSelections", "timeOfDay"];
     if (!recommended || typeof recommended !== "object" || Array.isArray(recommended) ||
       Object.keys(recommended).some((key) => !fields.includes(key))) {
       throw new HttpError(400, "Recommended package contains unsupported fields.");
@@ -231,6 +231,21 @@ function checkPlanner(planner) {
       (!Array.isArray(recommended.activities) || recommended.activities.length > 100 ||
         recommended.activities.some((key) => typeof key !== "string"))) {
       throw new HttpError(400, "Recommended package activities must be a list of up to 100 place IDs.");
+    }
+    if (recommended.foodSelections !== undefined) {
+      if (!Array.isArray(recommended.foodSelections) || recommended.foodSelections.length > 20 ||
+        recommended.foodSelections.some((id) => typeof id !== "string" || !id.trim())) {
+        throw new HttpError(400, "Recommended package meals must be a list of up to 20 meal IDs.");
+      }
+      // Meal IDs must belong to the hotel's saved meal configuration on this destination.
+      const hotel = (planner.hotels || []).find((row) => row.id === recommended.hotelId);
+      if (hotel) {
+        const menu = mealOptions(hotel);
+        const allowed = new Set(menu.map((item) => item.id));
+        if (hasMealConflict(menu, recommended.foodSelections) || recommended.foodSelections.some((id) => !allowed.has(id))) {
+          throw new HttpError(400, "Recommended package meals must come from the selected hotel.");
+        }
+      }
     }
   }
 
@@ -500,6 +515,9 @@ function checkPlanner(planner) {
       activityIds.add(activity.id);
       if (typeof activity.interest !== "string") throw new HttpError(400, `Activity ${activity.name} interest must be text.`);
       plannerNumber(activity.costPerPerson, `Activity ${activity.name} price per person`);
+      if (activity.minAge != null && (!Number.isInteger(activity.minAge) || activity.minAge < 0 || activity.minAge > 18)) {
+        throw new HttpError(400, `Minimum age for ${activity.name} must be a whole number from 0 to 18.`);
+      }
       validatePricing(activity.pricing, activity.name);
       if (activity.admission !== undefined && !["none", "separate", "included"].includes(activity.admission)) {
         throw new HttpError(400, "Choose a valid activity admission option.");

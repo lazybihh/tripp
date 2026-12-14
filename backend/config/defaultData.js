@@ -23,6 +23,7 @@ import Settings, { defaultSettings } from "../models/Settings.js";
 import { migratePlaces } from "../../shared/migratePlaces.js";
 import { PLACE_CATALOG_VERSION, starterPlacesFor } from "../../shared/defaultPlaceCatalog.js";
 import { GOA_INVENTORY_VERSION, backfillHotelBedSamples, starterTicketPricing } from "../../shared/goaSeedInventory.js";
+import { migrateSampleDestination } from "../../shared/sampleMigration.js";
 
 // A fresh copy, so the default objects in the model files are never changed by accident.
 const copy = (value) => structuredClone(value);
@@ -178,6 +179,21 @@ export async function createDefaultData() {
     row.data.planner.hotels = hotels.map(hotel => withMealOptions(hotel, mealRules));
     row.markModified("data");
     await row.save();
+  }
+
+  // ---- starter sample data: rates, meal text, ticket dates and Goa activities ----
+  // Runs once per seeded destination (a version stamp is written). Admin edits are kept.
+  let sampleDestinations = 0;
+  for (const row of await Destination.find({ id: { $in: Object.keys(defaultPlannerCatalogs) } })) {
+    const result = migrateSampleDestination(row.data, defaultPlannerCatalogs[row.id]);
+    if (!result.changed) continue;
+    row.data = result.data;
+    row.markModified("data");
+    await row.save();
+    sampleDestinations += 1;
+  }
+  if (sampleDestinations > 0) {
+    created.push(`Destination sample data (${sampleDestinations})`);
   }
 
   // ---- one-time flag for destinations whose places an admin already saved ----

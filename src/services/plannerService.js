@@ -1,4 +1,6 @@
-import { validMealOptions } from "../../shared/planner/mealOptions.js";
+import { needsAdmission } from "../../shared/planner/tickets.js";
+import { mealLabel, validMealOptions } from "../../shared/planner/mealOptions.js";
+import { datePlusDays, sampleDepartureDate, ticketMatchesDate } from "../../shared/planner/sampleDates.js";
 // TRIP PLANNER: rules, pricing, schedule generation, default planner inventory, and trip snapshot helpers.
 // Planner rules, trip pricing, hotel options, and transport options.
 import { currencySymbol } from "./siteSettings.js";
@@ -297,19 +299,20 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
   const minDate = getMinDate(settings);
   const maxDate = getMaxDate(settings);
   const rawPackageDate = typeof recommended.date === "string" ? recommended.date.trim() : "";
-  const destKey = String(destination?.id || destination?.name || "trip");
-  const hash = [...destKey].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) % 997, 7);
-  const maxAdv = Math.max(settings.minDaysAhead, Number(settings.maxAdvanceDays) || 365);
-  const defaultOffsetDays = maxAdv >= 380
-    ? Math.min(maxAdv, 370 + (hash % 30))
-    : Math.max(settings.minDaysAhead, maxAdv - (hash % 15));
-  const futureDate = new Date();
-  futureDate.setHours(0, 0, 0, 0);
-  futureDate.setDate(futureDate.getDate() + defaultOffsetDays);
-  const fallbackPackageDate = localDateString(futureDate);
-  const packageDate = /^\d{4}-\d{2}-\d{2}$/.test(rawPackageDate) && rawPackageDate >= minDate && rawPackageDate <= maxDate
+  // A saved date is used only when both tickets run on it. Otherwise the package moves to the
+  // next sample departure, so every recommendation stays bookable.
+  const dateWorks = (value) => ticketMatchesDate(transport, value) &&
+    ticketMatchesDate(returnTransport, datePlusDays(value, Math.max(0, days - 1)));
+  const packageDate = /^\d{4}-\d{2}-\d{2}$/.test(rawPackageDate) && rawPackageDate >= minDate && rawPackageDate <= maxDate && dateWorks(rawPackageDate)
     ? rawPackageDate
-    : fallbackPackageDate;
+    : sampleDepartureDate(transport, returnTransport, days, new Date());
+  // The recommended meals come from the hotel's saved meal configuration. An empty saved list
+  // means room only. A package without a saved list uses the vegetarian option of each meal.
+  const mealMenu = hotel ? hotelMealMenu(hotel, settings) : [];
+  const savedMeals = Array.isArray(recommended.foodSelections) ? recommended.foodSelections : null;
+  const packageMeals = savedMeals
+    ? savedMeals.filter((id) => mealMenu.some((item) => item.id === id))
+    : mealMenu.filter((item) => item.diet === "veg").map((item) => item.id);
 
   const trip = {
     destinationId: destination?.id || "",
@@ -326,9 +329,9 @@ export function packageToTrip(destination, rules = DEFAULT_PLANNER_RULES) {
     pickup,
     interests: packageInterests,
     activities,
-    mealPlan: hotel?.meals ? "Room only" : hotel ? mealPlanOf(hotel) : "",
+    mealPlan: hotel ? mealLabel(hotel, packageMeals) : "",
     roomTypeId: hotel ? (hotelRoomTypes(hotel)[0]?.id || "") : "",
-    foodSelections: hotel && !hotel.meals ? hotelMealMenu(hotel, settings).slice(0, 1).map((item) => item.id) : [],
+    foodSelections: packageMeals,
     hotel: { id: hotel?.id || "" },
     transportOption: transport ? transportOptionKey(transport) : "",
     outbound: transport ? { transportOption: transportOptionKey(transport) } : undefined,
@@ -954,7 +957,7 @@ function generateAutoPlan(destination, days, interests, rules, selectedActivitie
     return true;
   }).map((place) => {
     const placeId = String(place.id || place.name || "");
-    const selectedForPlace = selectedActivityKeys && !selectedActivityKeys.has(placeId)
+    const selectedForPlace = selectedActivityKeys
       ? (place.activities || []).filter((item) => selectedActivityKeys.has(`${placeId}:${item.id}`)) : [];
     const hours = Number(place.durationHours) > 0 ? Number(place.durationHours) : Number(settings.defaultDurationHours) || 2;
     // Times come from the scheduler: best time of day + opening hours decide the window, and the
@@ -1054,7 +1057,8 @@ function generateAutoPlan(destination, days, interests, rules, selectedActivitie
       : isLast ? (realDeparture ? leaveHotelBy : dayEnd) : 24 * 60;
     const rows = chosen.map((place) => {
       const isVisitOnly = place.selectedForPlace.length === 0;
-      const entryCost = selectedActivityKeys?.has(String(place.id || place.name || "")) ? Number(place.entryCostPerPerson) || 0 : 0;
+      const entryCost = needsAdmission(selectedActivityKeys?.has(String(place.id || place.name || "")), place.selectedForPlace)
+        ? Number(place.entryCostPerPerson) || 0 : 0;
       return {
         at: place.start,
         time: formatMinutes(place.start),
@@ -1066,9 +1070,8 @@ function generateAutoPlan(destination, days, interests, rules, selectedActivitie
         entryCostPerPerson: entryCost,
         text: [
           place.description,
-          ...(isVisitOnly
-            ? [entryCost > 0 ? `Entry fee (${currencySymbol()}${entryCost} per person)` : "Visit only"]
-            : place.selectedForPlace.map((item) => `${item.name} (${currencySymbol()}${Number(item.costPerPerson) || 0} per person)`)),
+          entryCost > 0 ? `Entry fee (${currencySymbol()}${entryCost} per person)` : isVisitOnly ? "Visit only" : "",
+          ...place.selectedForPlace.map((item) => `${item.name} (${currencySymbol()}${Number(item.costPerPerson) || 0} per person)`),
         ].filter(Boolean).join(" "),
         image: place.image || "",
       };

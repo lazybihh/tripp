@@ -1,15 +1,14 @@
-export const GOA_INVENTORY_VERSION = "goa-six-places-three-activities-v9";
+import { sampleTicketPricing } from "./planner/sampleData.js";
 
-// Starter rates mirror the original sample totals until the operator supplies its own terms.
-export function starterTicketPricing(price) {
-  return Number(price) > 0 ? {
-    mode: "age",
-    bands: [
-      { from: 0, to: 4, unit: "fixed", amount: 0 },
-      { from: 5, to: 11, unit: "percent", amount: 50 },
-      { from: 12, to: 17, unit: "percent", amount: 75 },
-    ],
-  } : { mode: "free" };
+export const GOA_INVENTORY_VERSION = "goa-six-places-three-activities-v10";
+export const GOA_ACTIVITY_VERSION = "goa-place-activities-v1";
+// Fills a missing minimum age (and a missing child policy) on saved starter activities once.
+// Admin prices and admin-set ages are never changed.
+export const GOA_ACTIVITY_POLICY_VERSION = "goa-activity-ages-v1";
+
+// Starter child fares are saved amounts. Only the seed rates are reduced later.
+export function starterTicketPricing(price, options = {}) {
+  return sampleTicketPricing(price, options);
 }
 
 const goaPlaces = [
@@ -21,9 +20,11 @@ const goaPlaces = [
     description: "A lively North Goa shoreline beside Baga Creek.",
     aliases: ["Baga Beach"],
     activities: [
-      ["activity-parasailing", "Parasailing", "Adventure", "Parasailing is offered along this beach stretch.", ["parasailing"]],
-      ["activity-shoreline-walk", "Shoreline Walk", "Beaches", "Walk along the Baga shoreline and creek-side sands."],
-      ["activity-beach-photography", "Beach Photography", "Beaches", "Take photos of the beach and creek-side scenery."],
+      ["activity-parasailing", "Parasailing", "Adventure", "Parasailing is offered along this beach stretch.", ["parasailing"], { cost: 1200, minAge: 12 }],
+      ["activity-baga-dolphins", "Dolphin Spotting Boat Ride", "Adventure", "Take a short boat ride from Baga Creek to look for dolphins.", ["dolphin spotting"], { cost: 500, minAge: 5 }],
+      ["activity-shoreline-walk", "Shoreline Walk", "Beaches", "Walk along the Baga shoreline and creek-side sands.", [], { cost: 0 }],
+      ["activity-beach-photography", "Beach Photography", "Beaches", "Take photos of the beach and creek-side scenery.", ["beach photography"], { cost: 100 }],
+      ["activity-baga-coastal-walk", "Guided Coastal Walk", "Beaches", "Walk the coast with a local guide and learn about the beach and creek.", ["coastal walk"], { cost: 150, minAge: 5 }],
     ],
   },
   {
@@ -35,61 +36,73 @@ const goaPlaces = [
     description: "Baga’s well-known lane of nightclubs and evening venues.",
     aliases: ["Nightlife spot 1", "Nightlife spot 2"],
     activities: [
-      ["activity-nightlife-clubs", "Explore the Nightclubs", "Nightlife", "Visit the nightclubs along Tito’s Lane."],
-      ["activity-nightlife-music", "Live Music Evening", "Nightlife", "Look for live music at the lane’s evening venues."],
-      ["activity-nightlife-photo-walk", "Evening Street Photo Walk", "Nightlife", "Take an evening walk and photograph the lively street scene."],
+      ["activity-nightlife-clubs", "Explore the Nightclubs", "Nightlife", "Visit the nightclubs along Tito’s Lane.", [], { cost: 800, minAge: 18 }],
+      ["activity-nightlife-music", "Live Music Evening", "Nightlife", "Look for live music at the lane’s evening venues.", [], { cost: 0 }],
+      ["activity-nightlife-photo-walk", "Evening Street Photo Walk", "Nightlife", "Take an evening walk and photograph the lively street scene.", ["street photo walk"], { cost: 100, minAge: 5 }],
+      ["activity-titos-food-crawl", "Street Food Crawl", "Nightlife", "Taste a few local snacks at the food stalls along the lane.", ["food crawl"], { cost: 350, minAge: 5 }],
     ],
   },
   {
     id: "place-dona-paula-promenade",
     name: "Dona Paula Promenade",
+    bestTimeOfDay: "Evening",
     interest: "Relaxation",
     image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=85",
     description: "A waterfront promenade overlooking the meeting of the Zuari and Mandovi rivers.",
     aliases: ["Dona Paula Promenade"],
     activities: [
-      ["activity-dona-paula-walk", "Waterfront Walk", "Relaxation", "Take a relaxed walk along the waterfront."],
-      ["activity-dona-paula-view", "Coastal View Stop", "Relaxation", "Pause at the promenade to enjoy the coastal view."],
-      ["activity-dona-paula-photography", "Coastal Photography", "Relaxation", "Photograph the waterfront and surrounding coastline."],
+      ["activity-dona-paula-walk", "Waterfront Walk", "Relaxation", "Take a relaxed walk along the waterfront.", [], { cost: 0 }],
+      ["activity-dona-paula-view", "Coastal View Stop", "Relaxation", "Pause at the promenade to enjoy the coastal view.", [], { cost: 0 }],
+      ["activity-dona-paula-photography", "Coastal Photography", "Relaxation", "Photograph the waterfront and surrounding coastline.", ["coastal photography"], { cost: 100 }],
+      ["activity-dona-paula-sunset", "Sunset Viewpoint", "Relaxation", "Watch the sun set over the river mouth from the promenade.", ["sunset point"], { cost: 0, bestTimeOfDay: "Evening" }],
     ],
   },
   {
     id: "place-dudhsagar-falls",
     name: "Dudhsagar Falls",
+    bestTimeOfDay: "Morning",
     interest: "Adventure",
     image: "https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1200&q=85",
     description: "A four-tiered waterfall in the Bhagwan Mahavir Wildlife Sanctuary, reached by an authorized trek or permitted vehicle route.",
     aliases: ["Dudhsagar Falls"],
     activities: [
-      ["activity-dudhsagar-trek", "Dudhsagar Trek", "Adventure", "Reach the falls on an authorized trek route.", ["dudhsagar-trek"]],
-      ["activity-falls-view", "Waterfall View Stop", "Adventure", "Stop at the permitted viewing area to see the falls."],
-      ["activity-falls-photography", "Waterfall Photography", "Adventure", "Photograph the waterfall from permitted viewing areas."],
+      ["activity-dudhsagar-trek", "Dudhsagar Trek", "Adventure", "Reach the falls on an authorized trek route.", ["dudhsagar-trek"], { cost: 1500, minAge: 8 }],
+      ["activity-dudhsagar-jeep", "Jeep Safari to the Falls", "Adventure", "Travel the permitted forest route to the falls in a shared jeep.", ["jeep safari"], { cost: 900, minAge: 5 }],
+      ["activity-dudhsagar-nature-walk", "Guided Nature Walk", "Adventure", "Walk a forest trail with a guide and look at the local plants and birds.", ["nature walk"], { cost: 250, minAge: 6 }],
+      ["activity-falls-view", "Waterfall View Stop", "Adventure", "Stop at the permitted viewing area to see the falls.", [], { cost: 0 }],
+      ["activity-falls-photography", "Waterfall Photography", "Adventure", "Photograph the waterfall from permitted viewing areas.", ["waterfall photography"], { cost: 100 }],
     ],
   },
   {
     id: "place-anjuna-flea-market",
     name: "Anjuna Flea Market",
+    bestTimeOfDay: "Morning",
     interest: "Shopping",
     image: "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?auto=format&fit=crop&w=1200&q=85",
     description: "A Wednesday market near Anjuna Beach with clothing, jewellery, crafts and other stalls.",
     aliases: ["Anjuna Flea Market"],
     activities: [
-      ["activity-anjuna-market-stalls", "Browse Market Stalls", "Shopping", "Browse the market’s clothing, jewellery and craft stalls."],
-      ["activity-anjuna-market-crafts", "Look for Local Crafts", "Shopping", "Explore handmade goods and craft stalls."],
-      ["activity-anjuna-market-photo-walk", "Market Photo Walk", "Shopping", "Walk through the market and photograph its colourful stalls."],
+      ["activity-anjuna-market-stalls", "Browse Market Stalls", "Shopping", "Browse the market’s clothing, jewellery and craft stalls.", [], { cost: 0 }],
+      ["activity-anjuna-market-crafts", "Look for Local Crafts", "Shopping", "Explore handmade goods and craft stalls.", [], { cost: 0 }],
+      ["activity-anjuna-market-photo-walk", "Market Photo Walk", "Shopping", "Walk through the market and photograph its colourful stalls.", ["market photo walk"], { cost: 100, minAge: 5 }],
+      ["activity-anjuna-sunset-photo", "Sunset Beach Photography", "Beaches", "Walk to Anjuna Beach and photograph the sunset.", ["anjuna beach photography"], { cost: 0, bestTimeOfDay: "Evening" }],
+      ["activity-anjuna-food-tour", "Local Food Tasting", "Shopping", "Taste a few Goan snacks at the market food stalls.", ["food tour"], { cost: 400, minAge: 4 }],
     ],
   },
   {
     id: "place-old-goa",
     name: "Old Goa",
+    bestTimeOfDay: "Morning",
     interest: "Culture",
     image: "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=85",
     description: "Goa’s historic former capital, home to the UNESCO-listed Churches and Convents of Goa.",
     aliases: ["Old Goa"],
     activities: [
-      ["activity-bom-jesus-visit", "Visit the Basilica of Bom Jesus", "Culture", "Visit the Church of Bom Jesus, part of the Old Goa World Heritage property."],
-      ["activity-se-cathedral-visit", "Visit Sé Cathedral", "Culture", "Explore the historic Sé Cathedral in Old Goa."],
-      ["activity-old-goa-heritage-walk", "Churches and Convents Walk", "Culture", "Walk among Old Goa’s historic church and convent landmarks."],
+      ["activity-bom-jesus-visit", "Visit the Basilica of Bom Jesus", "Culture", "Visit the Church of Bom Jesus, part of the Old Goa World Heritage property.", ["church sightseeing"], { cost: 0 }],
+      ["activity-se-cathedral-visit", "Visit Sé Cathedral", "Culture", "Explore the historic Sé Cathedral in Old Goa.", [], { cost: 0 }],
+      ["activity-old-goa-heritage-walk", "Churches and Convents Walk", "Culture", "Walk among Old Goa’s historic church and convent landmarks.", [], { cost: 0 }],
+      ["activity-old-goa-guided-tour", "Guided Heritage Tour", "Culture", "Join a guide for the history of the churches and convents.", ["heritage tour"], { cost: 200, minAge: 5 }],
+      ["activity-old-goa-photography", "Cultural Photography Walk", "Culture", "Photograph the facades and courtyards of Old Goa.", ["cultural photography"], { cost: 150, minAge: 6 }],
     ],
   },
 ];
@@ -100,11 +113,56 @@ export function goaStarterPlaces() {
   return goaPlaces.map((spec) => ({
     id: spec.id,
     name: spec.name,
+    bestTimeOfDay: spec.bestTimeOfDay,
     interest: spec.interest,
     entryCostPerPerson: 0,
     admissionPricing: { mode: "free" },
     durationHours: 2,
-    activities: spec.activities.map(([id, name]) => ({ id, name, costPerPerson: 1000, pricing: starterTicketPricing(1000) })),
+    activities: spec.activities.map(([id, name, interest, description, , options = {}]) => ({
+      id,
+      name,
+      description,
+      interest: interest || spec.interest,
+      costPerPerson: Number(options.cost) || 0,
+      pricing: starterTicketPricing(Number(options.cost) || 0),
+      ...(Number(options.minAge) > 0 ? { minAge: Number(options.minAge) } : {}),
+    })),
+  }));
+}
+
+// Starter activities per place, used to top up Goa places that are already saved.
+// An activity that is already saved is never added twice. An admin-deleted activity stays deleted
+// because the version stamp stops a second top-up.
+export function goaActivitySamples() {
+  return goaPlaces.map((spec) => ({
+    id: spec.id,
+    name: spec.name,
+    aliases: spec.aliases || [],
+    activities: spec.activities.map(([id, name, interest, description, , options = {}]) => ({
+      id,
+      name,
+      description,
+      interest: interest || spec.interest,
+      costPerPerson: Number(options.cost) || 0,
+      ...(Number(options.minAge) > 0 ? { minAge: Number(options.minAge) } : {}),
+    })),
+  }));
+}
+
+// Minimum ages and starter prices for saved Goa activities. It is used only to fill a missing
+// minimum age or child policy, never to change an admin price.
+export function goaActivityPolicy() {
+  return goaPlaces.map((spec) => ({
+    id: spec.id,
+    name: spec.name,
+    aliases: spec.aliases || [],
+    activities: spec.activities.map(([id, name, , , aliases = [], options = {}]) => ({
+      id,
+      name,
+      aliases: [name, ...aliases],
+      minAge: Number(options.minAge) || 0,
+      cost: Number(options.cost) || 0,
+    })),
   }));
 }
 
@@ -121,6 +179,33 @@ const goaCategorySampleImages = {
 
 // Goa-only examples for the newer stay and transport fields. These are sample
 // planner values; existing non-empty admin data is always kept.
+// One-time sample rates per person per day. Keep removed options removed after admin edits.
+const bothRates = {
+  "hotel-goa-comfort-stay-1": { Breakfast: 190 },
+  "hotel-palm-breeze-resort-2": { Breakfast: 220 },
+  "hotel-coconut-grove-retreat-3": { Breakfast: 270, Lunch: 850, Dinner: 300 },
+  "hotel-luxury-bay-resort-4": { Breakfast: 240 },
+  "hotel-sea-pearl-boutique-resort-5": { Breakfast: 290, Lunch: 310, Dinner: 330 },
+  "hotel-fontainhas-heritage-inn": { Breakfast: 210 },
+};
+
+export function seedGoaBothMeals(id, planner) {
+  if (id !== "goa" || planner?.goaBothMealsSeeded || !planner?.hotels?.length) return planner;
+  const hotels = planner.hotels.map(hotel => {
+    const rates = bothRates[hotel.id];
+    if (!rates || !hotel.meals) return hotel;
+    const meals = { ...hotel.meals };
+    for (const [meal, both] of Object.entries(rates)) {
+      const options = meals[meal];
+      if (options?.veg != null && options.nonveg != null && options.both == null) {
+        meals[meal] = { ...options, both };
+      }
+    }
+    return { ...hotel, meals };
+  });
+  return { ...planner, hotels, goaBothMealsSeeded: true };
+}
+
 const goaStaySamples = {
   "hotel-goa-comfort-stay-1": {
     rooms: [
@@ -133,7 +218,7 @@ const goaStaySamples = {
     mealPlan: "Breakfast",
     vegPricePerPersonPerDay: 150,
     nonVegPricePerPersonPerDay: 250,
-    inclusions: ["Breakfast for registered guests", "Air conditioning", "Wi-Fi", "Swimming pool access"],
+    inclusions: ["Air conditioning", "Wi-Fi", "Swimming pool access"],
     foodMenu: [
       { id: "goa-comfort-breakfast-veg", name: "Goan vegetarian breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
       { id: "goa-comfort-breakfast-local", name: "Local breakfast platter", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
@@ -152,7 +237,7 @@ const goaStaySamples = {
     mealPlan: "Breakfast",
     vegPricePerPersonPerDay: 150,
     nonVegPricePerPersonPerDay: 250,
-    inclusions: ["Breakfast", "Pool access", "Wi-Fi", "Garden seating"],
+    inclusions: ["Pool access", "Wi-Fi", "Garden seating"],
     foodMenu: [
       { id: "goa-palm-breakfast", name: "Resort breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
       { id: "goa-palm-lunch-veg", name: "Vegetarian lunch plate", category: "Lunch", mode: "pick-one", pricePerPersonPerDay: 400 },
@@ -170,7 +255,7 @@ const goaStaySamples = {
     mealPlan: "Half board",
     vegPricePerPersonPerDay: 450,
     nonVegPricePerPersonPerDay: 650,
-    inclusions: ["Breakfast and dinner", "Wi-Fi", "Pool access", "Beach shuttle"],
+    inclusions: ["Wi-Fi", "Pool access", "Beach shuttle"],
     foodMenu: [
       { id: "goa-coconut-breakfast", name: "Cottage breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
       { id: "goa-coconut-lunch-veg", name: "Vegetarian lunch", category: "Lunch", mode: "pick-one", pricePerPersonPerDay: 450 },
@@ -188,7 +273,7 @@ const goaStaySamples = {
     mealPlan: "Breakfast",
     vegPricePerPersonPerDay: 150,
     nonVegPricePerPersonPerDay: 250,
-    inclusions: ["Breakfast", "Sea-view balcony", "Pool and fitness access", "Wi-Fi"],
+    inclusions: ["Sea-view balcony", "Pool and fitness access", "Wi-Fi"],
     foodMenu: [
       { id: "goa-bay-breakfast", name: "Resort breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
       { id: "goa-bay-lunch", name: "Chef's Goan lunch", category: "Lunch", mode: "pick-one", pricePerPersonPerDay: 900 },
@@ -205,7 +290,7 @@ const goaStaySamples = {
     mealPlan: "Full board",
     vegPricePerPersonPerDay: 750,
     nonVegPricePerPersonPerDay: 1000,
-    inclusions: ["Breakfast, lunch and dinner", "Sea-view balcony", "Pool access", "Wi-Fi"],
+    inclusions: ["Sea-view balcony", "Pool access", "Wi-Fi"],
     foodMenu: [
       { id: "goa-sea-pearl-breakfast", name: "Boutique breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
       { id: "goa-sea-pearl-lunch", name: "Coastal lunch plate", category: "Lunch", mode: "pick-one", pricePerPersonPerDay: 0 },
@@ -237,7 +322,7 @@ const goaStaySamples = {
     mealPlan: "Breakfast",
     vegPricePerPersonPerDay: 150,
     nonVegPricePerPersonPerDay: 250,
-    inclusions: ["Breakfast", "Heritage courtyard", "Wi-Fi", "Air conditioning"],
+    inclusions: ["Heritage courtyard", "Wi-Fi", "Air conditioning"],
     foodMenu: [
       { id: "goa-fontainhas-breakfast", name: "Continental breakfast", category: "Breakfast", mode: "pick-one", pricePerPersonPerDay: 0 },
       { id: "goa-fontainhas-lunch", name: "Panjim lunch thali", category: "Lunch", mode: "pick-one", pricePerPersonPerDay: 400 },
@@ -531,6 +616,21 @@ const goaBestTimeIndex = (value) => Array.from(String(value))
 // even when its name or URL looks like Goa.
 const isGoa = (destination) => slug(destination?.id) === "goa";
 
+// Older saved inventories can already be current but lack the place time.
+export function fillGoaPlaceTimes(destination) {
+  const places = destination?.planner?.places;
+  if (!isGoa(destination) || !Array.isArray(places)) return destination;
+  let changed = false;
+  const updated = places.map((place) => {
+    if (!place || place.bestTimeOfDay || /^(morning|afternoon|evening|night|any)$/i.test(place.bestTime)) return place;
+    const spec = goaPlaces.find((item) => item.id === place.id || slug(item.name) === slug(place.name));
+    if (!spec) return place;
+    changed = true;
+    return { ...place, bestTimeOfDay: spec.bestTimeOfDay };
+  });
+  return changed ? { ...destination, planner: { ...destination.planner, places: updated } } : destination;
+}
+
 function addGoaCategorySampleImages(destination) {
   const planner = destination?.planner;
   if (!planner || !Array.isArray(planner.interests)) return destination;
@@ -555,7 +655,17 @@ function addGoaPricing(destination) {
   }));
   const transport = (planner.transport || []).map((item) => {
     if (!goaTransportSamples[item.id] && !goaExtraScheduledTransport.some((sample) => sample.id === item.id)) return item;
-    return { ...item, pricing: item.pricing ?? starterTicketPricing(item.price) };
+    const classes = (item.classes || []).map((cls) => {
+      if (cls.pricing) return cls;
+      const fare = Number(cls.price);
+      const back = Number(cls.returnPrice);
+      return {
+        ...cls,
+        ...(Number.isFinite(fare) && fare > 0 ? { pricing: starterTicketPricing(fare) } : {}),
+        ...(Number.isFinite(back) && back > 0 ? { returnPricing: starterTicketPricing(back) } : {}),
+      };
+    });
+    return { ...item, classes, pricing: item.pricing ?? starterTicketPricing(item.price) };
   });
   return backfillHotelBedSamples({ ...destination, planner: { ...planner, places, transport } });
 }
@@ -587,10 +697,11 @@ export function normalizeGoaInventory(destination = {}) {
     const id = String(existing?.id || spec.id);
     const existingActivities = Array.isArray(existing?.activities) ? existing.activities : [];
     const activityTimeOffset = goaBestTimeIndex(spec.id);
-    const activities = spec.activities.map(([activityId, name, interest, description, aliases = []], activityIndex) => {
+    const activities = spec.activities.map(([activityId, name, interest, description, aliases = [], options = {}], activityIndex) => {
       const oldActivity = matchByName([...existingActivities, ...allOldActivities], [name, ...aliases]);
       const legacyIds = new Set(oldActivity?.legacyIds || []);
       if (oldActivity?.id && oldActivity.id !== activityId) legacyIds.add(String(oldActivity.id));
+      const costPerPerson = oldActivity?.costPerPerson ?? (Number(options.cost) || 0);
       return {
         ...(oldActivity || {}),
         id: oldActivity?.id || activityId,
@@ -598,7 +709,9 @@ export function normalizeGoaInventory(destination = {}) {
         description,
         interest,
         image: oldActivity?.image || "",
-        costPerPerson: Number(oldActivity?.costPerPerson) > 0 ? Number(oldActivity.costPerPerson) : 1000,
+        costPerPerson,
+        pricing: oldActivity?.pricing ?? starterTicketPricing(Number(costPerPerson) || 0),
+        ...(oldActivity?.minAge === undefined && Number(options.minAge) > 0 ? { minAge: Number(options.minAge) } : {}),
         bestTimeOfDay: GOA_BEST_TIMES[(activityTimeOffset + activityIndex) % GOA_BEST_TIMES.length],
         ...(legacyIds.size ? { legacyIds: [...legacyIds] } : {}),
       };

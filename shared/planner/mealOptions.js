@@ -1,5 +1,19 @@
 export const MEALS = ["Breakfast", "Lunch", "Dinner"];
-export const DIETS = { veg: "Veg", nonveg: "Non-veg" };
+export const DIETS = { veg: "Veg", nonveg: "Non-veg", both: "Both" };
+
+export function toggleMeal(menu, ids, item) {
+  if (ids.includes(item.id)) return ids.filter(id => id !== item.id);
+  const group = menu.filter(option => option.category === item.category);
+  const keep = group.some(option => option.diet === "both")
+    ? ids.filter(id => !group.some(option => option.id === id)) : ids;
+  return [...keep, item.id];
+}
+
+// Legacy menus can still sell two separate portions. Never stack a combo with either portion.
+export function hasMealConflict(menu, ids) {
+  return menu.some(item => item.diet === "both" && ids.includes(item.id) &&
+    menu.some(other => other.category === item.category && other.id !== item.id && ids.includes(other.id)));
+}
 
 export function validMealOptions(options) {
   const record = value => value && typeof value === "object" && !Array.isArray(value);
